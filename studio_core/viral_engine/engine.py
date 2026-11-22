@@ -33,14 +33,16 @@ def load_playbook(root: str | Path) -> dict:
 
 
 def rewrite_with_claude(script: dict, report: ScoreReport, playbook_path: Path, logger=None) -> dict:
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+    root = Path(playbook_path).resolve().parents[1]
+    with tempfile.NamedTemporaryFile("w", suffix="_guion.json", delete=False, encoding="utf-8",
+                                     dir=root / "data") as f:  # dentro del proyecto: claude -p puede leerlo
         json.dump(script, f, ensure_ascii=False, indent=1)
         tmp = f.name
     pb = load_yaml(playbook_path)
     prompt = REWRITE_PROMPT.format(problemas="\n".join(f"- {p}" for p in report.problemas) or "- (ninguno)",
                                    max_palabras=pb["gancho"]["max_palabras"])
     try:
-        new = claude_cli.ask_json(prompt, input_files=[tmp, playbook_path], logger=logger)
+        new = claude_cli.ask_json(prompt, input_files=[tmp, playbook_path], logger=logger, cwd=root)
     finally:
         Path(tmp).unlink(missing_ok=True)
     if not isinstance(new, dict) or "lines" not in new:

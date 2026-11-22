@@ -45,7 +45,9 @@ EXTRA = {
 def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str], used: list[str],
                   universe: Path | None = None, episodes: Path | None = None, logger=None) -> list[dict]:
     root = Path(root)
-    with tempfile.NamedTemporaryFile("w", suffix="_used.json", delete=False, encoding="utf-8") as f:
+    (root / "data").mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix="_used.json", delete=False, encoding="utf-8",
+                                     dir=root / "data") as f:  # dentro del proyecto: claude -p puede leerlo
         json.dump(used[-300:], f, ensure_ascii=False)
         used_f = f.name
     files = [root / "config" / "playbook.yaml", root / "config" / "marca.yaml", example, Path(used_f)]

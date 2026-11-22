@@ -29,7 +29,9 @@ def ask(prompt: str, input_files: list[str | Path] | None = None, timeout: int =
         prompt += "\n\nArchivos de insumo (léelos):\n" + "\n".join(f"- {Path(f).resolve()}" for f in input_files)
     waited = 0.0
     while True:
-        p = subprocess.run(["claude", "-p", prompt, "--output-format", "text"], capture_output=True, text=True,
+        # Solo lectura: Claude puede leer los archivos de insumo, pero no editar ni ejecutar nada.
+        p = subprocess.run(["claude", "-p", prompt, "--output-format", "text", "--allowedTools", "Read,Glob,Grep"],
+                           capture_output=True, text=True,
                            timeout=timeout, cwd=cwd, encoding="utf-8")
         out = (p.stdout or "") + (p.stderr or "")
         if p.returncode == 0 and not LIMIT_PAT.search(p.stderr or ""):
