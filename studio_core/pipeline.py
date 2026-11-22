@@ -47,13 +47,23 @@ def _rel(project: Project, path) -> str:
     return str(p.relative_to(project.root)) if p.is_relative_to(project.root) else str(path)
 
 
-def _ai_fallback(project: Project, query: str, i: int, log_fn):
-    """Si no hay stock (sin clave de Pixabay o límite de uso), genera una foto realista con IA."""
+def _fresh(item, uses: dict) -> bool:
+    n = uses.get(item.path, 0)
+    return n == 0 or (item.kind == "video" and n < 2)
+
+
+SHOTS = ["", ", close-up detail shot", ", wide establishing shot", ", dramatic low angle", ", top-down view"]
+
+
+def _ai_fallback(project: Project, query: str, i: int, log_fn, variant: int = 0):
+    """Si no hay stock (sin clave de Pixabay o límite de uso), genera una foto realista con IA.
+    `variant` cambia el encuadre para que dos tomas seguidas nunca se vean iguales."""
     from .assets.ai_images import ai_image
     from .assets.stock import StockItem
 
-    img = ai_image(f"photorealistic photo of {query}, cinematic lighting, high detail, vertical composition, no text",
-                   project.root / "assets" / "ia", seed=1000 + i, log_fn=log_fn, retries=4)
+    img = ai_image(f"photorealistic photo of {query}{SHOTS[variant % len(SHOTS)]}, cinematic lighting, high detail, "
+                   "vertical composition, no text", project.root / "assets" / "ia", seed=1000 + i, log_fn=log_fn,
+                   retries=4)
     return StockItem(str(img), "photo", "Pollinations.ai (IA)", "AI", "", "", f"ai:{img.stem}") if img else None
 
 
@@ -116,6 +126,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                            opts={"exageracion": voz.get("exageracion", 0.65), "cfg": voz.get("cfg", 0.35),
                                  "energias": line_energies(lines, float(voz.get("exageracion", 0.65))),
                                  "voces": [ln.get("voz") for ln in lines],
+                                 "log": (logger.info if logger else print),
                                  "ref_dir": project.root / "assets" / "voz"})
 
     # Palabras clave (*así* en el guion): índices y tiempos para énfasis visual.
@@ -143,6 +154,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     scenes, credits, sfx_events = [], [], [Sfx(sfx["pop"], 0.0, aud["sfx_db"])]
     side = itertools.cycle(["right", "left"])
     last_good = None
+    uses: dict[str, int] = {}  # cuántas veces se usó cada archivo en este video
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         parts = max(1, math.ceil((e - s) / MAX_SCENE))
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
@@ -183,16 +195,24 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             say(f"  línea {i + 1}: ilustración IA / {parts} toma(s)")
             continue
         for k in range(parts):
+            # Regla: cada toma con imagen NUEVA. Una foto nunca se repite; un video solo se reusa
+            # (otro momento del clip) como máximo 2 veces. Sin stock -> foto realista IA distinta.
+            q = query or ln.get("card") or " ".join(EMPH.sub(r"\1", ln["text"]).split()[:6])
             item = None
             if query and k == 0:
                 item = lib.get_any(query, ln.get("broll_kind", "video"), used_in=vid_id)
-            elif query and k > 0:
-                # Toma extra: otra imagen del mismo tema para que haya más variedad visual.
-                item = lib.get(query, "photo", used_in=vid_id) or prev_item
-            if item is None and query and k == 0:
-                item = _ai_fallback(project, query, i, _log)  # sin stock: imagen fotorrealista IA del tema
+            elif query:
+                item = lib.get(query, "photo", used_in=vid_id)
+            if item is not None and not _fresh(item, uses):
+                item = None
             if item is None:
-                item = prev_item or last_good  # mejor otro momento de un clip real que un fondo plano
+                item = _ai_fallback(project, q, i * 10 + k, _log, variant=k)
+            if item is None and prev_item is not None and prev_item.kind == "video" and _fresh(prev_item, uses):
+                item = prev_item  # otro momento del mismo clip
+            if item is None and last_good is not None and last_good.kind == "video" and _fresh(last_good, uses):
+                item = last_good
+            if item is not None:
+                uses[item.path] = uses.get(item.path, 0) + 1
             if item and item is not prev_item and item is not last_good:
                 credits.append(credit_line(item))
             if item:
@@ -243,6 +263,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         "id": vid_id, "archivo": str(final), "duracion": round(total, 2), "escenas": len(scenes),
         "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "hook": hook, "creditos": sorted(set(credits)),
+        "tomas": [Path(sc.bg).name if sc.bg else "animado" for sc in scenes],
     }
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta

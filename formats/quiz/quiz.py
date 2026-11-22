@@ -19,6 +19,7 @@ from studio_core.assets.stock import StockLibrary, credit_line
 from studio_core.config import Project
 from studio_core.montage import AudioMix, Sfx, compose, mix_audio
 from studio_core.montage.motion import MotionScene, render_motion
+from studio_core.pipeline import _ai_fallback
 from studio_core.subtitles.ass import _esc, hex_to_ass
 from studio_core.subtitles.brand_layers import _rows, add_brand_layers, add_headline, brand_builder
 from studio_core.voice import insert_pauses, synthesize_lines
@@ -238,7 +239,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                                           transition=tr, dim=dim))
         elif ln["kind"] == "rev":
             q = quiz["questions"][ln["qi"]]
-            photo = lib.get(q.get("broll", q["categoria"]), "photo", used_in=vid_id)
+            topic = q.get("broll", q["categoria"])
+            photo = lib.get(topic, "photo", used_in=vid_id) or _ai_fallback(project, topic, 500 + ln["qi"] * 10, _log)
             if photo:
                 credits.append(credit_line(photo))
             item = photo or last_good
@@ -247,12 +249,16 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
             scenes.append(MotionScene(s, mid, item.path if item else None, item.kind if item else None,
                                       str(sticker) if sticker else None, "center", "flash", sticker_y=0.205,
                                       sticker_at=0.25, sticker_size=260, dim=dim))
-            if mid < e:
-                scenes.append(MotionScene(mid, e, last_good.path if last_good else None,
-                                          last_good.kind if last_good else None, transition="whip", dim=dim))
+            if mid < e:  # segunda toma de la revelación: otro encuadre (nunca la misma imagen)
+                alt = _ai_fallback(project, topic, 501 + ln["qi"] * 10, _log, variant=2) or last_good
+                scenes.append(MotionScene(mid, e, alt.path if alt else None, alt.kind if alt else None,
+                                          transition="whip", dim=dim))
             sfx_events.append(Sfx(sfx["ding"], s, aud["sfx_db"] + 2))
         else:  # gancho / cierre
-            item = last_good
+            item = None
+            if ln["kind"] == "outro":
+                item = lib.get_any("celebration confetti", "video", used_in=vid_id) or \
+                    _ai_fallback(project, "golden trophy with confetti celebration", 900, _log)
             if ln["kind"] == "hook":
                 q0 = quiz["questions"][0]
                 item = lib.get_any(q0.get("broll", q0["categoria"]), "video", used_in=vid_id)

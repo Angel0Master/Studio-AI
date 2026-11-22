@@ -13,6 +13,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -131,24 +132,89 @@ def reference_voice(voice: str, cache_dir: str | Path) -> Path:
     return ref
 
 
-def _chatterbox_line(text: str, ref: Path, exaggeration: float, cfg_weight: float) -> tuple[np.ndarray, list[Word]]:
+NUMS = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve "
+                                         "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+
+
+def _norm_words(t: str) -> list[str]:
+    ws = re.sub(r"[^a-z0-9' ]", " ", t.lower().replace("*", "").replace(",", "")).split()
+    return [NUMS.get(w, w) for w in ws if w]
+
+
+def _speech_ok(script: str, heard: list[Word]) -> tuple[bool, str]:
+    """¿Lo que se oye coincide con el guion? Detecta palabras de más, frases repetidas o cortes."""
+    from rapidfuzz import fuzz
+
+    sw, hw = _norm_words(script), _norm_words(" ".join(w.text for w in heard))
+    if not hw:
+        return False, "silencio"
+    ratio = len(hw) / max(len(sw), 1)
+    sim = fuzz.token_sort_ratio(" ".join(sw), " ".join(hw))
+    tri = lambda ws: [" ".join(ws[i:i + 3]) for i in range(len(ws) - 2)]  # noqa: E731
+    th, ts = tri(hw), tri(sw)
+    rep = [t for t in set(th) if th.count(t) >= 2 and th.count(t) > ts.count(t)]  # se oye 2+ veces
+    if ratio > 1.2 or rep:
+        return False, f"repite ({ratio:.2f}x, {rep[:1]})"
+    if ratio < 0.75 or sim < 72:
+        return False, f"no coincide ({sim:.0f}%)"
+    return True, "ok"
+
+
+def _split_sentences(text: str) -> list[str]:
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
+    out = []
+    for p in parts:  # une frases muy cortas con la siguiente ("Ah." + "That...")
+        if out and len(out[-1].split()) < 3:
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out or [text]
+
+
+def _chatterbox_once(text: str, ref: Path, ex: float, cfg: float, seed: int) -> np.ndarray:
     import torch
 
     m = _chatterbox_model()
+    torch.manual_seed(seed)
     with torch.inference_mode():
-        wav = m.generate(text, audio_prompt_path=str(ref), exaggeration=exaggeration, cfg_weight=cfg_weight)
+        wav = m.generate(text, audio_prompt_path=str(ref), exaggeration=ex, cfg_weight=cfg)
     audio = wav.squeeze().cpu().numpy().astype(np.float32)
     if m.sr != SR:  # remuestrear a 24 kHz
         audio = np.interp(np.linspace(0, len(audio), int(len(audio) * SR / m.sr), endpoint=False),
                           np.arange(len(audio)), audio).astype(np.float32)
-    audio = _trim_silence(audio)
-    tmp = Path(os.environ.get("TEMP", "/tmp")) / f"_cb_{os.getpid()}.wav"
-    sf.write(tmp, audio, SR)
+    return _trim_silence(audio)
+
+
+def _chatterbox_line(text: str, ref: Path, exaggeration: float, cfg_weight: float,
+                     kokoro_voice: str = "am_echo", log=None) -> tuple[np.ndarray, list[Word]]:
+    """Genera frase por frase y verifica cada una con Whisper; reintenta si repite o se come palabras.
+    Si falla 3 veces, esa frase la dice Kokoro (nunca repite)."""
     from ..subtitles.align import words_from_audio
 
-    heard = words_from_audio(tmp, language="en")
+    pieces, words, t = [], [], 0.0
+    gap = np.zeros(int(0.07 * SR), np.float32)
+    tmp = Path(os.environ.get("TEMP", "/tmp")) / f"_cb_{os.getpid()}.wav"
+    for sent in _split_sentences(text):
+        audio, ws = None, None
+        for attempt in range(3):
+            ex = max(0.3, exaggeration - 0.12 * attempt)
+            a = _chatterbox_once(sent, ref, ex, cfg_weight + 0.08 * attempt, seed=1234 + attempt * 97)
+            sf.write(tmp, a, SR)
+            heard = words_from_audio(tmp, language="en")
+            ok, why = _speech_ok(sent, heard)
+            if ok:
+                audio, ws = a, _match_script(sent, heard)
+                break
+            if log:
+                log(f"Voz: reintento ({why}) -> {sent[:50]}")
+        if audio is None:  # respaldo limpio
+            audio, ws = _kokoro_line(sent, kokoro_voice if not str(kokoro_voice).endswith(".wav") else "am_echo",
+                                     1.05, "a")
+        words += [Word(w.text, w.start + t, w.end + t) for w in ws]
+        pieces += [audio, gap]
+        t += (len(audio) + len(gap)) / SR
     tmp.unlink(missing_ok=True)
-    return audio, _match_script(text, heard)
+    return np.concatenate(pieces), words
 
 
 def _trim_silence(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
@@ -223,7 +289,7 @@ def _cache_paths(lines, engine, voice, speed, gap, opts):
     if not opts.get("ref_dir"):
         return None
     key = hashlib.md5(json.dumps([lines, engine, voice, speed, gap, opts.get("energias"), opts.get("cfg"),
-                                  opts.get("exageracion"), opts.get("voces")], sort_keys=True).encode()).hexdigest()[:16]
+                                  opts.get("exageracion"), opts.get("voces"), "v2-verificada"], sort_keys=True).encode()).hexdigest()[:16]
     d = Path(opts["ref_dir"]) / "cache"
     return d / f"{key}.wav", d / f"{key}.json"
 
@@ -249,7 +315,7 @@ def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narrat
         elif engine == "chatterbox":
             ex = float(energias[li]) if li < len(energias) else float(opts.get("exageracion", 0.65))
             cfg = max(0.25, float(opts.get("cfg", 0.35)) - (ex - 0.65) * 0.3)  # más energía = más suelto
-            audio, ws = _chatterbox_line(line, _ref(v), ex, cfg)
+            audio, ws = _chatterbox_line(line, _ref(v), ex, cfg, kokoro_voice=v, log=opts.get("log"))
         else:
             raise ValueError(f"Motor de voz desconocido: {engine}")
         dur = len(audio) / SR
