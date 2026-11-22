@@ -29,3 +29,15 @@ assets/voz/
 assets/anim_cache/
 assets/ia/
 assets/campañas/
+
+# Datos de trabajo locales (cada PC tiene los suyos)
+data/studio.db
+data/assets_log.csv
+data/guiones_hist.json
+data/quiz_used.json
+data/episodios.json
+data/metricas.csv
+data/clips_hechos.json
+data/hooks_ganadores.json
+data/*_used.json
+data/*_guion.json
