@@ -41,6 +41,10 @@ class MotionScene:
     sticker: str | None = None     # PNG con transparencia (emoji)
     sticker_side: str = "right"    # right | left | center
     transition: str = "whip"       # whip | flash | zoom | cut
+    sticker_y: float = 0.475       # altura del sticker (fracción de la pantalla)
+    sticker_at: float = 0.12       # segundos tras el inicio de la escena en que aparece
+    sticker_size: int = 300
+    dim: float = 0.0               # oscurecer el fondo extra (0-1), p. ej. para el quiz
 
 
 def _rgb(h: str):
@@ -94,22 +98,44 @@ class _VideoSource:
 
 
 class _PhotoSource:
-    """Foto con Ken Burns marcado (zoom + paneo)."""
+    """Foto con movimiento. Vertical: pantalla completa con Ken Burns.
+    Horizontal: casi completa en el centro (paneo + zoom) sobre su copia difuminada."""
 
     def __init__(self, path: str, w: int, h: int, seed: int):
         self.w, self.h = w, h
         img = Image.open(path).convert("RGB")
-        s = max(w * 1.3 / img.width, h * 1.3 / img.height)
-        self.img = img.resize((int(img.width * s), int(img.height * s)), Image.LANCZOS)
         rnd = random.Random(seed)
-        self.z0, self.z1 = (1.0, 1.18) if rnd.random() < 0.5 else (1.18, 1.0)
+        self.z0, self.z1 = (1.0, 1.12) if rnd.random() < 0.5 else (1.12, 1.0)
         self.dx = rnd.choice([-1, 1])
+        self.fill = img.width / img.height > 0.8
+        if self.fill:
+            sbg = max(w / 4 / img.width, h / 4 / img.height)
+            bg = img.resize((max(1, int(img.width * sbg)), max(1, int(img.height * sbg))), Image.BILINEAR)
+            bg = bg.crop(((bg.width - w // 4) // 2, (bg.height - h // 4) // 2,
+                          (bg.width - w // 4) // 2 + w // 4, (bg.height - h // 4) // 2 + h // 4))
+            bg = bg.filter(ImageFilter.GaussianBlur(6)).resize((w, h), Image.BICUBIC)
+            self.bg = Image.fromarray((np.asarray(bg).astype(np.float32) * 0.85).astype(np.uint8))
+            self.fg_h = int(h * 0.46)
+            sc = max(self.fg_h * 1.12 / img.height, w * 1.12 / img.width)
+            self.img = img.resize((int(img.width * sc), int(img.height * sc)), Image.LANCZOS)
+            self.fg_w = min(w, int(self.img.width / 1.12))
+        else:
+            s = max(w * 1.15 / img.width, h * 1.15 / img.height)
+            self.img = img.resize((int(img.width * s), int(img.height * s)), Image.LANCZOS)
 
     def frame(self, p: float) -> np.ndarray:
         W, H = self.img.size
         z = self.z0 + (self.z1 - self.z0) * p
-        cw, ch = W / z * (self.w / (self.w * 1.3)), H / z * (self.h / (self.h * 1.3))
-        cw, ch = min(cw, W), min(ch, H)
+        if self.fill:
+            tw, th = self.fg_w, self.fg_h
+            cw, ch = min(W, tw * 1.12 / z), min(H, th * 1.12 / z)
+            cx = W / 2 + self.dx * (W - cw) / 2 * (p * 2 - 1) * 0.8
+            cy = H / 2
+            fg = self.img.resize((tw, th), Image.BILINEAR, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
+            out = self.bg.copy()
+            out.paste(fg, ((self.w - tw) // 2, (self.h - th) // 2 - int(self.h * 0.02)))
+            return np.asarray(out)
+        cw, ch = min(W, self.w * 1.15 / z), min(H, self.h * 1.15 / z)
         cx = W / 2 + self.dx * (W - cw) / 2 * (p - 0.5)
         cy = H / 2
         box = (cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)
@@ -201,18 +227,19 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
             ts = k / fps
             p = k / max(n - 1, 1)
             frame = src.frame(p)
-            frame = ((frame.astype(np.uint16) * mask) >> 8).astype(np.uint8)
+            m = mask if not sc.dim else (mask * (1 - sc.dim)).astype(np.uint16)
+            frame = ((frame.astype(np.uint16) * m) >> 8).astype(np.uint8)
             img = Image.fromarray(frame)
 
             if sticker is not None:
-                st = max(0.0, ts - 0.12)
+                st = max(0.0, ts - sc.sticker_at)
                 sc_k = 0.0 if st <= 0 else min(1.0, _ease_out_back(min(st / 0.35, 1.0)))
                 if sc_k > 0.02:
-                    size = int(300 * sc_k)
+                    size = int(sc.sticker_size * sc_k)
                     ang = 8 * math.sin(ts * 2.4 + si)
                     spr = sticker.resize((size, size), Image.BILINEAR).rotate(ang, Image.BILINEAR, expand=True)
                     cx = int(w * sx + 10 * math.sin(ts * 1.7))
-                    cy = int(h * 0.475 + 16 * math.sin(ts * 2.6 + 1))
+                    cy = int(h * sc.sticker_y + 16 * math.sin(ts * 2.6 + 1))
                     img.paste(spr, (cx - spr.width // 2, cy - spr.height // 2), spr)
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.

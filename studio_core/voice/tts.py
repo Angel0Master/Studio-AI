@@ -200,14 +200,16 @@ def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narrat
     pieces, words, spans, t = [], [], [], 0.0
     ref = reference_voice(voice, opts.get("ref_dir", Path(out_wav).parent)) if engine == "chatterbox" else None
     silence = np.zeros(int(gap * SR), np.float32)
-    for line in lines:
+    energias = opts.get("energias") or []
+    for li, line in enumerate(lines):
         if engine == "kokoro":
             audio, ws = _kokoro_line(line, voice, speed, lang)
         elif engine == "edge":
             audio, ws = _edge_line(line, voice, speed)
         elif engine == "chatterbox":
-            audio, ws = _chatterbox_line(line, ref, float(opts.get("exageracion", 0.65)),
-                                         float(opts.get("cfg", 0.35)))
+            ex = float(energias[li]) if li < len(energias) else float(opts.get("exageracion", 0.65))
+            cfg = max(0.25, float(opts.get("cfg", 0.35)) - (ex - 0.65) * 0.3)  # más energía = más suelto
+            audio, ws = _chatterbox_line(line, ref, ex, cfg)
         else:
             raise ValueError(f"Motor de voz desconocido: {engine}")
         dur = len(audio) / SR
@@ -222,3 +224,25 @@ def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narrat
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     sf.write(out_wav, full, SR)
     return Narration(out_wav, len(full) / SR, words, spans, engine, voice)
+
+
+def insert_pauses(nar: Narration, pauses_after: list[float], out_wav: str | Path) -> Narration:
+    """Reconstruye la narración insertando silencios después de cada línea
+    (p. ej. la cuenta regresiva del quiz). `pauses_after[i]` = segundos tras la línea i."""
+    audio, sr = sf.read(nar.wav, dtype="float32")
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
+    pieces, words, spans, t = [], [], [], 0.0
+    for i, (s0, s1) in enumerate(nar.spans):
+        seg = audio[int(s0 * sr):int(s1 * sr)]
+        shift = t - s0
+        words += [Word(w.text, w.start + shift, w.end + shift) for w in nar.words if s0 - 0.01 <= w.start < s1]
+        dur = len(seg) / sr
+        spans.append((t, t + dur))
+        pause = pauses_after[i] if i < len(pauses_after) else 0.0
+        pieces += [seg, np.zeros(int(pause * sr), np.float32)]
+        t += dur + pause
+    full = np.concatenate(pieces)
+    out_wav = Path(out_wav)
+    sf.write(out_wav, full, sr)
+    return Narration(out_wav, len(full) / sr, words, spans, nar.engine, nar.voice)

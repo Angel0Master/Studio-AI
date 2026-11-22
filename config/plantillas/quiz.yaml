@@ -1,0 +1,37 @@
+# Plantillas visuales del quiz. El sistema las rota para que no se vea repetitivo.
+# Colores: nombres de marca.yaml o "#RRGGBB".
+
+classic:
+  disposicion: lista          # 4 barras apiladas
+  subtitulos: bold_pop
+  color_opcion: fondo_2
+  colores_opciones: [fondo_2, fondo_2, fondo_2, fondo_2]
+  color_texto_opcion: texto
+  color_letra: acento
+  cuenta_regresiva: numero    # número gigante que rebota
+  segundos_cuenta: 3
+  oscurecer_fondo: 0.35
+  transiciones: [whip, flash]
+
+neon:
+  disposicion: cuadricula     # 2 x 2
+  subtitulos: neon_single
+  colores_opciones: [secundario, positivo, acento, "#7B61FF"]
+  color_texto_opcion: fondo
+  color_letra: fondo
+  cuenta_regresiva: barra     # barra que se vacía
+  segundos_cuenta: 3
+  oscurecer_fondo: 0.45
+  transiciones: [zoom, flash]
+
+bold:
+  disposicion: lista
+  subtitulos: clean_line
+  colores_opciones: [acento, texto, acento, texto]
+  color_texto_opcion: fondo
+  color_letra: secundario
+  cuenta_regresiva: numero
+  segundos_cuenta: 3
+  oscurecer_fondo: 0.3
+  inclinado: true             # barras ligeramente inclinadas, más energía
+  transiciones: [whip, zoom]

@@ -1,6 +1,7 @@
 """ai_studio_en (MastaMind) — punto de entrada.
 
     python main.py demo [--estilo bold_pop|clean_line|neon_single]
+    python main.py quiz [--plantilla classic|neon|bold] [--categoria science]
     python main.py voces           # muestras de las voces masculinas
 
 Próximas fases agregan: ciclo, nuevo, bot, publicar, reporte.
@@ -27,7 +28,8 @@ DEMO_SCRIPT = {
         {"text": "Reason one: heat.", "card": "Heat", "emoji": "☀️", "broll": "airport tarmac aircraft"},
         {"text": "White paint *reflects sunlight*, so the cabin stays cooler on the ground.",
          "card": "Reflects sunlight", "emoji": "🌡️", "broll": "airliner parked apron"},
-        {"text": "But here's the part *most people miss*.", "card": "But...", "emoji": "🤯"},
+        {"text": "But here's the part *most people miss*.", "card": "But...", "emoji": "🤯",
+         "broll": "airport terminal crowd"},
         {"text": "On white paint, *cracks* and *oil leaks* are much easier to spot during inspections.",
          "card": "Cracks & leaks", "emoji": "🔍", "broll": "aircraft maintenance", "sfx": "ding"},
         {"text": "And when a plane is *sold*, a white body is *quick to repaint* for the next airline.",
@@ -48,6 +50,17 @@ def cmd_demo(args) -> None:
     log.info("Listo: %s", json.dumps(meta, ensure_ascii=False))
 
 
+def cmd_quiz(args) -> None:
+    from formats.quiz.quiz import build_quiz, pick_questions, render_quiz
+
+    project = Project.load(ROOT)
+    log = get_logger("quiz", project.logs_dir)
+    qs = pick_questions(project, 3, args.categoria, seed=args.semilla)
+    quiz = build_quiz(qs, args.gancho, vid_id=args.id)
+    meta = render_quiz(project, quiz, args.plantilla, logger=log)
+    log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
+
+
 def cmd_voces(args) -> None:
     from studio_core.voice import synthesize_lines
 
@@ -65,6 +78,13 @@ def main() -> None:
     d = sub.add_parser("demo", help="video de prueba de las herramientas compartidas")
     d.add_argument("--estilo", default="bold_pop", choices=["bold_pop", "clean_line", "neon_single"])
     d.set_defaults(fn=cmd_demo)
+    q = sub.add_parser("quiz", help="genera un video de quiz (3 preguntas)")
+    q.add_argument("--plantilla", default="classic", choices=["classic", "neon", "bold"])
+    q.add_argument("--categoria", default=None, help="geography, science, history, animals, food, culture")
+    q.add_argument("--gancho", type=int, default=0, help="variante de gancho 0-2")
+    q.add_argument("--semilla", type=int, default=None)
+    q.add_argument("--id", default=None)
+    q.set_defaults(fn=cmd_quiz)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
     args = p.parse_args()
     args.fn(args)

@@ -24,6 +24,10 @@ UA = "StudioStockFetcher/0.1 (automated, low-volume; python-requests)"
 ALLOWED_WIKI = re.compile(r"^(public domain|pd\b|cc0|cc[- ]by \d)", re.I)  # sin SA, sin NC, sin ND
 
 
+class RateLimited(Exception):
+    pass
+
+
 @dataclass
 class StockItem:
     path: str
@@ -44,6 +48,7 @@ class StockLibrary:
         self.log_fn, self.logger = log_fn, logger
         self.s = requests.Session()
         self.s.headers["User-Agent"] = UA
+        self.blocked: set[str] = set()
 
     # ------------------------------------------------------------ público
     def get(self, query: str, kind: str = "video", used_in: str = "", allow_reuse: bool = False) -> StockItem | None:
@@ -54,6 +59,8 @@ class StockLibrary:
             providers.append(self._pexels)
         providers.append(self._wikimedia)
         for prov in providers:
+            if prov.__name__ in self.blocked:
+                continue
             try:
                 for cand in prov(query, kind):
                     if cand["id"] in self.used and not allow_reuse:
@@ -62,11 +69,26 @@ class StockLibrary:
                     if item:
                         self._mark(item, used_in)
                         return item
+            except RateLimited:
+                self.blocked.add(prov.__name__)  # no insistir con este proveedor en este video
+                msg = f"Stock: {prov.__name__} pidió esperar (límite de uso); lo salto en este video."
+                (self.logger.warning(msg) if self.logger else print(msg))
             except Exception as e:  # noqa: BLE001
                 if not self.logger:
                     print(f"[stock] {prov.__name__} falló para '{query}': {e}")
                 else:
                     self.logger.warning("Stock %s falló para '%s': %s", prov.__name__, query, e)
+        return None
+
+    def get_any(self, query: str, prefer: str = "video", used_in: str = "") -> StockItem | None:
+        """Intenta video y foto, y si no hay nada, búsquedas más simples
+        ("airliner parked apron" -> "airliner parked" -> "airliner")."""
+        kinds = [prefer, "photo" if prefer == "video" else "video"]
+        for q in simplify_queries(query):
+            for kind in kinds:
+                item = self.get(q, kind, used_in=used_in)
+                if item:
+                    return item
         return None
 
     # ------------------------------------------------------------ proveedores
@@ -79,7 +101,7 @@ class StockLibrary:
         if kind == "video":
             params.update(prop="videoinfo", viprop="url|size|mime|extmetadata|derivatives")
         else:
-            params.update(prop="imageinfo", iiprop="url|size|mime|extmetadata")
+            params.update(prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=1280)
         r = self._get("https://commons.wikimedia.org/w/api.php", params=params)
         pages = sorted(r.json().get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
         for p in pages:
@@ -97,9 +119,11 @@ class StockLibrary:
                 derivs.sort(key=lambda d: d.get("height", 0))  # 720p basta y pesa menos
                 url = derivs[0]["src"] if derivs else (info["url"] if info.get("size", 0) < 60e6 else None)
             else:
-                if info.get("width", 0) < 1000 or info.get("size", 0) > 15e6:
+                if info.get("width", 0) < 1000:
                     continue
-                url = info.get("url")
+                # Wikimedia pide usar miniaturas en tamaños estándar (1280 px basta para el fondo).
+                url = (info.get("thumburl") or info.get("url") or "").replace("//thumb.wikimedia.org/",
+                                                                             "//upload.wikimedia.org/")
             if not url:
                 continue
             yield {"id": f"wikimedia:{p['pageid']}", "url": url, "page": info.get("descriptionurl", ""),
@@ -148,16 +172,20 @@ class StockLibrary:
     # ------------------------------------------------------------ interno
     def _get(self, url: str, **kw) -> requests.Response:
         """GET con reintentos si el servidor pide esperar (429/503)."""
-        for attempt in range(5):
+        for attempt in range(3):
+            if "api.php" in url:  # Wikimedia pide no saturar su API
+                wait = 1.5 - (time.time() - getattr(self, "_last_api", 0))
+                if wait > 0:
+                    time.sleep(wait)
+                self._last_api = time.time()
             r = self.s.get(url, timeout=60, **kw)
             if r.status_code in (429, 503):
-                wait = float(r.headers.get("Retry-After", 0) or 0) or 2 ** attempt * 3
-                time.sleep(min(wait, 60))
+                wait = float(r.headers.get("Retry-After", 0) or 0) or 2 ** attempt * 2
+                time.sleep(min(wait, 10))
                 continue
             r.raise_for_status()
             return r
-        r.raise_for_status()
-        return r
+        raise RateLimited(url)
 
     def _download(self, cand: dict, kind: str) -> StockItem | None:
         safe = re.sub(r"[^a-z0-9]+", "_", cand["id"].lower())
@@ -187,6 +215,19 @@ def _has_video(path: Path) -> bool:
     p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
                         "-of", "csv=p=0", str(path)], capture_output=True, text=True)
     return p.returncode == 0 and bool(p.stdout.strip())
+
+
+STOP = {"a", "an", "the", "of", "on", "in", "at", "with", "and", "for", "to"}
+
+
+def simplify_queries(query: str) -> list[str]:
+    words = [w for w in query.split() if w.lower() not in STOP]
+    out = [query]
+    for n in range(len(words) - 1, 0, -1):
+        q = " ".join(words[:n])
+        if q not in out:
+            out.append(q)
+    return out
 
 
 def credit_line(item: StockItem) -> str:

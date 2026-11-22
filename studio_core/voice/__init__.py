@@ -1,1 +1,1 @@
-from .tts import Narration, Word, synthesize_lines  # noqa: F401
+from .tts import Narration, Word, insert_pauses, synthesize_lines  # noqa: F401

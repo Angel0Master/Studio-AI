@@ -47,6 +47,32 @@ def _rel(project: Project, path) -> str:
     return str(p.relative_to(project.root)) if p.is_relative_to(project.root) else str(path)
 
 
+def line_energies(lines: list[dict], base: float = 0.65) -> list[float]:
+    """Energía de la voz por frase (combinación de estilos): gancho y remate con fuerza,
+    giros ("but", "here's the crazy part", preguntas) enérgicos, explicaciones normales.
+    Una línea puede fijarla a mano con "energia": 0.3-0.9."""
+    out = []
+    n = len(lines)
+    for i, ln in enumerate(lines):
+        if "energia" in ln:
+            out.append(float(ln["energia"]))
+            continue
+        t = ln["text"].lower()
+        if i == 0:
+            e = 0.85
+        elif i == n - 1:
+            e = 0.8
+        elif any(k in t for k in ("but ", "here's", "crazy", "insane", "actually", "wrong", "secret")) \
+                or t.rstrip().endswith(("?", "!")):
+            e = 0.78
+        elif t.count("*") >= 4:
+            e = 0.7
+        else:
+            e = max(0.4, base - 0.15)
+        out.append(e)
+    return out
+
+
 def render_narrated(project: Project, script: dict, out_dir: str | Path | None = None,
                     sub_style: str = "bold_pop", music: Path | None = None, logger=None) -> dict:
     b = project.brand
@@ -78,6 +104,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                            voice=voz["narrador"], speed=float(voz.get("velocidad", 1.0)), gap=0.06,
                            fallback=voz.get("respaldo"), logger=logger,
                            opts={"exageracion": voz.get("exageracion", 0.65), "cfg": voz.get("cfg", 0.35),
+                                 "energias": line_energies(lines, float(voz.get("exageracion", 0.65))),
                                  "ref_dir": project.root / "assets" / "voz"})
 
     # Palabras clave (*así* en el guion): índices y tiempos para énfasis visual.
@@ -104,16 +131,25 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     trans = itertools.cycle(TRANSITIONS)
     scenes, credits, sfx_events = [], [], [Sfx(sfx["pop"], 0.0, aud["sfx_db"])]
     side = itertools.cycle(["right", "left"])
+    last_good = None
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         parts = max(1, math.ceil((e - s) / MAX_SCENE))
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
-        prev_item = None
+        query = ln.get("broll")
+        prev_item, origen = None, "animado"
         for k in range(parts):
-            item = prev_item  # las tomas extra de una línea usan otro momento del mismo clip
-            if ln.get("broll") and k == 0:
-                item = lib.get(ln["broll"], ln.get("broll_kind", "video"), used_in=vid_id)
-            if item and item is not prev_item:
+            item = None
+            if query and k == 0:
+                item = lib.get_any(query, ln.get("broll_kind", "video"), used_in=vid_id)
+            elif query and k > 0:
+                # Toma extra: otra imagen del mismo tema para que haya más variedad visual.
+                item = lib.get(query, "photo", used_in=vid_id) or prev_item
+            if item is None:
+                item = prev_item or last_good  # mejor otro momento de un clip real que un fondo plano
+            if item and item is not prev_item and item is not last_good:
                 credits.append(credit_line(item))
+            if item:
+                origen = "stock"
             prev_item = item
             t0, t1 = s + (e - s) * k / parts, s + (e - s) * (k + 1) / parts
             tr = "cut" if i == 0 and k == 0 else next(trans)
@@ -123,7 +159,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                 sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 4))
             elif tr in ("flash", "zoom"):
                 sfx_events.append(Sfx(sfx["pop"], t0, aud["sfx_db"] - 4))
-        say(f"  línea {i + 1}: {'stock' if prev_item else 'animado'} / {parts} toma(s)")
+        if prev_item:
+            last_good = prev_item
+        say(f"  línea {i + 1}: {origen} / {parts} toma(s)")
 
     # 3) Video animado
     say("Animando escenas…")
