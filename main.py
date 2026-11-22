@@ -1,0 +1,72 @@
+"""ai_studio_en (MastaMind) — punto de entrada.
+
+    python main.py demo [--estilo bold_pop|clean_line|neon_single]
+    python main.py voces           # muestras de las voces masculinas
+
+Próximas fases agregan: ciclo, nuevo, bot, publicar, reporte.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+from studio_core.config import Project  # noqa: E402
+from studio_core.log import get_logger  # noqa: E402
+
+DEMO_SCRIPT = {
+    "id": "demo_fase1",
+    "hook": "Why are airplanes white?",
+    "lines": [
+        {"text": "Nobody tells you why airplanes are almost always white.", "card": "Why white?"},
+        {"text": "Reason one: heat.", "card": "Heat"},
+        {"text": "White paint reflects sunlight, so the cabin stays cooler on the ground.",
+         "card": "Reflects sunlight"},
+        {"text": "But here's the part most people miss.", "card": "But..."},
+        {"text": "On white paint, cracks and oil leaks are much easier to spot during inspections.",
+         "card": "Cracks & leaks", "sfx": "ding"},
+        {"text": "And when a plane is sold, a white body is quick to repaint for the next airline.",
+         "card": "Easy resale"},
+        {"text": "Now you know what nobody tells you.", "card": "Now you know"},
+    ],
+}
+
+
+def cmd_demo(args) -> None:
+    from studio_core.pipeline import render_narrated
+
+    project = Project.load(ROOT)
+    log = get_logger("demo", project.logs_dir)
+    script = dict(DEMO_SCRIPT, id=f"demo_fase1_{args.estilo}")
+    meta = render_narrated(project, script, sub_style=args.estilo, logger=log)
+    log.info("Listo: %s", json.dumps(meta, ensure_ascii=False))
+
+
+def cmd_voces(args) -> None:
+    from studio_core.voice import synthesize_lines
+
+    project = Project.load(ROOT)
+    out = project.output_dir / "muestras_voz"
+    text = ["Only one percent of people can answer this.", "Think you're one of them? Let's find out."]
+    for v in ["am_michael", "am_fenrir", "am_puck", "am_echo", "am_eric"]:
+        n = synthesize_lines(text, out / f"{v}.wav", voice=v, speed=1.05)
+        print(f"{v}: {n.wav} ({n.duration:.1f}s)")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="MastaMind — fábrica de contenido")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("demo", help="video de prueba de las herramientas compartidas")
+    d.add_argument("--estilo", default="bold_pop", choices=["bold_pop", "clean_line", "neon_single"])
+    d.set_defaults(fn=cmd_demo)
+    sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
+    args = p.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()

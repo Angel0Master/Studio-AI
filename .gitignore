@@ -1,0 +1,22 @@
+# Secretos: NUNCA al repositorio
+.env
+secrets/*
+!secrets/.gitkeep
+client_secret*.json
+token*.json
+
+# Entorno y caché
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Producción (pesado / generado)
+output/*
+!output/.gitkeep
+logs/*
+!logs/.gitkeep
+assets/musica/*
+!assets/musica/.gitkeep
+!assets/musica/LEEME.md
+assets/sfx/gen_*.wav

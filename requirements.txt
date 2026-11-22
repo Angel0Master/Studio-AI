@@ -1,0 +1,16 @@
+# Python 3.11 o 3.12 (Kokoro todavía no soporta 3.13)
+# Fase 1: voz, subtítulos, montaje
+kokoro==0.9.4
+soundfile>=0.12
+numpy>=1.26
+pillow>=10.0
+PyYAML>=6.0
+python-dotenv>=1.0
+edge-tts>=7.0
+faster-whisper>=1.1
+rapidfuzz>=3.0
+requests>=2.31
+
+# Próximas fases (se instalan al llegar a ellas):
+# python-telegram-bot, google-api-python-client, google-auth-oauthlib,
+# manim, yt-dlp, opencv-python, mediapipe

@@ -1,0 +1,38 @@
+# Estilos de subtítulos. Cada plantilla de formato elige uno; el sistema los rota.
+# Colores en formato "#RRGGBB" o nombres de marca.yaml (acento, positivo, ...).
+
+bold_pop:
+  fuente: subtitulos
+  tamano: 96
+  color: texto
+  color_activo: acento
+  contorno: 7
+  sombra: 3
+  mayusculas: true
+  palabras_por_bloque: 3
+  escala_activa: 118      # % de tamaño de la palabra activa
+  posicion_y: 0.66        # fracción de la altura
+
+clean_line:
+  fuente: enfasis
+  tamano: 84
+  color: texto
+  color_activo: positivo
+  contorno: 5
+  sombra: 0
+  mayusculas: false
+  palabras_por_bloque: 4
+  escala_activa: 100
+  posicion_y: 0.72
+
+neon_single:
+  fuente: gancho
+  tamano: 130
+  color: texto
+  color_activo: secundario
+  contorno: 8
+  sombra: 4
+  mayusculas: true
+  palabras_por_bloque: 1   # una palabra a la vez, estilo rápido
+  escala_activa: 110
+  posicion_y: 0.62

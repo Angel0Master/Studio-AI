@@ -1,0 +1,50 @@
+# Identidad de marca de MastaMind. Todo el contenido lee este archivo.
+# Para el canal en español: copia este archivo, cambia nombre, idioma y voz.
+
+nombre: MastaMind
+handle: "@mastamind"          # verifica que esté libre en YT / TikTok / IG
+tagline: "Get curious in 60 seconds."
+idioma: en
+
+colores:
+  fondo: "#0E1330"        # azul noche
+  fondo_2: "#1B2350"      # azul noche claro (degradados)
+  acento: "#FFD60A"       # amarillo eléctrico: palabra activa, gancho
+  secundario: "#FF5A5F"   # coral: cuenta regresiva, error
+  positivo: "#2EE6A6"     # menta: correcto, datos clave
+  texto: "#F5F5F0"        # blanco cálido
+
+# Las fuentes viven en assets/fuentes (licencia OFL, uso comercial permitido).
+fuentes:
+  gancho:     {archivo: Anton-Regular.ttf,        familia: "Anton"}
+  subtitulos: {archivo: Montserrat-Black.ttf,     familia: "Montserrat Black"}
+  enfasis:    {archivo: Montserrat-ExtraBold.ttf, familia: "Montserrat ExtraBold"}
+  cuerpo:     {archivo: Montserrat-SemiBold.ttf,  familia: "Montserrat SemiBold"}
+
+# Sin intro: el gancho aparece desde el frame 1 (regla del playbook).
+marca_de_agua:
+  texto: "MASTAMIND"
+  posicion: arriba_derecha
+  opacidad: 0.55
+cierre_loop:
+  destello_logo_seg: 0.3   # destello breve del logo en el punto del loop
+
+voz:
+  motor: kokoro
+  narrador: am_michael     # masculina; alternativas: am_fenrir, am_puck
+  velocidad: 1.05
+  respaldo:
+    motor: edge
+    voz: en-US-AndrewMultilingualNeural
+
+video:
+  ancho: 1080
+  alto: 1920
+  fps: 30
+
+audio:
+  voz_db: 0
+  musica_db: -24           # música baja, debajo de la voz
+  sfx_db: -10
+
+etiqueta_ia: true          # marcar como contenido sintético donde se pida

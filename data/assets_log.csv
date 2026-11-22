@@ -1,0 +1,12 @@
+fecha,archivo,tipo,fuente,licencia,url,autor,usado_en,notas
+2026-11-22T17:45:00,assets/sfx/gen_whoosh.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/sfx/gen_pop.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/sfx/gen_tick.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/sfx/gen_ding.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/sfx/gen_buzz.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/sfx/gen_riser.wav,sfx,generado por código (studio_core.assets.synth),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:45:00,assets/musica/gen_pad_placeholder.wav,musica,generado por código (placeholder),original / sin restricciones,,,demo_fase1_bold_pop,
+2026-11-22T17:48:27,assets/fuentes/Anton-Regular.ttf,fuente,Google Fonts / GitHub,SIL Open Font License 1.1,https://github.com/google/fonts/tree/main/ofl/anton,,marca,
+2026-11-22T17:48:27,assets/fuentes/Montserrat-Black.ttf,fuente,Google Fonts / GitHub,SIL Open Font License 1.1,https://github.com/JulietaUla/Montserrat,,marca,
+2026-11-22T17:48:27,assets/fuentes/Montserrat-ExtraBold.ttf,fuente,Google Fonts / GitHub,SIL Open Font License 1.1,https://github.com/JulietaUla/Montserrat,,marca,
+2026-11-22T17:48:27,assets/fuentes/Montserrat-SemiBold.ttf,fuente,Google Fonts / GitHub,SIL Open Font License 1.1,https://github.com/JulietaUla/Montserrat,,marca,
