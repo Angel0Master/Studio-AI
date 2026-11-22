@@ -3,7 +3,7 @@
 kokoro==0.9.4
 chatterbox-tts==0.1.7      # voz expresiva (instala torch 2.6)
 soundfile>=0.12
-numpy>=1.26
+numpy>=1.26,<2
 pillow>=10.0
 PyYAML>=6.0
 python-dotenv>=1.0
@@ -16,5 +16,7 @@ requests>=2.31
 python-telegram-bot[job-queue]>=21,<22
 google-api-python-client>=2.100
 google-auth-oauthlib>=1.2
-# Próximas:
-# manim, yt-dlp, opencv-python, mediapipe
+
+manim==0.18.1            # explainer (usa numpy<2 por Chatterbox)
+yt-dlp>=2024.10
+opencv-python-headless>=4.8,<4.11

@@ -3,6 +3,7 @@
     python main.py demo [--estilo bold_pop|clean_line|neon_single]
     python main.py quiz [--plantilla classic|neon|bold] [--categoria science]
     python main.py video facts animal_superpowers   # explainer | facts | kids_friendly
+    python main.py clips [url]     # clips de campañas autorizadas
     python main.py voces           # muestras de las voces masculinas
     python main.py bot             # bot de Telegram (dejar corriendo)
 
@@ -131,6 +132,29 @@ def cmd_video(args) -> None:
     _to_review(project, meta, log)
 
 
+def cmd_clips(args) -> None:
+    import json as _json
+
+    from formats.clips.clips import NotAuthorized, active_campaigns, produce_clips
+
+    project = Project.load(ROOT)
+    log = get_logger("clips", project.logs_dir)
+    done_f = project.root / "data" / "clips_hechos.json"
+    done = set(_json.loads(done_f.read_text())) if done_f.exists() else set()
+    urls = [args.url] if args.url else [u for c in active_campaigns(project) for u in c.get("fuentes", [])
+                                        if u not in done]
+    if not urls:
+        log.info("No hay videos nuevos de campañas activas.")
+    for url in urls:
+        try:
+            for meta in produce_clips(project, url, logger=log):
+                _to_review(project, meta, log)
+            done.add(url)
+            done_f.write_text(_json.dumps(sorted(done), indent=1))
+        except NotAuthorized as e:
+            log.error("RECHAZADO: %s", e)
+
+
 def cmd_youtube_login(args) -> None:
     from studio_core.publishing.youtube import service
 
@@ -173,6 +197,9 @@ def main() -> None:
     vd.add_argument("guion", help="nombre en formats/<formato>/guiones (sin .json) o ruta a un .json")
     vd.add_argument("--estilo", default=None, choices=["bold_pop", "clean_line", "neon_single"])
     vd.set_defaults(fn=cmd_video)
+    cl = sub.add_parser("clips", help="clips de campañas autorizadas (config/campañas.yaml)")
+    cl.add_argument("url", nargs="?", default=None, help="enlace de la campaña (vacío = todas las activas)")
+    cl.set_defaults(fn=cmd_clips)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
     sub.add_parser("bot", help="bot de Telegram (aprobación y publicación programada)").set_defaults(fn=cmd_bot)
     sub.add_parser("youtube-login", help="conectar tu canal de YouTube (una vez)").set_defaults(fn=cmd_youtube_login)

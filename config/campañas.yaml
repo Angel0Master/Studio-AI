@@ -1,0 +1,22 @@
+# Campañas de clipping AUTORIZADAS (p. ej. Whop Content Rewards).
+# El módulo clips RECHAZA cualquier enlace que no esté en `fuentes` de una campaña activa y vigente.
+# Copia las reglas EXACTAS de la campaña en `reglas` y respétalas.
+
+campañas:
+  - id: ejemplo_campana
+    nombre: "Ejemplo — reemplázame con una campaña real"
+    plataforma_origen: "Whop Content Rewards"
+    enlace_campana: "https://whop.com/..."
+    activa: false                 # pon true cuando entres a una campaña real
+    fecha_limite: 2026-12-31
+    tarifa_por_1000_vistas: 1.00  # USD (lo que paga la campaña)
+    plataformas_permitidas: [tiktok, youtube, instagram]
+    fuentes:                      # SOLO estos videos se pueden recortar
+      - "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+    reglas:
+      - "Clips de 15 a 60 segundos"
+      - "Mencionar al creador en la descripción"
+      - "Subtítulos obligatorios"
+    hashtags_obligatorios: ["#ad"]
+    mencion: "@creador"
+    clips_por_video: 3
