@@ -1,0 +1,62 @@
+"""Productor común de los formatos narrados (explainer, facts, kids_friendly, story):
+viral engine -> anti-repetición -> render -> metadata por plataforma -> meta.json."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Callable
+
+from studio_core.config import Project
+from studio_core.pipeline import render_narrated
+from studio_core.viral_engine import add_to_history, improve, similar_to_history
+
+SUB_STYLES = ["bold_pop", "clean_line", "neon_single"]
+
+
+def load_script(fmt_dir: Path, name_or_path: str) -> dict:
+    p = Path(name_or_path)
+    if not p.exists():
+        p = fmt_dir / "guiones" / f"{name_or_path}.json"
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def engine_view(script: dict) -> dict:
+    v = dict(script)
+    v.setdefault("escenas", 2 * len(script["lines"]) + sum(ln["text"].count("*") // 2 for ln in script["lines"]))
+    return v
+
+
+def credits_block(credits: list[str]) -> str:
+    return ("Footage/photos:\n" + "\n".join(credits) + "\n") if credits else ""
+
+
+def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dict, list[str]], dict],
+            sub_style: str | None = None, styles: list[str] | None = None, logger=None,
+            check_repeat: bool = True) -> dict:
+    script = dict(script, formato=formato)
+    hist_f = project.root / "data" / "guiones_hist.json"
+    text = " ".join(re.sub(r"\*", "", ln["text"]) for ln in script["lines"])
+    if check_repeat:
+        rep_, sim, pid = similar_to_history(text, hist_f)
+        if rep_ and pid != script["id"]:
+            raise ValueError(f"El guion se parece {sim:.0f}% a {pid}. Escribe otro tema.")
+    script, rep, hist = improve(engine_view(script), project.root, logger=logger)
+    if logger:
+        logger.info("Viral engine: %s", rep.resumen())
+    styles = styles or SUB_STYLES
+    n_prev = len(list(project.output_dir.glob(f"{formato}_*")))
+    style = sub_style or styles[n_prev % len(styles)]
+    meta = render_narrated(project, script, sub_style=style, logger=logger)
+    hook = script.get("hook") or {}
+    meta.update({
+        "formato": formato, "plantilla": style, "gancho_tipo": hook.get("tipo", ""),
+        "gancho": hook.get("pantalla", ""), "disparador": ",".join(script.get("disparadores", [])),
+        "cta": script.get("cta", ""), "fuentes": script.get("fuentes", []),
+        "viral_engine": {"puntaje": rep.total, "aprobado": rep.aprobado, "problemas": rep.problemas, "rondas": hist},
+    })
+    meta["plataformas"] = meta_fn(script, meta.get("creditos", []))
+    (Path(meta["archivo"]).parent / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
+                                                            encoding="utf-8")
+    add_to_history(script["id"], text, hist_f, {"formato": formato})
+    return meta

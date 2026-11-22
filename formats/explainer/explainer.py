@@ -10,11 +10,8 @@ import json
 from pathlib import Path
 
 from studio_core.config import Project
-from studio_core.pipeline import render_narrated
-from studio_core.viral_engine import improve
 
 HERE = Path(__file__).resolve().parent
-SUB_STYLES = ["bold_pop", "clean_line", "neon_single"]
 
 
 def load_script(name_or_path: str) -> dict:
@@ -22,13 +19,6 @@ def load_script(name_or_path: str) -> dict:
     if not p.exists():
         p = HERE / "guiones" / f"{name_or_path}.json"
     return json.loads(p.read_text(encoding="utf-8"))
-
-
-def engine_view(script: dict) -> dict:
-    v = dict(script)
-    v["escenas"] = sum(2 if not ln.get("anim") else 2 for ln in script["lines"]) + \
-        sum(ln["text"].count("*") // 2 for ln in script["lines"])  # tomas + golpes en palabras clave
-    return v
 
 
 def platform_metadata(script: dict, credits: list[str], afiliado_default: str = "") -> dict:
@@ -53,20 +43,8 @@ def platform_metadata(script: dict, credits: list[str], afiliado_default: str = 
 
 
 def produce(project: Project, script: dict, sub_style: str | None = None, logger=None) -> dict:
-    script, rep, hist = improve(engine_view(script), project.root, logger=logger)
-    if logger:
-        logger.info("Viral engine: %s", rep.resumen())
-    n_prev = len(list(project.output_dir.glob("explainer_*")))
-    style = sub_style or SUB_STYLES[n_prev % len(SUB_STYLES)]
-    meta = render_narrated(project, script, sub_style=style, logger=logger)
-    meta.update({
-        "formato": "explainer", "plantilla": style, "gancho_tipo": script["hook"]["tipo"],
-        "gancho": script["hook"]["pantalla"], "disparador": ",".join(script.get("disparadores", [])),
-        "cta": "save + share", "fuentes": script.get("fuentes", []),
-        "viral_engine": {"puntaje": rep.total, "aprobado": rep.aprobado, "problemas": rep.problemas, "rondas": hist},
-        "plataformas": platform_metadata(script, meta.get("creditos", []),
-                                         project.brand.get("afiliado_por_defecto", "")),
-    })
-    (Path(meta["archivo"]).parent / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
-                                                            encoding="utf-8")
-    return meta
+    from formats.common import produce as _produce
+
+    afil = project.brand.get("afiliado_por_defecto", "")
+    return _produce(project, script, "explainer", lambda sc, cr: platform_metadata(sc, cr, afil),
+                    sub_style, logger=logger)

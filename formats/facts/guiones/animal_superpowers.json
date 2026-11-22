@@ -1,0 +1,41 @@
+{
+  "id": "facts_animal_superpowers",
+  "tipo": "top5",
+  "tema": "5 animals with real superpowers",
+  "categoria": "animals",
+  "hooks": [
+    {"tipo": "brecha_curiosidad", "pantalla": "Number 1 survived outer space",
+     "voz": "Number one on this list survived outer space."},
+    {"tipo": "contradiccion", "pantalla": "Superpowers are real. Animals have them",
+     "voz": "Superpowers are real. These animals have them."},
+    {"tipo": "numero_especifico", "pantalla": "5 animals with real superpowers",
+     "voz": "Five animals with real superpowers."}
+  ],
+  "hook": {"tipo": "brecha_curiosidad", "pantalla": "Number 1 survived outer space",
+           "voz": "Number one on this list survived outer space."},
+  "lines": [
+    {"text": "Number one on this list survived *outer space*. Can you guess which animal? But first, number five.", "emoji": "🚀",
+     "broll": "outer space earth"},
+    {"text": "Number five: the octopus has *three hearts*, and its blood is *blue*.", "card": "#5 Octopus",
+     "emoji": "🐙", "broll": "octopus underwater"},
+    {"text": "Number four: the wood frog *freezes solid* in winter, then thaws and hops away in spring.",
+     "card": "#4 Wood frog", "emoji": "🐸", "broll": "frog"},
+    {"text": "And it gets weirder. Number three: the axolotl can *regrow* lost limbs, and even parts of its heart.",
+     "card": "#3 Axolotl", "emoji": "🦎", "broll": "axolotl"},
+    {"text": "Wait for it. Number two: the mantis shrimp punches so fast the water forms *bubbles that burst with a flash of light*.",
+     "card": "#2 Mantis shrimp", "emoji": "🦐", "broll": "mantis shrimp"},
+    {"text": "But here's the crazy part. Number one: tardigrades were sent into *open space* in 2007, and some *survived*.",
+     "card": "#1 Tardigrade", "emoji": "🦠", "broll": "tardigrade microscope"},
+    {"text": "Which power would you pick? *Comment* below, and send this to someone who loves animals. Number one survived outer space.",
+     "card": "Which one?", "emoji": "👇", "broll": "nature wildlife"}
+  ],
+  "fuentes": [
+    "Octopus: Smithsonian Ocean — Octopus (three hearts, copper-based blue blood)",
+    "Wood frog: Larson et al., Journal of Experimental Biology (2014) — freeze tolerance in Alaskan wood frogs",
+    "Axolotl: Smithsonian Magazine — axolotl regeneration research",
+    "Mantis shrimp: Patek & Caldwell, Journal of Experimental Biology (2005) — strike forces and cavitation; Patek, Korff & Caldwell, Nature (2004)",
+    "Tardigrades: Jönsson et al., Current Biology (2008) — tardigrades survive exposure to space (FOTON-M3, 2007)"
+  ],
+  "disparadores": ["sorpresa", "participacion"],
+  "cta": "comment + share"
+}

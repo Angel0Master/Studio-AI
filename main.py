@@ -2,6 +2,7 @@
 
     python main.py demo [--estilo bold_pop|clean_line|neon_single]
     python main.py quiz [--plantilla classic|neon|bold] [--categoria science]
+    python main.py video facts animal_superpowers   # explainer | facts | kids_friendly
     python main.py voces           # muestras de las voces masculinas
     python main.py bot             # bot de Telegram (dejar corriendo)
 
@@ -115,6 +116,21 @@ def cmd_explainer(args) -> None:
     _to_review(project, meta, log)
 
 
+FORMAT_MODULES = {"explainer": "formats.explainer.explainer", "facts": "formats.facts.facts",
+                  "kids_friendly": "formats.kids_friendly.kids"}
+
+
+def cmd_video(args) -> None:
+    import importlib
+
+    mod = importlib.import_module(FORMAT_MODULES[args.formato])
+    project = Project.load(ROOT)
+    log = get_logger(args.formato, project.logs_dir)
+    meta = mod.produce(project, mod.load_script(args.guion), args.estilo, logger=log)
+    log.info("Listo: %s (%ss) puntaje=%s", meta["archivo"], meta["duracion"], meta["viral_engine"]["puntaje"])
+    _to_review(project, meta, log)
+
+
 def cmd_youtube_login(args) -> None:
     from studio_core.publishing.youtube import service
 
@@ -152,6 +168,11 @@ def main() -> None:
     ex.add_argument("guion", help="nombre en formats/explainer/guiones (sin .json) o ruta a un .json")
     ex.add_argument("--estilo", default=None, choices=["bold_pop", "clean_line", "neon_single"])
     ex.set_defaults(fn=cmd_explainer)
+    vd = sub.add_parser("video", help="video narrado de un formato desde su guion JSON")
+    vd.add_argument("formato", choices=list(FORMAT_MODULES))
+    vd.add_argument("guion", help="nombre en formats/<formato>/guiones (sin .json) o ruta a un .json")
+    vd.add_argument("--estilo", default=None, choices=["bold_pop", "clean_line", "neon_single"])
+    vd.set_defaults(fn=cmd_video)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
     sub.add_parser("bot", help="bot de Telegram (aprobación y publicación programada)").set_defaults(fn=cmd_bot)
     sub.add_parser("youtube-login", help="conectar tu canal de YouTube (una vez)").set_defaults(fn=cmd_youtube_login)

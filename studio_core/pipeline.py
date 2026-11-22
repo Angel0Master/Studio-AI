@@ -149,6 +149,27 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             if tr == "whip":
                 sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s - 0.12), aud["sfx_db"] - 4))
             continue
+        if ln.get("imagen_ia"):  # ilustraciones IA (story / kids): una por toma, misma semilla de estilo
+            from .assets.ai_images import ai_image
+            from .assets.stock import StockItem
+
+            style = script.get("estilo_visual", "")
+            for k in range(parts):
+                shot = ["", ", close-up shot", ", wide shot"][k % 3]
+                img = ai_image(f"{ln['imagen_ia']}{shot}. {style}", project.root / "assets" / "ia",
+                               seed=int(script.get("semilla", 42)) + i * 10 + k, log_fn=_log)
+                t0, t1 = s + (e - s) * k / parts, s + (e - s) * (k + 1) / parts
+                tr = "cut" if i == 0 and k == 0 else next(trans)
+                scenes.append(MotionScene(t0, t1, str(img) if img else (last_good.path if last_good else None),
+                                          "photo" if img else (last_good.kind if last_good else None),
+                                          str(sticker) if sticker and k == 0 else None, next(side), tr,
+                                          dim=float(script.get("oscurecer", 0.0))))
+                if img:
+                    last_good = StockItem(str(img), "photo", "Pollinations.ai", "AI", "", "", f"ai:{img.stem}")
+                if tr == "whip":
+                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 4))
+            say(f"  línea {i + 1}: ilustración IA / {parts} toma(s)")
+            continue
         for k in range(parts):
             item = None
             if query and k == 0:
