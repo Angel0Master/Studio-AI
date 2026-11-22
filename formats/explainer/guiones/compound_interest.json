@@ -1,0 +1,43 @@
+{
+  "id": "explainer_compound_interest",
+  "formato": "explainer",
+  "tema": "How compound interest actually works",
+  "hooks": [
+    {"tipo": "numero_especifico", "pantalla": "$1,000 becomes $7,612. Doing nothing.",
+     "voz": "Your money can grow seven times without you doing anything."},
+    {"tipo": "brecha_curiosidad", "pantalla": "Nobody explains why this speeds up",
+     "voz": "Nobody explains why your savings suddenly speed up."},
+    {"tipo": "contradiccion", "pantalla": "Saving money isn't the hard part",
+     "voz": "Saving money isn't the hard part. Time is."}
+  ],
+  "hook": {"tipo": "numero_especifico", "pantalla": "$1,000 becomes $7,612. Doing nothing.",
+           "voz": "Your money can grow seven times without you doing anything."},
+  "lines": [
+    {"text": "Your money can grow *seven times* without you doing anything. How?", "emoji": "💸",
+     "broll": "coins money"},
+    {"text": "*$1,000* left alone at *7%* a year turns into about *$7,612* in thirty years.",
+     "anim": {"tipo": "growth", "inicio": 1000, "tasa": 0.07, "anios": 30, "prefijo": "$",
+              "etiqueta": "$1,000 at 7% a year"}},
+    {"text": "But here's the part nobody explains: you earn interest on your *interest*.", "card": "Interest on interest",
+     "emoji": "🤯", "broll": "calculator"},
+    {"text": "And it gets better. In year one it grows *$70*. In year thirty, almost *$500*. Same money.",
+     "anim": {"tipo": "bars", "items": [["Year 1 growth", 70], ["Year 30 growth", 498]], "prefijo": "$",
+              "etiqueta": "growth in one year"}},
+    {"text": "But here's the crazy part: the last ten years add *more* than the first twenty combined.",
+     "anim": {"tipo": "bars", "items": [["First 20 years", 2870], ["Last 10 years", 3743]], "prefijo": "$",
+              "etiqueta": "money added"}},
+    {"text": "Here's the thing: divide *72* by your rate. At seven percent, money doubles about every *ten years*.",
+     "anim": {"tipo": "stat", "valor": "72 / 7 = 10.3", "etiqueta": "years to double your money"}},
+    {"text": "So time matters more than the amount. The best day to start was yesterday.", "card": "Start today",
+     "emoji": "⏰", "broll": "sunrise city"},
+    {"text": "*Save this*, and send this to someone who's still waiting. Your money can grow seven times.",
+     "card": "Save this", "emoji": "📌", "broll": "piggy bank"}
+  ],
+  "fuentes": [
+    "U.S. SEC Investor.gov — Compound Interest Calculator (investor.gov/financial-tools-calculators/calculators/compound-interest-calculator)",
+    "Math: 1,000 × 1.07^30 ≈ 7,612; Rule of 72: 72 ÷ 7 ≈ 10.3 years"
+  ],
+  "afiliado": "",
+  "disparadores": ["sorpresa", "curiosidad"],
+  "categoria": "money"
+}

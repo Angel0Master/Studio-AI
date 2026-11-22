@@ -45,6 +45,7 @@ class MotionScene:
     sticker_at: float = 0.12       # segundos tras el inicio de la escena en que aparece
     sticker_size: int = 300
     dim: float = 0.0               # oscurecer el fondo extra (0-1), p. ej. para el quiz
+    mask: bool = True              # False = sin oscurecer (animaciones Manim que ya traen su diseño)
 
 
 def _rgb(h: str):
@@ -227,8 +228,9 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
             ts = k / fps
             p = k / max(n - 1, 1)
             frame = src.frame(p)
-            m = mask if not sc.dim else (mask * (1 - sc.dim)).astype(np.uint16)
-            frame = ((frame.astype(np.uint16) * m) >> 8).astype(np.uint8)
+            if sc.mask:
+                m = mask if not sc.dim else (mask * (1 - sc.dim)).astype(np.uint16)
+                frame = ((frame.astype(np.uint16) * m) >> 8).astype(np.uint8)
             img = Image.fromarray(frame)
 
             if sticker is not None:

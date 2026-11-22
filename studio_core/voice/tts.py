@@ -10,6 +10,8 @@ Uso:
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import os
 import subprocess
 from dataclasses import dataclass, field
@@ -185,14 +187,43 @@ def synthesize_lines(
 
     Si el motor principal falla y hay `fallback` ({motor, voz}), usa el respaldo.
     """
+    cache = _cache_paths(lines, engine, voice, speed, gap, opts)
+    if cache and cache[0].exists() and cache[1].exists():  # misma narración ya generada antes
+        import shutil
+
+        out_wav = Path(out_wav)
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cache[0], out_wav)
+        d = json.loads(cache[1].read_text())
+        return Narration(out_wav, d["duration"], [Word(**w) for w in d["words"]],
+                         [tuple(x) for x in d["spans"]], d["engine"], d["voice"])
     try:
-        return _synth(lines, out_wav, engine, voice, speed, gap, lang, opts)
+        nar = _synth(lines, out_wav, engine, voice, speed, gap, lang, opts)
+        if cache:
+            import shutil
+
+            cache[0].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(nar.wav, cache[0])
+            cache[1].write_text(json.dumps({"duration": nar.duration, "engine": nar.engine, "voice": nar.voice,
+                                            "spans": nar.spans,
+                                            "words": [w.__dict__ for w in nar.words]}))
+        return nar
     except Exception as e:  # noqa: BLE001
         if not fallback:
             raise
         if logger:
             logger.warning("Voz %s falló (%s). Usando respaldo %s.", engine, e, fallback)
         return _synth(lines, out_wav, fallback["motor"], fallback["voz"], speed, gap, lang)
+
+
+def _cache_paths(lines, engine, voice, speed, gap, opts):
+    opts = opts or {}
+    if not opts.get("ref_dir"):
+        return None
+    key = hashlib.md5(json.dumps([lines, engine, voice, speed, gap, opts.get("energias"), opts.get("cfg"),
+                                  opts.get("exageracion")], sort_keys=True).encode()).hexdigest()[:16]
+    d = Path(opts["ref_dir"]) / "cache"
+    return d / f"{key}.wav", d / f"{key}.json"
 
 
 def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narration:

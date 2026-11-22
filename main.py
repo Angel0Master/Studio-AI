@@ -105,6 +105,16 @@ def cmd_bot(args) -> None:
     log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
 
 
+def cmd_explainer(args) -> None:
+    from formats.explainer.explainer import load_script, produce
+
+    project = Project.load(ROOT)
+    log = get_logger("explainer", project.logs_dir)
+    meta = produce(project, load_script(args.guion), args.estilo, logger=log)
+    log.info("Listo: %s (%ss) puntaje=%s", meta["archivo"], meta["duracion"], meta["viral_engine"]["puntaje"])
+    _to_review(project, meta, log)
+
+
 def cmd_youtube_login(args) -> None:
     from studio_core.publishing.youtube import service
 
@@ -138,6 +148,10 @@ def main() -> None:
     q.add_argument("--semilla", type=int, default=None)
     q.add_argument("--id", default=None)
     q.set_defaults(fn=cmd_quiz)
+    ex = sub.add_parser("explainer", help="video explicativo animado desde un guion JSON")
+    ex.add_argument("guion", help="nombre en formats/explainer/guiones (sin .json) o ruta a un .json")
+    ex.add_argument("--estilo", default=None, choices=["bold_pop", "clean_line", "neon_single"])
+    ex.set_defaults(fn=cmd_explainer)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
     sub.add_parser("bot", help="bot de Telegram (aprobación y publicación programada)").set_defaults(fn=cmd_bot)
     sub.add_parser("youtube-login", help="conectar tu canal de YouTube (una vez)").set_defaults(fn=cmd_youtube_login)

@@ -137,6 +137,18 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
         prev_item, origen = None, "animado"
+        if ln.get("anim"):  # animación Manim como fondo de toda la línea (una sola toma)
+            from .montage.manim_scenes import render_anim
+
+            say(f"  línea {i + 1}: animación {ln['anim'].get('tipo')}")
+            clip = render_anim(ln["anim"], tmp / f"anim_{i:02d}.mp4", e - s + 0.3, b["colores"], project.fonts_dir,
+                               cache_dir=project.root / "assets" / "anim_cache")
+            tr = "cut" if i == 0 else next(trans)
+            scenes.append(MotionScene(s, e, str(clip), "video", str(sticker) if sticker else None,
+                                      next(side), tr, mask=False, sticker_y=0.86, sticker_size=200))
+            if tr == "whip":
+                sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s - 0.12), aud["sfx_db"] - 4))
+            continue
         for k in range(parts):
             item = None
             if query and k == 0:
@@ -173,10 +185,12 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     builder, cfg = brand_builder(project, sub_style)
     builder.add_karaoke(nar.words, "Sub", cfg, cfg["_activo"], emph_idx, project.color("secundario"))
     hook = script.get("hook")
+    if isinstance(hook, dict):
+        hook = hook.get("pantalla")
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         if i == 0 and hook:
             continue  # en la primera escena manda el gancho
-        if ln.get("card"):
+        if ln.get("card") and not ln.get("anim"):
             for t in add_headline(builder, ln["card"], s + 0.05, e, i):
                 sfx_events.append(Sfx(sfx["tick"], t, aud["sfx_db"] - 2))
         if ln.get("sfx") in sfx:
