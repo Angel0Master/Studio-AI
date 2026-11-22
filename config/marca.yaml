@@ -30,12 +30,14 @@ cierre_loop:
   destello_logo_seg: 0.3   # destello breve del logo en el punto del loop
 
 voz:
-  motor: kokoro
-  narrador: am_echo        # masculina (elegida); alternativas: am_michael, am_fenrir, am_puck
-  velocidad: 1.05
+  motor: chatterbox        # chatterbox (expresiva) | kokoro (rápida) | edge (en línea)
+  narrador: am_echo        # voz elegida (Kokoro); Chatterbox la usa como referencia y la hace más expresiva
+  exageracion: 0.65        # 0.3 = calmado · 0.5 = normal · 0.8 = muy enérgico
+  cfg: 0.35                # más bajo = habla más rápido y suelto
+  velocidad: 1.12          # (solo Kokoro) ritmo de Shorts
   respaldo:
-    motor: edge
-    voz: en-US-AndrewMultilingualNeural
+    motor: kokoro
+    voz: am_echo
 
 video:
   ancho: 1080

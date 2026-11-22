@@ -23,6 +23,15 @@ from PIL import Image, ImageFilter
 from .render import probe_duration
 
 
+def _probe_size(path: str) -> tuple[int, int]:
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                          "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(",")
+    try:
+        return int(out[0]), int(out[1])
+    except (ValueError, IndexError):
+        return 16, 9
+
+
 @dataclass
 class MotionScene:
     start: float
@@ -41,20 +50,36 @@ def _rgb(h: str):
 
 # ---------------------------------------------------------------- fondos
 class _VideoSource:
-    """Lee frames de un clip con ffmpeg, recortado a vertical con paneo lateral."""
+    """Lee frames de un clip con ffmpeg.
+
+    - Clip vertical: pantalla completa.
+    - Clip horizontal: se ve casi completo en el centro (con paneo suave) sobre una
+      copia difuminada del mismo clip (estilo Shorts). Así no se ve "demasiado cerca".
+    """
 
     def __init__(self, path: str, dur: float, w: int, h: int, fps: int, seed: int):
         self.w, self.h = w, h
         clip_d = probe_duration(path)
+        cw, ch = _probe_size(path)
         rnd = random.Random(seed)
         off = 0.0 if clip_d <= dur + 1 else rnd.uniform(clip_d * 0.1, max(clip_d * 0.1, clip_d - dur - 0.5))
-        a, b = (0.25, 0.75) if rnd.random() < 0.5 else (0.75, 0.25)
-        vf = (f"scale=-2:{int(h * 1.08)}:flags=bicubic,"
-              f"crop={w}:{h}:x='(iw-{w})*({a}+({b - a})*t/{max(dur, 0.1):.3f})':y='(ih-{h})/2',"
-              f"fps={fps},eq=contrast=1.06:saturation=1.18,format=rgb24")
+        a, b = (0.3, 0.7) if rnd.random() < 0.5 else (0.7, 0.3)
+        d = max(dur, 0.1)
+        grade = "eq=contrast=1.06:saturation=1.18"
+        if cw / max(ch, 1) <= 0.8:
+            fc = (f"[0:v]fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},{grade},"
+                  f"format=rgb24[out]")
+        else:
+            fg_h = int(h * 0.46) // 2 * 2
+            fc = (f"[0:v]fps={fps},split[a][b];"
+                  f"[a]scale={w // 4}:{h // 4}:force_original_aspect_ratio=increase,crop={w // 4}:{h // 4},"
+                  f"boxblur=12:2,eq=brightness=-0.10:saturation=1.35,scale={w}:{h}[bg];"
+                  f"[b]scale=-2:{fg_h}:flags=bicubic,crop='min(iw,{w})':{fg_h}:"
+                  f"x='(iw-min(iw,{w}))*({a}+({b - a})*t/{d:.3f})':y=0,{grade}[fg];"
+                  f"[bg][fg]overlay=x='(W-w)/2':y='(H-h)/2-{int(h * 0.02)}',format=rgb24[out]")
         self.p = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-stream_loop", "-1", "-ss", f"{off:.2f}", "-i", path, "-t", f"{dur + 0.5:.2f}",
-             "-vf", vf, "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+             "-filter_complex", fc, "-map", "[out]", "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.last = np.zeros((h, w, 3), np.uint8)
 
@@ -132,7 +157,10 @@ def _ease_out_back(x: float) -> float:
 
 
 def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colors: dict,
-                  w: int = 1080, h: int = 1920, fps: int = 30, logger=None) -> Path:
+                  w: int = 1080, h: int = 1920, fps: int = 30, logger=None,
+                  punches: list[float] | None = None) -> Path:
+    """`punches`: tiempos (s) de palabras enfatizadas -> golpe de zoom extra de la cámara."""
+    punches = sorted(punches or [])
     out = Path(out)
     enc = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
@@ -188,11 +216,15 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
                     img.paste(spr, (cx - spr.width // 2, cy - spr.height // 2), spr)
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.
-            punch = 0.0 if sc.transition == "cut" else 0.14 * math.exp(-ts * 9)
-            z = 1.0 + 0.04 * p + punch
-            shake = math.exp(-ts * 11)
-            dx = 16 * math.sin(ts * 95) * shake
-            dy = 10 * math.cos(ts * 80) * shake
+            tg = (f0 + k) / fps
+            punch = 0.0 if sc.transition == "cut" else 0.08 * math.exp(-ts * 9)
+            for pt in punches:  # golpe en palabras clave
+                if 0 <= tg - pt < 0.6:
+                    punch += 0.09 * math.exp(-(tg - pt) * 8)
+            z = 1.0 + 0.025 * p + punch
+            shake = math.exp(-ts * 11) + sum(math.exp(-(tg - pt) * 14) for pt in punches if 0 <= tg - pt < 0.4)
+            dx = 10 * math.sin(ts * 95) * shake
+            dy = 7 * math.cos(ts * 80) * shake
             cw, ch = w / z, h / z
             x0 = (w - cw) / 2 + dx
             y0 = (h - ch) / 2 + dy

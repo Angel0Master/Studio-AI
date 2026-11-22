@@ -92,7 +92,10 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
     """Voz + música (en loop, baja y con 'ducking' bajo la voz) + efectos en sus tiempos."""
     d = mix.duration
     args = ["-i", str(mix.voice)]
-    f = [f"[0:a]aresample=48000,volume={mix.voice_db}dB,apad,atrim=0:{d}[vo]"]
+    # Voz con más presencia: limpia graves, realza 3 kHz, compresión y un toque de "aire".
+    voice_fx = ("highpass=f=90,equalizer=f=200:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=4,"
+                "equalizer=f=10000:t=h:w=2000:g=2,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60:makeup=4")
+    f = [f"[0:a]aresample=48000,{voice_fx},volume={mix.voice_db}dB,apad,atrim=0:{d}[vo]"]
     parts = []
     idx = 1
     if mix.music:

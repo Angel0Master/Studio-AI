@@ -79,8 +79,12 @@ class AssBuilder:
         pos = f"\\an5\\pos({int(self.w * x)},{int(self.h * y)})"
         self.events.append((layer, start, end, style, "{" + pos + fx + "}" + _esc(text)))
 
-    def add_karaoke(self, words, style_name: str, cfg: dict, active_color: str) -> None:
-        """Bloques de N palabras; la palabra que se está diciendo cambia de color y crece."""
+    def add_karaoke(self, words, style_name: str, cfg: dict, active_color: str,
+                    emph: set[int] | None = None, emph_color: str | None = None) -> None:
+        """Bloques de N palabras; la palabra que se está diciendo cambia de color y rebota.
+        `emph`: índices de palabras clave -> siempre en `emph_color` y más grandes al sonar."""
+        emph = emph or set()
+        emc = hex_to_ass(emph_color) if emph_color else None
         n = max(1, int(cfg.get("palabras_por_bloque", 3)))
         upper = bool(cfg.get("mayusculas", True))
         scale = int(cfg.get("escala_activa", 115))
@@ -88,7 +92,9 @@ class AssBuilder:
         act = hex_to_ass(active_color)
 
         chunks, cur = [], []
-        for w in words:
+        for gi, w in enumerate(words):
+            w = type(w)(w.text, w.start, w.end)
+            w.gi = gi  # índice global (para énfasis)
             cur.append(w)
             if len(cur) >= n or w.text.rstrip().endswith(ENDERS):
                 chunks.append(cur)
@@ -112,8 +118,15 @@ class AssBuilder:
                     end = start + 0.05
                 parts = []
                 for j, t in enumerate(texts):
+                    is_emph = chunk[j].gi in emph and emc
                     if j == i:
-                        parts.append(f"{{\\c{act}&\\fscx{scale}\\fscy{scale}}}{t}{{\\r}}")
+                        col = emc if is_emph else act
+                        big = scale + 22 if is_emph else scale
+                        mid = big + 12
+                        parts.append(f"{{\\c{col}&\\fscx100\\fscy100\\t(0,70,\\fscx{mid}\\fscy{mid})"
+                                     f"\\t(70,150,\\fscx{big}\\fscy{big})}}{t}{{\\r}}")
+                    elif is_emph:
+                        parts.append(f"{{\\c{emc}&}}{t}{{\\r}}")
                     else:
                         parts.append(t)
                 pop = "\\fad(40,0)" if i == 0 else ""

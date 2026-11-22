@@ -21,6 +21,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import re
 from pathlib import Path
 
 from .assets import ensure_sfx_pack, log_asset
@@ -33,7 +34,12 @@ from .subtitles.brand_layers import add_brand_layers, add_headline, brand_builde
 from .voice import synthesize_lines
 
 TRANSITIONS = ["whip", "flash", "whip", "zoom"]
-MAX_SCENE = 3.0
+MAX_SCENE = 2.2
+EMPH = re.compile(r"\*([^*]+)\*")
+
+
+def _norm(t: str) -> str:
+    return re.sub(r"[^a-z0-9%$']", "", t.lower())
 
 
 def _rel(project: Project, path) -> str:
@@ -67,9 +73,24 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     # 1) Voz
     say(f"Voz: {voz['motor']} / {voz['narrador']}")
     lines = script["lines"]
-    nar = synthesize_lines([ln["text"] for ln in lines], tmp / "voice.wav", engine=voz["motor"],
-                           voice=voz["narrador"], speed=float(voz.get("velocidad", 1.0)),
-                           fallback=voz.get("respaldo"), logger=logger)
+    clean = [EMPH.sub(r"\1", ln["text"]) for ln in lines]
+    nar = synthesize_lines(clean, tmp / "voice.wav", engine=voz["motor"],
+                           voice=voz["narrador"], speed=float(voz.get("velocidad", 1.0)), gap=0.06,
+                           fallback=voz.get("respaldo"), logger=logger,
+                           opts={"exageracion": voz.get("exageracion", 0.65), "cfg": voz.get("cfg", 0.35),
+                                 "ref_dir": project.root / "assets" / "voz"})
+
+    # Palabras clave (*así* en el guion): índices y tiempos para énfasis visual.
+    emph_idx, punches = set(), []
+    for i, ln in enumerate(lines):
+        s0, s1 = nar.spans[i]
+        targets = [_norm(t) for ph in EMPH.findall(ln["text"]) for t in ph.split()]
+        for gi, wd in enumerate(nar.words):
+            if s0 - 0.01 <= wd.start <= s1 and _norm(wd.text) in targets:
+                emph_idx.add(gi)
+                targets.remove(_norm(wd.text))
+                if not punches or wd.start - punches[-1] > 0.5:
+                    punches.append(wd.start)
     tail = float(b.get("cierre_loop", {}).get("destello_logo_seg", 0.3)) + 0.15
     total = nar.duration + tail
 
@@ -88,9 +109,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         prev_item = None
         for k in range(parts):
-            item = None
-            if ln.get("broll"):
-                item = lib.get(ln["broll"], ln.get("broll_kind", "video"), used_in=vid_id) or prev_item
+            item = prev_item  # las tomas extra de una línea usan otro momento del mismo clip
+            if ln.get("broll") and k == 0:
+                item = lib.get(ln["broll"], ln.get("broll_kind", "video"), used_in=vid_id)
             if item and item is not prev_item:
                 credits.append(credit_line(item))
             prev_item = item
@@ -106,11 +127,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
-    video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger)
+    video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger,
+                          punches=punches)
+    sfx_events += [Sfx(sfx["pop"], t, aud["sfx_db"] - 1) for t in punches]
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
     builder, cfg = brand_builder(project, sub_style)
-    builder.add_karaoke(nar.words, "Sub", cfg, cfg["_activo"])
+    builder.add_karaoke(nar.words, "Sub", cfg, cfg["_activo"], emph_idx, project.color("secundario"))
     hook = script.get("hook")
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         if i == 0 and hook:

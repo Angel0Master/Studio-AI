@@ -1,6 +1,7 @@
 # Python 3.11 o 3.12 (Kokoro todavía no soporta 3.13)
 # Fase 1: voz, subtítulos, montaje
 kokoro==0.9.4
+chatterbox-tts==0.1.7      # voz expresiva (instala torch 2.6)
 soundfile>=0.12
 numpy>=1.26
 pillow>=10.0

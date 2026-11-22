@@ -1,4 +1,5 @@
-"""Voz: Kokoro TTS (principal, local y gratis) con respaldo en edge-tts.
+"""Voz: Chatterbox (expresiva, clona una voz de referencia), Kokoro (rápida y clara)
+y edge-tts (respaldo en línea). Todos devuelven tiempos por palabra.
 
 Uso:
     nar = synthesize_lines(["Line one.", "Line two."], "out.wav",
@@ -98,6 +99,75 @@ def _edge_line(text: str, voice: str, speed: float) -> tuple[np.ndarray, list[Wo
     return _decode_to_array(data), words
 
 
+# ---------------------------------------------------------------- Chatterbox
+_CB = {}
+
+
+def _chatterbox_model():
+    if "m" not in _CB:
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        from chatterbox.tts import ChatterboxTTS  # import tardío: es pesado
+
+        _CB["m"] = ChatterboxTTS.from_pretrained(device="cpu")
+    return _CB["m"]
+
+
+def reference_voice(voice: str, cache_dir: str | Path) -> Path:
+    """Voz de referencia para Chatterbox: si `voice` es un .wav lo usa tal cual; si es una
+    voz de Kokoro (p. ej. am_echo), genera ~10 s de muestra una sola vez y la guarda."""
+    if str(voice).lower().endswith((".wav", ".mp3")):
+        return Path(voice)
+    ref = Path(cache_dir) / f"ref_{voice}.wav"
+    if not ref.exists():
+        ref.parent.mkdir(parents=True, exist_ok=True)
+        text = ("Nobody tells you why this happens, but here's the crazy part. "
+                "Most people get it wrong, and the real answer is way more interesting.")
+        audio, _ = _kokoro_line(text, voice, 1.0, "a")
+        sf.write(ref, audio, SR)
+    return ref
+
+
+def _chatterbox_line(text: str, ref: Path, exaggeration: float, cfg_weight: float) -> tuple[np.ndarray, list[Word]]:
+    import torch
+
+    m = _chatterbox_model()
+    with torch.inference_mode():
+        wav = m.generate(text, audio_prompt_path=str(ref), exaggeration=exaggeration, cfg_weight=cfg_weight)
+    audio = wav.squeeze().cpu().numpy().astype(np.float32)
+    if m.sr != SR:  # remuestrear a 24 kHz
+        audio = np.interp(np.linspace(0, len(audio), int(len(audio) * SR / m.sr), endpoint=False),
+                          np.arange(len(audio)), audio).astype(np.float32)
+    audio = _trim_silence(audio)
+    tmp = Path(os.environ.get("TEMP", "/tmp")) / f"_cb_{os.getpid()}.wav"
+    sf.write(tmp, audio, SR)
+    from ..subtitles.align import words_from_audio
+
+    heard = words_from_audio(tmp, language="en")
+    tmp.unlink(missing_ok=True)
+    return audio, _match_script(text, heard)
+
+
+def _trim_silence(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
+    idx = np.where(np.abs(a) > thr)[0]
+    if not len(idx):
+        return a
+    return a[max(0, idx[0] - int(0.03 * SR)): idx[-1] + int(0.08 * SR)]
+
+
+def _match_script(text: str, heard: list[Word]) -> list[Word]:
+    """Usa los tiempos de Whisper pero con las palabras exactas del guion."""
+    script = text.split()
+    if len(script) == len(heard):
+        return [Word(sw, h.start, h.end) for sw, h in zip(script, heard)]
+    if not heard:
+        return []
+    # Distinto número de palabras: reparte el guion proporcionalmente en el tiempo oído.
+    t0, t1 = heard[0].start, heard[-1].end
+    weights = np.array([max(len(w), 2) for w in script], dtype=float)
+    edges = t0 + (t1 - t0) * np.concatenate([[0], np.cumsum(weights) / weights.sum()])
+    return [Word(w, float(edges[i]), float(edges[i + 1])) for i, w in enumerate(script)]
+
+
 # ---------------------------------------------------------------- público
 def synthesize_lines(
     lines: list[str],
@@ -109,13 +179,14 @@ def synthesize_lines(
     lang: str = "a",
     fallback: dict | None = None,
     logger=None,
+    opts: dict | None = None,
 ) -> Narration:
     """Sintetiza varias líneas en un solo WAV con tiempos por palabra y por línea.
 
     Si el motor principal falla y hay `fallback` ({motor, voz}), usa el respaldo.
     """
     try:
-        return _synth(lines, out_wav, engine, voice, speed, gap, lang)
+        return _synth(lines, out_wav, engine, voice, speed, gap, lang, opts)
     except Exception as e:  # noqa: BLE001
         if not fallback:
             raise
@@ -124,14 +195,19 @@ def synthesize_lines(
         return _synth(lines, out_wav, fallback["motor"], fallback["voz"], speed, gap, lang)
 
 
-def _synth(lines, out_wav, engine, voice, speed, gap, lang) -> Narration:
+def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narration:
+    opts = opts or {}
     pieces, words, spans, t = [], [], [], 0.0
+    ref = reference_voice(voice, opts.get("ref_dir", Path(out_wav).parent)) if engine == "chatterbox" else None
     silence = np.zeros(int(gap * SR), np.float32)
     for line in lines:
         if engine == "kokoro":
             audio, ws = _kokoro_line(line, voice, speed, lang)
         elif engine == "edge":
             audio, ws = _edge_line(line, voice, speed)
+        elif engine == "chatterbox":
+            audio, ws = _chatterbox_line(line, ref, float(opts.get("exageracion", 0.65)),
+                                         float(opts.get("cfg", 0.35)))
         else:
             raise ValueError(f"Motor de voz desconocido: {engine}")
         dur = len(audio) / SR
