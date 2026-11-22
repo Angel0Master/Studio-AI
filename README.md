@@ -3,7 +3,7 @@
 Fábrica automática de videos verticales en inglés para YouTube Shorts, TikTok e Instagram Reels.
 Usa solo herramientas gratuitas o de código abierto. Tú solo apruebas desde el celular.
 
-**Estado:** Fase 1 lista: marca, estructura y herramientas compartidas (voz, subtítulos, montaje).
+**Estado:** Fase 1 (marca + herramientas) y Fase 2 (quiz) listas.
 
 ## Instalación
 
@@ -57,6 +57,24 @@ python main.py demo
 La primera vez descarga los modelos de voz (unos 330 MB) y tarda un poco más.
 El video queda en `output/demo_fase1_bold_pop/`. Otros estilos de subtítulos:
 `python main.py demo --estilo clean_line` y `--estilo neon_single`.
+
+## Generar videos
+
+| Qué | Comando (o doble clic en Windows) |
+|---|---|
+| Video narrado de prueba | `python main.py demo` · `probar_demo.bat` |
+| Quiz de 3 preguntas | `python main.py quiz --plantilla classic` · `probar_quiz.bat` |
+
+Plantillas de quiz: `classic` (lista), `neon` (cuadrícula de colores con barra de tiempo), `bold` (barras
+inclinadas). Categorías: `--categoria geography|science|history|animals|food|culture`.
+Cada video deja en su carpeta un `meta.json` con título, descripción (con fuentes y créditos), captions
+de TikTok e Instagram, hashtags y comentario fijado.
+
+## Voz
+
+`config/marca.yaml` → `voz`. Por defecto **Chatterbox**: clona la voz *echo* y cambia la energía según la
+frase (gancho y revelaciones enérgicos, explicaciones más tranquilas). Un guion puede fijar
+`"energia": 0.3-0.9` en una línea. Si quieres velocidad en vez de expresividad: `motor: kokoro`.
 
 ## Material de stock (video real)
 
