@@ -1,18 +1,13 @@
 [
  {
-  "id": "quiz_demo_classic",
-  "texto": "In what year did the Titanic sink? Which country first used paper money? What is the driest non-polar desert on Earth?",
-  "formato": "quiz"
+  "id": "story_ep01_the_moon_blinked",
+  "texto": "Bolt! The Moon just blinked! Moons don't blink, Mia. Also, why are we on the roof at two a.m.? I'm scared of the dark. But Mia had seen it. A tiny shadow, sliding across the Moon in less than a second. What was it? Ah. That, my dear, was probably the space station. I used to live up there. And here's the thing: the space station really can cross the Moon. It flies around Earth about every ninety minutes. Great. Mystery solved. Can we go to bed now? But wait for it. Ten minutes later, the Moon blinked again. And this time, the shadow stopped. Grandpa... that's not the space station, is it? No, Mia. It isn't. What stopped in front of the Moon? Follow for part two, and send this to someone who loves a mystery. Because tonight, the Moon just blinked.",
+  "formato": "story"
  },
  {
-  "id": "quiz_demo_neon",
-  "texto": "What is the capital of Canada? What is the largest ocean on Earth? What color is a polar bear's skin?",
-  "formato": "quiz"
- },
- {
-  "id": "explainer_compound_interest",
-  "texto": "Your money can grow seven times without you doing anything. How? $1,000 left alone at 7% a year turns into about $7,612 in thirty years. But here's the part nobody explains: you earn interest on your interest. And it gets better. In year one it grows $70. In year thirty, almost $500. Same money. But here's the crazy part: the last ten years add more than the first twenty combined. Here's the thing: divide 72 by your rate. At seven percent, money doubles about every ten years. So time matters more than the amount. The best day to start was yesterday. Save this, and send this to someone who's still waiting. Your money can grow seven times.",
-  "formato": "explainer"
+  "id": "kids_fox_and_the_lantern",
+  "texto": "One night, the whole forest went dark. Only Pip the fox had a little lantern. Would he keep it all to himself? Pip loved his lantern. It was warm, and bright, and all his. But then he heard a tiny voice. A little rabbit was lost and scared. Pip held up his lantern, and together they found the path home. But here's the surprising part: every friend they helped joined the walk. And it gets better. By morning, the whole forest was walking together, and nobody felt alone. So no, Pip didn't keep it. The moral: light shared is never lost. Share this with someone you love, for the next dark night.",
+  "formato": "kids_friendly"
  },
  {
   "id": "facts_animal_superpowers",

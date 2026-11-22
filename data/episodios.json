@@ -1,0 +1,17 @@
+[
+ {
+  "id": "story_ep01_the_moon_blinked",
+  "episodio": 1,
+  "parte": "Part 1",
+  "titulo": "The Night the Moon Blinked",
+  "resumen": "Mia's telescope shows the Moon 'blinking'. Bolt panics; Grandpa Theo reveals it's the space station passing in front. But a second, unexplained blink ends the episode.",
+  "personajes": [
+   "mia",
+   "bolt",
+   "theo"
+  ],
+  "tiene_parte_siguiente": true,
+  "fecha": "2026-11-22T21:09:31",
+  "video": "/home/user/Studio-AI/output/story_ep01_the_moon_blinked/story_ep01_the_moon_blinked.mp4"
+ }
+]

@@ -31,10 +31,12 @@ Rules (also read the playbook file):
 
 EXTRA = {
     "kids_friendly": "Kids-friendly fable with a clear moral, gentle tone, NO ego challenges, NO pressure, NO urgency, "
-                     "soft CTA only (e.g. 'share this with someone you love'). Use 'imagen_ia' prompts per line, "
+                     "soft CTA only (e.g. 'share this with someone you love'). Use 'imagen_ia' prompts per line (animal "
+                     "characters must say '<animal> animal, not a human'), "
                      "consistent character descriptions, and a fixed 'semilla'.",
     "story": "Next episodes of the series in the universe file. Keep characters consistent, continue from the episodes "
-             "log, end with a cliffhanger. Only say 'follow for part X' if 'tiene_parte_siguiente' is true. Use "
+             "log, end with a cliffhanger. Only say 'follow for part X' if 'tiene_parte_siguiente' is true. In each "
+             "'imagen_ia' show ONE character (two only in wide shots) so the AI keeps faces consistent. Use "
              "{mia}/{bolt}/{theo}/{tejado} placeholders in 'imagen_ia'. Up to 90 seconds.",
     "explainer": "Use 'anim' blocks (counter, bars, growth, compare, stat) for numbers. Include 1-2 verifiable facts "
                  "with sources. Leave 'afiliado' empty.",

@@ -22,7 +22,7 @@
     {"personaje": "narrador", "text": "But Mia had seen it. A tiny shadow, sliding across the Moon in less than a second. What was it?",
      "imagen_ia": "close view of the full moon through a telescope with a tiny dark silhouette crossing it"},
     {"personaje": "theo", "text": "Ah. That, my dear, was probably the *space station*. I used to live up there.",
-     "imagen_ia": "{theo} in pajamas climbing onto {tejado}, holding a mug, smiling at {mia}"},
+     "imagen_ia": "{theo} in pajamas on {tejado}, holding a mug of cocoa, warm smile, alone in frame"},
     {"personaje": "narrador", "text": "And here's the thing: the space station really can cross the Moon. It flies around Earth about every ninety minutes.",
      "imagen_ia": "a space station silhouette in orbit above Earth at night, the moon behind it"},
     {"personaje": "bolt", "text": "Great. Mystery solved. Can we go to bed now?",
