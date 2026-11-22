@@ -31,9 +31,9 @@ EMPH = re.compile(r"\*([^*]+)\*")
 HOOKS = [
     {"tipo": "reto_ego", "pantalla": "Bet you can't get all 3 right",
      "voz": "Bet you can't get all three right. Three seconds each. Go!"},
-    {"tipo": "curiosidad", "pantalla": "Question 3 is the tricky one",
+    {"tipo": "brecha_curiosidad", "pantalla": "Question 3 is the tricky one",
      "voz": "Question three is the tricky one. Bet you can't get all three right. Go!"},
-    {"tipo": "participacion", "pantalla": "Pause and guess: 3 questions",
+    {"tipo": "numero_especifico", "pantalla": "3 questions. 3 seconds. Go!",
      "voz": "Three questions, three seconds each. Pause if you need to. Go!"},
 ]
 OUTRO = ("So, how many did you get? *Comment your score*. "
@@ -72,7 +72,8 @@ def build_quiz(questions: list[dict], hook_index: int = 0, vid_id: str | None = 
     hook = HOOKS[hook_index % len(HOOKS)]
     lines = [{"text": hook["voz"], "kind": "hook", "energia": 0.85, "pausa": 0.15}]
     for i, q in enumerate(questions):
-        lines.append({"text": f"Question {NUM[i]}. {q['pregunta']}", "kind": "q", "qi": i, "energia": 0.55,
+        pre = "Last one, the tricky one. " if i == len(questions) - 1 and i > 0 else ""
+        lines.append({"text": f"{pre}Question {NUM[i]}. {q['pregunta']}", "kind": "q", "qi": i, "energia": 0.55,
                       "pausa": 3.2})
         lines.append({"text": f"{q['revelacion']} {q['dato']}", "kind": "rev", "qi": i, "energia": 0.8,
                       "pausa": 0.35})
@@ -348,3 +349,63 @@ def platform_metadata(quiz: dict, credits: list[str]) -> dict:
         "comentario_fijado": "Be honest: 0/3, 1/3, 2/3 or 3/3? 👇",
         "hashtags": tags,
     }
+
+
+# ------------------------------------------------------------------ motor de viralidad
+def engine_view(quiz: dict) -> dict:
+    """Traduce el quiz al formato genérico que puntúa el viral_engine."""
+    n = len(quiz["questions"])
+    words = sum(len(ln["text"].split()) for ln in quiz["lines"])
+    dur = words / 2.6 + sum(ln.get("pausa", 0) for ln in quiz["lines"])
+    # Cambios visuales: escenas + opciones que entran + números de la cuenta + revelaciones
+    cambios = (2 + 4 * n) + 4 * n + 3 * n + n
+    return {
+        "formato": "quiz", "hooks": HOOKS, "hook": quiz["hook"],
+        "lines": [{"text": ln["text"]} for ln in quiz["lines"]],
+        "duracion_estimada": dur, "escenas": cambios,
+        "fuentes": [q["fuente"] for q in quiz["questions"]],
+        "disparadores": ["participacion", "prueba_social" if quiz["hook"]["tipo"] == "reto_ego" else "curiosidad"],
+    }
+
+
+def plan_quiz(project: Project, categoria: str | None = None, seed: int | None = None,
+              vid_id: str | None = None, logger=None) -> tuple[dict, dict]:
+    """Elige preguntas, prueba las 3 variantes de gancho con el viral_engine y se queda con la mejor.
+    Si nada llega al mínimo y Claude está disponible, reescribe la narración."""
+    from studio_core.viral_engine import improve, load_playbook, score_script, similar_to_history
+
+    pb = load_playbook(project.root)
+    hist_f = project.root / "data" / "guiones_hist.json"
+    questions = None
+    for attempt in range(5):  # evita sets de preguntas demasiado parecidos a los anteriores
+        qs = pick_questions(project, 3, categoria, seed=None if seed is None else seed + attempt)
+        rep_txt = " ".join(q["pregunta"] for q in qs)
+        repetido, sim, pid = similar_to_history(rep_txt, hist_f)
+        if not repetido:
+            questions = qs
+            break
+        if logger:
+            logger.info("Preguntas muy parecidas a %s (%.0f%%), elijo otras.", pid, sim)
+    questions = questions or qs
+
+    scored = []
+    for hi in range(len(HOOKS)):
+        qz = build_quiz(questions, hi, vid_id)
+        scored.append((score_script(engine_view(qz), pb), hi, qz))
+    best = max(s[0].total for s in scored)
+    # Entre los mejores, rotar el tipo de gancho para no repetir siempre el mismo
+    tops = [s for s in scored if s[0].total >= best - 0.01]
+    rep, hi, quiz = tops[(seed or len(list((project.output_dir).glob("quiz_*")))) % len(tops)]
+    if not rep.aprobado:
+        view, rep, _ = improve(engine_view(quiz), project.root, logger=logger)
+        new_lines = view.get("lines", [])
+        if len(new_lines) == len(quiz["lines"]):
+            for ln, nl in zip(quiz["lines"], new_lines):
+                ln["text"] = nl["text"]
+        if isinstance(view.get("hook"), dict) and view["hook"].get("pantalla"):
+            quiz["hook"] = view["hook"]
+    report = {"puntaje": rep.total, "aprobado": rep.aprobado, "partes": rep.partes, "problemas": rep.problemas,
+              "variantes": [{"gancho": HOOKS[s[1]]["tipo"], "puntaje": s[0].total} for s in scored]}
+    if logger:
+        logger.info("Viral engine: %s", rep.resumen())
+    return quiz, report

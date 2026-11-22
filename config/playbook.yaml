@@ -1,0 +1,81 @@
+# PLAYBOOK DE VIRALIDAD — el motor puntúa cada guion contra estas reglas (1-10).
+# Todo guion con menos de `puntaje_minimo` se reescribe antes de renderizar.
+puntaje_minimo: 8
+
+gancho:
+  max_palabras: 10
+  variantes_requeridas: 3          # cada guion trae 3 ganchos de tipos distintos
+  tipos:
+    brecha_curiosidad: "Nobody tells you why airplanes are white..."
+    contradiccion: "Everything you learned about X is wrong"
+    reto_ego: "Bet you can't get all 3 right"
+    riesgo_perdida: "Stop doing this with your money"
+    numero_especifico: "This $3 habit costs you $40,000"
+    accion: "La historia arranca en el momento más intenso"
+    ruptura_visual: "Primer frame con movimiento o contraste fuerte"
+  prohibido_al_inicio:             # cero introducciones
+    - "hi guys"
+    - "hey guys"
+    - "hello everyone"
+    - "in this video"
+    - "welcome back"
+    - "today we"
+    - "don't forget to subscribe"
+
+retencion:
+  re_gancho_cada_seg: [5, 8]
+  frases_re_gancho:
+    - "but here's the crazy part"
+    - "but here's"
+    - "and that's not even the worst"
+    - "wait for it"
+    - "it gets better"
+    - "but"
+    - "here's the thing"
+    - "the tricky one"
+    - "last one"
+    - "question"
+  cambio_visual_cada_seg: [1.5, 3]
+  bucle_abierto: true               # pregunta al inicio, respuesta al final
+  final_en_loop: true               # la última frase conecta con la primera
+  duracion_seg: {min: 20, max: 60, story_max: 90}
+
+disparadores:                       # rotarlos, no todos a la vez
+  - curiosidad
+  - sorpresa
+  - participacion
+  - identidad
+  - nostalgia
+  - debate_sano
+  - humor_personajes
+  - prueba_social
+
+interaccion:
+  ctas:
+    compartir: ["send this to", "share this with", "tag someone"]
+    guardar: ["save this"]
+    comentar: ["comment", "what did you get", "a or b", "how many did you get"]
+    seguir: ["follow for part"]       # solo si existe una parte siguiente
+
+limites:                             # no negociables
+  palabras_prohibidas:               # rage bait / miedo exagerado
+    - "you will die"
+    - "they don't want you to know"
+    - "destroyed"
+    - "disgusting"
+    - "hate"
+  kids_friendly_prohibido:           # nada de presión ni retos al ego para niños
+    - "bet you can't"
+    - "only 1%"
+    - "you're not smart"
+    - "comment now"
+    - "hurry"
+  datos_con_fuente: true
+
+pesos:                               # cuánto vale cada criterio (suman 10)
+  gancho: 2.5
+  retencion: 2.5
+  loop_y_bucle: 1.5
+  interaccion: 1.5
+  ritmo_visual: 1.0
+  limites_y_fuentes: 1.0

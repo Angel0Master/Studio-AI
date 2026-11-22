@@ -51,13 +51,23 @@ def cmd_demo(args) -> None:
 
 
 def cmd_quiz(args) -> None:
-    from formats.quiz.quiz import build_quiz, pick_questions, render_quiz
+    import json as _json
+
+    from formats.quiz.quiz import plan_quiz, render_quiz
+    from studio_core.viral_engine import add_to_history
 
     project = Project.load(ROOT)
     log = get_logger("quiz", project.logs_dir)
-    qs = pick_questions(project, 3, args.categoria, seed=args.semilla)
-    quiz = build_quiz(qs, args.gancho, vid_id=args.id)
+    quiz, report = plan_quiz(project, args.categoria, args.semilla, args.id, logger=log)
+    if not report["aprobado"]:
+        log.warning("El guion no llegó a %s/10 (%.1f). Se renderiza igual para revisión.", 8, report["puntaje"])
     meta = render_quiz(project, quiz, args.plantilla, logger=log)
+    meta["viral_engine"] = report
+    from pathlib import Path as _P
+    (_P(meta["archivo"]).parent / "meta.json").write_text(_json.dumps(meta, indent=2, ensure_ascii=False),
+                                                          encoding="utf-8")
+    add_to_history(meta["id"], " ".join(q["pregunta"] for q in quiz["questions"]),
+                   project.root / "data" / "guiones_hist.json", {"formato": "quiz"})
     log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
 
 
@@ -81,7 +91,6 @@ def main() -> None:
     q = sub.add_parser("quiz", help="genera un video de quiz (3 preguntas)")
     q.add_argument("--plantilla", default="classic", choices=["classic", "neon", "bold"])
     q.add_argument("--categoria", default=None, help="geography, science, history, animals, food, culture")
-    q.add_argument("--gancho", type=int, default=0, help="variante de gancho 0-2")
     q.add_argument("--semilla", type=int, default=None)
     q.add_argument("--id", default=None)
     q.set_defaults(fn=cmd_quiz)
