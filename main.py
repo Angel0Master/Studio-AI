@@ -3,6 +3,7 @@
     python main.py demo [--estilo bold_pop|clean_line|neon_single]
     python main.py quiz [--plantilla classic|neon|bold] [--categoria science]
     python main.py voces           # muestras de las voces masculinas
+    python main.py bot             # bot de Telegram (dejar corriendo)
 
 Próximas fases agregan: ciclo, nuevo, bot, publicar, reporte.
 """
@@ -68,7 +69,50 @@ def cmd_quiz(args) -> None:
                                                           encoding="utf-8")
     add_to_history(meta["id"], " ".join(q["pregunta"] for q in quiz["questions"]),
                    project.root / "data" / "guiones_hist.json", {"formato": "quiz"})
+    _to_review(project, meta, log)
+
+
+def _to_review(project, meta: dict, log) -> None:
+    """Registra el video en la cola y, si Telegram está configurado, te lo manda para aprobar."""
+    from studio_core.queue_db import QueueDB
+    from studio_core.telegram_bot import api
+
+    db = QueueDB(project.root / "data" / "studio.db")
+    db.add_video(meta)
+    if api.configured():
+        try:
+            api.send_for_review(db, meta["id"])
+            log.info("Enviado a Telegram para aprobación.")
+        except Exception as e:  # noqa: BLE001
+            log.warning("No se pudo enviar a Telegram: %s", e)
+    else:
+        log.info("Telegram no configurado (.env): el video quedó en la cola como pendiente.")
+
+
+def cmd_bot(args) -> None:
+    from studio_core.queue_db import QueueDB
+    from studio_core.telegram_bot.bot import StudioBot
+
+    project = Project.load(ROOT)
+    log = get_logger("bot", project.logs_dir)
+    pub = project.brand.get("publicacion", {}).get("plataformas", ["youtube", "tiktok", "instagram"])
+    try:
+        from studio_core.publishing.dispatcher import make_publisher
+        publish_fn = make_publisher(project, log)
+    except ImportError:
+        publish_fn = None
+    StudioBot(QueueDB(project.root / "data" / "studio.db"), pub, publish_fn, logger=log).run()
     log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
+
+
+def cmd_youtube_login(args) -> None:
+    from studio_core.publishing.youtube import service
+
+    project = Project.load(ROOT)
+    yt = service(project.root / "secrets")
+    ch = yt.channels().list(part="snippet", mine=True).execute()
+    name = ch["items"][0]["snippet"]["title"] if ch.get("items") else "(sin canal)"
+    print(f"Conectado a YouTube. Canal: {name}")
 
 
 def cmd_voces(args) -> None:
@@ -95,6 +139,8 @@ def main() -> None:
     q.add_argument("--id", default=None)
     q.set_defaults(fn=cmd_quiz)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
+    sub.add_parser("bot", help="bot de Telegram (aprobación y publicación programada)").set_defaults(fn=cmd_bot)
+    sub.add_parser("youtube-login", help="conectar tu canal de YouTube (una vez)").set_defaults(fn=cmd_youtube_login)
     args = p.parse_args()
     args.fn(args)
 

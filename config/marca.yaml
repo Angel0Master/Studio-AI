@@ -50,3 +50,9 @@ audio:
   sfx_db: -10
 
 etiqueta_ia: true          # marcar como contenido sintético donde se pida
+
+publicacion:
+  plataformas: [youtube, tiktok, instagram]
+  apis:                    # activar cuando tus apps estén aprobadas (Fase 11)
+    tiktok: false
+    instagram: false

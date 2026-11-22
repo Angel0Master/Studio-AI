@@ -12,6 +12,9 @@ faster-whisper>=1.1
 rapidfuzz>=3.0
 requests>=2.31
 
-# Próximas fases (se instalan al llegar a ellas):
-# python-telegram-bot, google-api-python-client, google-auth-oauthlib,
+# Telegram y publicación
+python-telegram-bot[job-queue]>=21,<22
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+# Próximas:
 # manim, yt-dlp, opencv-python, mediapipe
