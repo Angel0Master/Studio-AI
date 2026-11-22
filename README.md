@@ -58,6 +58,19 @@ La primera vez descarga los modelos de voz (unos 330 MB) y tarda un poco más.
 El video queda en `output/demo_fase1_bold_pop/`. Otros estilos de subtítulos:
 `python main.py demo --estilo clean_line` y `--estilo neon_single`.
 
+## Material de stock (video real)
+
+El sistema busca clips reales para cada escena, en este orden:
+
+1. **Pixabay** (recomendado): crea una cuenta gratis en pixabay.com, entra a pixabay.com/api/docs
+   y copia tu clave en `.env` como `PIXABAY_API_KEY=...`. Tiene la mejor variedad de clips verticales.
+2. **Pexels**: `PEXELS_API_KEY=...`. Por ahora Pexels no está dando claves nuevas.
+3. **Wikimedia Commons**: no necesita clave. Solo usa dominio público, CC0 y CC BY (sin SA ni NC).
+   Los créditos quedan en `meta.json` → `creditos`, para pegarlos en la descripción.
+
+Si no encuentra nada, la escena usa un fondo animado con los colores de la marca.
+Los emojis vienen de Google Noto Emoji: agrega "Emoji by Google Noto" en la descripción.
+
 ## Estructura
 
 ```

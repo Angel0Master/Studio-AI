@@ -20,18 +20,20 @@ from studio_core.log import get_logger  # noqa: E402
 
 DEMO_SCRIPT = {
     "id": "demo_fase1",
-    "hook": "Why are airplanes white?",
+    "hook": "Why are airplanes always white?",
     "lines": [
-        {"text": "Nobody tells you why airplanes are almost always white.", "card": "Why white?"},
-        {"text": "Reason one: heat.", "card": "Heat"},
+        {"text": "Nobody tells you why airplanes are almost always white.",
+         "emoji": "✈️", "broll": "airliner takeoff"},
+        {"text": "Reason one: heat.", "card": "Heat", "emoji": "☀️", "broll": "airport tarmac aircraft"},
         {"text": "White paint reflects sunlight, so the cabin stays cooler on the ground.",
-         "card": "Reflects sunlight"},
-        {"text": "But here's the part most people miss.", "card": "But..."},
+         "card": "Reflects sunlight", "emoji": "🌡️", "broll": "airliner parked apron"},
+        {"text": "But here's the part most people miss.", "card": "But...", "emoji": "🤯"},
         {"text": "On white paint, cracks and oil leaks are much easier to spot during inspections.",
-         "card": "Cracks & leaks", "sfx": "ding"},
+         "card": "Cracks & leaks", "emoji": "🔍", "broll": "aircraft maintenance", "sfx": "ding"},
         {"text": "And when a plane is sold, a white body is quick to repaint for the next airline.",
-         "card": "Easy resale"},
-        {"text": "Now you know what nobody tells you.", "card": "Now you know"},
+         "card": "Easy resale", "emoji": "💰", "broll": "airliner landing"},
+        {"text": "Now you know what nobody tells you.", "card": "Now you know", "emoji": "🧠",
+         "broll": "airplane flying clouds"},
     ],
 }
 
@@ -52,7 +54,7 @@ def cmd_voces(args) -> None:
     project = Project.load(ROOT)
     out = project.output_dir / "muestras_voz"
     text = ["Only one percent of people can answer this.", "Think you're one of them? Let's find out."]
-    for v in ["am_michael", "am_fenrir", "am_puck", "am_echo", "am_eric"]:
+    for v in ["am_echo", "am_michael", "am_fenrir", "am_puck", "am_eric"]:
         n = synthesize_lines(text, out / f"{v}.wav", voice=v, speed=1.05)
         print(f"{v}: {n.wav} ({n.duration:.1f}s)")
 

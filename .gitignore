@@ -20,3 +20,8 @@ assets/musica/*
 !assets/musica/.gitkeep
 !assets/musica/LEEME.md
 assets/sfx/gen_*.wav
+
+# Stock y emojis descargados (se vuelven a bajar solos)
+assets/stock/
+assets/emoji/
+data/stock_used.json

@@ -31,7 +31,7 @@ cierre_loop:
 
 voz:
   motor: kokoro
-  narrador: am_michael     # masculina; alternativas: am_fenrir, am_puck
+  narrador: am_echo        # masculina (elegida); alternativas: am_michael, am_fenrir, am_puck
   velocidad: 1.05
   respaldo:
     motor: edge
