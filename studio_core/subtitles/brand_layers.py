@@ -24,6 +24,9 @@ def brand_builder(project: Project, sub_style: str = "bold_pop") -> tuple[AssBui
     _, mark_fam = project.font("enfasis")
     builder.add_style("Mark", mark_fam, 38, project.color("texto"), outline=2, shadow=0)
     builder.add_style("Flash", hook_fam, 170, project.color("acento"), outline=10, shadow=0)
+    _, sub_fam = project.font("subtitulos")
+    builder.add_style("Badge", sub_fam, 44, project.color("fondo"), outline_color=project.color("acento"),
+                      outline=12, shadow=0, box=True)
     builder.add_style("Head", hook_fam, 165, project.color("texto"), outline=9, shadow=5)
     builder.add_style("HeadBox", hook_fam, 165, project.color("fondo"), outline_color=project.color("acento"),
                       outline=18, shadow=0, box=True)

@@ -55,6 +55,8 @@ def _kokoro_pipeline(lang: str = "a"):
 
 
 def _kokoro_line(text: str, voice: str, speed: float, lang: str) -> tuple[np.ndarray, list[Word]]:
+    if lang == "a" and voice[:1] == "b":
+        lang = "b"  # voces británicas (bf_/bm_)
     pipe = _kokoro_pipeline(lang)
     chunks, words, offset = [], [], 0.0
     for res in pipe(text, voice=voice, speed=speed):
@@ -221,7 +223,7 @@ def _cache_paths(lines, engine, voice, speed, gap, opts):
     if not opts.get("ref_dir"):
         return None
     key = hashlib.md5(json.dumps([lines, engine, voice, speed, gap, opts.get("energias"), opts.get("cfg"),
-                                  opts.get("exageracion")], sort_keys=True).encode()).hexdigest()[:16]
+                                  opts.get("exageracion"), opts.get("voces")], sort_keys=True).encode()).hexdigest()[:16]
     d = Path(opts["ref_dir"]) / "cache"
     return d / f"{key}.wav", d / f"{key}.json"
 
@@ -229,18 +231,25 @@ def _cache_paths(lines, engine, voice, speed, gap, opts):
 def _synth(lines, out_wav, engine, voice, speed, gap, lang, opts=None) -> Narration:
     opts = opts or {}
     pieces, words, spans, t = [], [], [], 0.0
-    ref = reference_voice(voice, opts.get("ref_dir", Path(out_wav).parent)) if engine == "chatterbox" else None
+    voces = opts.get("voces") or []  # voz por línea (personajes en story); None = la principal
+    refs: dict[str, Path] = {}
+
+    def _ref(v):
+        if v not in refs:
+            refs[v] = reference_voice(v, opts.get("ref_dir", Path(out_wav).parent))
+        return refs[v]
     silence = np.zeros(int(gap * SR), np.float32)
     energias = opts.get("energias") or []
     for li, line in enumerate(lines):
+        v = (voces[li] if li < len(voces) and voces[li] else voice)
         if engine == "kokoro":
-            audio, ws = _kokoro_line(line, voice, speed, lang)
+            audio, ws = _kokoro_line(line, v, speed, lang)
         elif engine == "edge":
             audio, ws = _edge_line(line, voice, speed)
         elif engine == "chatterbox":
             ex = float(energias[li]) if li < len(energias) else float(opts.get("exageracion", 0.65))
             cfg = max(0.25, float(opts.get("cfg", 0.35)) - (ex - 0.65) * 0.3)  # más energía = más suelto
-            audio, ws = _chatterbox_line(line, ref, ex, cfg)
+            audio, ws = _chatterbox_line(line, _ref(v), ex, cfg)
         else:
             raise ValueError(f"Motor de voz desconocido: {engine}")
         dur = len(audio) / SR

@@ -1,0 +1,42 @@
+{
+  "id": "story_ep01_the_moon_blinked",
+  "episodio": 1,
+  "parte": "Part 1",
+  "titulo": "The Night the Moon Blinked",
+  "resumen": "Mia's telescope shows the Moon 'blinking'. Bolt panics; Grandpa Theo reveals it's the space station passing in front. But a second, unexplained blink ends the episode.",
+  "personajes": ["mia", "bolt", "theo"],
+  "tiene_parte_siguiente": true,
+  "semilla": 77,
+  "hooks": [
+    {"tipo": "accion", "pantalla": "The Moon just blinked.", "voz": "The Moon just blinked."},
+    {"tipo": "brecha_curiosidad", "pantalla": "Something crossed the Moon tonight",
+     "voz": "Something crossed the Moon tonight, and only Mia saw it."},
+    {"tipo": "contradiccion", "pantalla": "The Moon doesn't blink. Right?", "voz": "The Moon doesn't blink. Right?"}
+  ],
+  "hook": {"tipo": "accion", "pantalla": "The Moon just blinked.", "voz": "The Moon just blinked."},
+  "lines": [
+    {"personaje": "mia", "text": "Bolt! The *Moon* just *blinked*!",
+     "imagen_ia": "{mia} looking through a homemade telescope on {tejado}, shocked face, huge full moon"},
+    {"personaje": "bolt", "text": "Moons don't blink, Mia. Also, why are we on the roof at two a.m.? I'm scared of the dark.",
+     "imagen_ia": "{bolt} on {tejado}, nervously hiding behind a chimney, full moon"},
+    {"personaje": "narrador", "text": "But Mia had seen it. A tiny shadow, sliding across the Moon in less than a second. What was it?",
+     "imagen_ia": "close view of the full moon through a telescope with a tiny dark silhouette crossing it"},
+    {"personaje": "theo", "text": "Ah. That, my dear, was probably the *space station*. I used to live up there.",
+     "imagen_ia": "{theo} in pajamas climbing onto {tejado}, holding a mug, smiling at {mia}"},
+    {"personaje": "narrador", "text": "And here's the thing: the space station really can cross the Moon. It flies around Earth about every ninety minutes.",
+     "imagen_ia": "a space station silhouette in orbit above Earth at night, the moon behind it"},
+    {"personaje": "bolt", "text": "Great. Mystery solved. Can we go to bed now?",
+     "imagen_ia": "{bolt} yawning dramatically, its yellow eye half closed, on {tejado}"},
+    {"personaje": "narrador", "text": "But wait for it. Ten minutes later, the Moon *blinked again*. And this time, the shadow *stopped*.",
+     "imagen_ia": "the full moon with a mysterious dark shape frozen in front of it, eerie but not scary, night sky"},
+    {"personaje": "mia", "text": "Grandpa... that's not the space station, is it?",
+     "imagen_ia": "{mia} and {theo} and {bolt} staring up at the moon together, amazed faces"},
+    {"personaje": "theo", "text": "No, Mia. It isn't.",
+     "imagen_ia": "{theo} looking serious for the first time, moonlight on his face"},
+    {"personaje": "narrador", "text": "What stopped in front of the Moon? *Follow for part two*, and send this to someone who loves a mystery. Because tonight, the Moon just blinked.",
+     "imagen_ia": "{mia} pointing at the moon from {tejado}, {bolt} hugging her leg, cinematic wide shot"}
+  ],
+  "fuentes": ["Original story (MastaMind)", "ISS orbit ~90 minutes: NASA — International Space Station facts and figures"],
+  "disparadores": ["humor_personajes", "curiosidad"],
+  "cta": "follow + share"
+}

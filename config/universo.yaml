@@ -1,0 +1,46 @@
+# Universo de la serie STORY. Personajes fijos: misma descripción visual, semilla y voz siempre.
+# La gente regresa por los personajes, no por los temas.
+
+serie: "Mia & Bolt"
+tagline: "A kid inventor, a sarcastic robot, and one very weird town."
+estilo_visual: >-
+  3D animated family movie style, soft cinematic lighting, vibrant warm colors, expressive characters,
+  vertical composition, no text
+publico: general (apto para familia, NO "Made for Kids")
+
+personajes:
+  narrador:
+    nombre: Narrator
+    voz: am_echo
+    energia: 0.6
+  mia:
+    nombre: Mia
+    personalidad: 11 years old, curious, brave, talks fast when excited, never gives up
+    descripcion_visual: >-
+      an 11-year-old girl with curly black hair in two puffs, round yellow glasses, orange hoodie
+      with a lightning bolt patch, denim overalls
+    semilla: 1001
+    voz: af_heart
+    energia: 0.7
+  bolt:
+    nombre: Bolt
+    personalidad: small homemade robot, sarcastic, dramatic, secretly very loyal, afraid of water
+    descripcion_visual: >-
+      a small round teal robot with one big glowing yellow eye, tiny antenna, stubby arms,
+      scuffed metal with stickers
+    semilla: 2002
+    voz: am_puck
+    energia: 0.75
+  theo:
+    nombre: Grandpa Theo
+    personalidad: retired astronaut, calm, wise, tells terrible jokes, knows more than he says
+    descripcion_visual: >-
+      a kind old man with a white beard, flat cap, brown cardigan, warm smile
+    semilla: 3003
+    voz: bm_george
+    energia: 0.45
+
+lugares:
+  taller: "Mia's messy garage workshop full of gadgets, warm lamp light"
+  tejado: "a flat rooftop at night with a homemade telescope, starry sky, small town lights"
+  pueblo: "a cozy small town main street at dusk"

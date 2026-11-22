@@ -275,8 +275,6 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     builder, cfg = brand_builder(project, tpl.get("subtitulos", "bold_pop"))
     _, hook_fam = project.font("gancho")
     _, sub_fam = project.font("subtitulos")
-    builder.add_style("Badge", sub_fam, 44, project.color("fondo"), outline_color=project.color("acento"),
-                      outline=12, shadow=0, box=True)
     builder.add_style("Q", hook_fam, 112, project.color("texto"), outline=7, shadow=4)
     builder.add_style("Box", "Arial", 20, "#FFFFFF", outline=0, shadow=0)
     builder.add_style("Opt", sub_fam, 64, project.color("texto"), outline=0, shadow=0)

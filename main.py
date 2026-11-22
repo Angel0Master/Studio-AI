@@ -117,7 +117,7 @@ def cmd_explainer(args) -> None:
 
 
 FORMAT_MODULES = {"explainer": "formats.explainer.explainer", "facts": "formats.facts.facts",
-                  "kids_friendly": "formats.kids_friendly.kids"}
+                  "kids_friendly": "formats.kids_friendly.kids", "story": "formats.story.story"}
 
 
 def cmd_video(args) -> None:

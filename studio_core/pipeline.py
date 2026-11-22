@@ -105,6 +105,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                            fallback=voz.get("respaldo"), logger=logger,
                            opts={"exageracion": voz.get("exageracion", 0.65), "cfg": voz.get("cfg", 0.35),
                                  "energias": line_energies(lines, float(voz.get("exageracion", 0.65))),
+                                 "voces": [ln.get("voz") for ln in lines],
                                  "ref_dir": project.root / "assets" / "voz"})
 
     # Palabras clave (*así* en el guion): índices y tiempos para énfasis visual.
@@ -156,8 +157,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             style = script.get("estilo_visual", "")
             for k in range(parts):
                 shot = ["", ", close-up shot", ", wide shot"][k % 3]
+                seed0 = int(ln.get("semilla_ia", int(script.get("semilla", 42)) + i * 10))
                 img = ai_image(f"{ln['imagen_ia']}{shot}. {style}", project.root / "assets" / "ia",
-                               seed=int(script.get("semilla", 42)) + i * 10 + k, log_fn=_log)
+                               seed=seed0 + k, log_fn=_log)
                 t0, t1 = s + (e - s) * k / parts, s + (e - s) * (k + 1) / parts
                 tr = "cut" if i == 0 and k == 0 else next(trans)
                 scenes.append(MotionScene(t0, t1, str(img) if img else (last_good.path if last_good else None),
@@ -217,6 +219,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         if ln.get("sfx") in sfx:
             sfx_events.append(Sfx(sfx[ln["sfx"]], nar.spans[i][0], aud["sfx_db"]))
     add_brand_layers(builder, project, total, hook, ends[0] if hook else 2.5)
+    if script.get("parte"):  # etiqueta de serie, p. ej. "PART 1"
+        builder.add_text(script["parte"].upper(), 0.0, total, "Badge", 0.5, 0.075, layer=16)
     ass = builder.write(tmp / "subs.ass")
 
     # 5) Audio + render final
