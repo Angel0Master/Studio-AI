@@ -13,6 +13,17 @@ import requests
 URL = "https://image.pollinations.ai/prompt/{p}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
 
 
+def _save_without_mark(data: bytes, dest: Path) -> None:
+    """El plan gratis a veces pone una marca pequeña abajo: se recorta el 6 % inferior."""
+    import io
+
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    w, h = im.size
+    im.crop((0, 0, w, int(h * 0.94))).save(dest, quality=93)
+
+
 def ai_image(prompt: str, cache_dir: str | Path, seed: int = 42, w: int = 768, h: int = 1344,
              model: str = "flux", log_fn=None, retries: int = 8) -> Path | None:
     cache_dir = Path(cache_dir)
@@ -26,7 +37,7 @@ def ai_image(prompt: str, cache_dir: str | Path, seed: int = 42, w: int = 768, h
         try:
             r = requests.get(url, timeout=180)
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                dest.write_bytes(r.content)
+                _save_without_mark(r.content, dest)
                 if log_fn:
                     log_fn(dest, "imagen_ia", f"Pollinations.ai ({model}) seed={seed}",
                            "Generada por IA — uso libre; etiquetar como contenido IA")

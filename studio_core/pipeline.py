@@ -47,6 +47,16 @@ def _rel(project: Project, path) -> str:
     return str(p.relative_to(project.root)) if p.is_relative_to(project.root) else str(path)
 
 
+def _ai_fallback(project: Project, query: str, i: int, log_fn):
+    """Si no hay stock (sin clave de Pixabay o límite de uso), genera una foto realista con IA."""
+    from .assets.ai_images import ai_image
+    from .assets.stock import StockItem
+
+    img = ai_image(f"photorealistic photo of {query}, cinematic lighting, high detail, vertical composition, no text",
+                   project.root / "assets" / "ia", seed=1000 + i, log_fn=log_fn, retries=4)
+    return StockItem(str(img), "photo", "Pollinations.ai (IA)", "AI", "", "", f"ai:{img.stem}") if img else None
+
+
 def line_energies(lines: list[dict], base: float = 0.65) -> list[float]:
     """Energía de la voz por frase (combinación de estilos): gancho y remate con fuerza,
     giros ("but", "here's the crazy part", preguntas) enérgicos, explicaciones normales.
@@ -179,6 +189,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             elif query and k > 0:
                 # Toma extra: otra imagen del mismo tema para que haya más variedad visual.
                 item = lib.get(query, "photo", used_in=vid_id) or prev_item
+            if item is None and query and k == 0:
+                item = _ai_fallback(project, query, i, _log)  # sin stock: imagen fotorrealista IA del tema
             if item is None:
                 item = prev_item or last_good  # mejor otro momento de un clip real que un fondo plano
             if item and item is not prev_item and item is not last_good:

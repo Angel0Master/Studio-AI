@@ -8,5 +8,20 @@
   "id": "quiz_demo_neon",
   "texto": "What is the capital of Canada? What is the largest ocean on Earth? What color is a polar bear's skin?",
   "formato": "quiz"
+ },
+ {
+  "id": "explainer_compound_interest",
+  "texto": "Your money can grow seven times without you doing anything. How? $1,000 left alone at 7% a year turns into about $7,612 in thirty years. But here's the part nobody explains: you earn interest on your interest. And it gets better. In year one it grows $70. In year thirty, almost $500. Same money. But here's the crazy part: the last ten years add more than the first twenty combined. Here's the thing: divide 72 by your rate. At seven percent, money doubles about every ten years. So time matters more than the amount. The best day to start was yesterday. Save this, and send this to someone who's still waiting. Your money can grow seven times.",
+  "formato": "explainer"
+ },
+ {
+  "id": "facts_animal_superpowers",
+  "texto": "Number one on this list survived outer space. Can you guess which animal? But first, number five. Number five: the octopus has three hearts, and its blood is blue. Number four: the wood frog freezes solid in winter, then thaws and hops away in spring. And it gets weirder. Number three: the axolotl can regrow lost limbs, and even parts of its heart. Wait for it. Number two: the mantis shrimp punches so fast the water forms bubbles that burst with a flash of light. But here's the crazy part. Number one: tardigrades were sent into open space in 2007, and some survived. Which power would you pick? Comment below, and send this to someone who loves animals. Number one survived outer space.",
+  "formato": "facts"
+ },
+ {
+  "id": "kids_fox_and_the_lantern",
+  "texto": "One night, the whole forest went dark. Only Pip the fox had a little lantern. Would he keep it all to himself? Pip loved his lantern. It was warm, and bright, and all his. But then he heard a tiny voice. A little rabbit was lost and scared. Pip held up his lantern, and together they found the path home. But here's the surprising part: every friend they helped joined the walk. And it gets better. By morning, the whole forest was walking together, and nobody felt alone. So no, Pip didn't keep it. The moral: light shared is never lost. Share this with someone you love, for the next dark night.",
+  "formato": "kids_friendly"
  }
 ]
