@@ -4,6 +4,7 @@
     python main.py quiz [--plantilla classic|neon|bold] [--categoria science]
     python main.py video facts animal_superpowers   # explainer | facts | kids_friendly
     python main.py clips [url]     # clips de campañas autorizadas
+    python main.py ciclo [--diario]  # piloto automático
     python main.py voces           # muestras de las voces masculinas
     python main.py bot             # bot de Telegram (dejar corriendo)
 
@@ -103,7 +104,7 @@ def cmd_bot(args) -> None:
         publish_fn = make_publisher(project, log)
     except ImportError:
         publish_fn = None
-    StudioBot(QueueDB(project.root / "data" / "studio.db"), pub, publish_fn, logger=log).run()
+    StudioBot(QueueDB(project.root / "data" / "studio.db"), pub, publish_fn, logger=log, project=project).run()
     log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
 
 
@@ -155,6 +156,23 @@ def cmd_clips(args) -> None:
             log.error("RECHAZADO: %s", e)
 
 
+def cmd_ciclo(args) -> None:
+    import piloto
+
+    project = Project.load(ROOT)
+    log = get_logger("piloto", project.logs_dir)
+    if args.diario:
+        piloto.daily_cycle(project, log)
+    else:
+        piloto.weekly_cycle(project, log)
+        from studio_core.metrics.report import send_weekly_report
+
+        try:
+            send_weekly_report(project)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Reporte semanal: %s", e)
+
+
 def cmd_youtube_login(args) -> None:
     from studio_core.publishing.youtube import service
 
@@ -163,6 +181,19 @@ def cmd_youtube_login(args) -> None:
     ch = yt.channels().list(part="snippet", mine=True).execute()
     name = ch["items"][0]["snippet"]["title"] if ch.get("items") else "(sin canal)"
     print(f"Conectado a YouTube. Canal: {name}")
+
+
+def cmd_tiktok_login(args) -> None:
+    import getpass
+
+    from studio_core.publishing.tiktok import login
+
+    project = Project.load(ROOT)
+    key = input("Client key de tu app de TikTok: ").strip()
+    secret = getpass.getpass("Client secret (no se muestra al escribir): ").strip()
+    redirect = input("Redirect URI registrada en tu app: ").strip()
+    login(project, key, secret, redirect)
+    print("Listo: secrets/tiktok.json creado. Activa 'tiktok: true' en config/marca.yaml (publicacion.apis).")
 
 
 def cmd_voces(args) -> None:
@@ -200,9 +231,13 @@ def main() -> None:
     cl = sub.add_parser("clips", help="clips de campañas autorizadas (config/campañas.yaml)")
     cl.add_argument("url", nargs="?", default=None, help="enlace de la campaña (vacío = todas las activas)")
     cl.set_defaults(fn=cmd_clips)
+    cy = sub.add_parser("ciclo", help="piloto automático: semanal (por defecto) o --diario")
+    cy.add_argument("--diario", action="store_true", help="clips de campañas + pedidos /nuevo + rehacer")
+    cy.set_defaults(fn=cmd_ciclo)
     sub.add_parser("voces", help="muestras de voces").set_defaults(fn=cmd_voces)
     sub.add_parser("bot", help="bot de Telegram (aprobación y publicación programada)").set_defaults(fn=cmd_bot)
     sub.add_parser("youtube-login", help="conectar tu canal de YouTube (una vez)").set_defaults(fn=cmd_youtube_login)
+    sub.add_parser("tiktok-login", help="conectar TikTok (cuando tu app esté aprobada)").set_defaults(fn=cmd_tiktok_login)
     args = p.parse_args()
     args.fn(args)
 

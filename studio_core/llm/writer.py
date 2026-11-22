@@ -1,0 +1,80 @@
+"""Escritor de guiones con `claude -p` (Claude Pro, sin API de pago).
+
+Le pasa a Claude, en archivos: el playbook, la marca, un guion de ejemplo del formato (esquema),
+el universo (story), y los temas ya usados (para no repetir). Pide VARIOS guiones por llamada.
+"""
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+from datetime import date
+from pathlib import Path
+
+from . import claude_cli
+
+PROMPT = """You are the head writer of "{brand}", an English-language YouTube Shorts / TikTok / Reels channel.
+Write {n} NEW scripts for the format "{fmt}". Return ONLY a JSON array with {n} objects that follow EXACTLY the
+same schema as the example script file (same keys; ids must be unique and start with "{fmt}_{today}_").
+
+Rules (also read the playbook file):
+- Topics to rotate: {topics}. Do NOT repeat any topic or question from the "already used" file.
+- 3 hook variants of DIFFERENT types in "hooks"; pick the best as "hook". On-screen hook max 10 words, no intros.
+- Open loop early (a question), re-hooks every 5-8 seconds ("but here's the crazy part", "wait for it"...),
+  escalation (best at the end), zero filler, and a last line that connects back to the first line (loop).
+- Mark 3-6 key words per script with *asterisks* for on-screen emphasis.
+- NEVER invent data. Every number/fact must be real and verifiable; put sources in "fuentes". If unsure, phrase it
+  as a question or opinion. Money topics: education only, no promises.
+- Stock search terms ("broll") must be short, concrete and filmable (e.g. "coins money", "octopus underwater").
+- Duration 25-55 seconds of narration ({max_s} s max). {extra}
+"""
+
+EXTRA = {
+    "kids_friendly": "Kids-friendly fable with a clear moral, gentle tone, NO ego challenges, NO pressure, NO urgency, "
+                     "soft CTA only (e.g. 'share this with someone you love'). Use 'imagen_ia' prompts per line, "
+                     "consistent character descriptions, and a fixed 'semilla'.",
+    "story": "Next episodes of the series in the universe file. Keep characters consistent, continue from the episodes "
+             "log, end with a cliffhanger. Only say 'follow for part X' if 'tiene_parte_siguiente' is true. Use "
+             "{mia}/{bolt}/{theo}/{tejado} placeholders in 'imagen_ia'. Up to 90 seconds.",
+    "explainer": "Use 'anim' blocks (counter, bars, growth, compare, stat) for numbers. Include 1-2 verifiable facts "
+                 "with sources. Leave 'afiliado' empty.",
+    "facts": "Top 5 / did you know / size comparisons. Best fact last. Each fact with a source.",
+}
+
+
+def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str], used: list[str],
+                  universe: Path | None = None, episodes: Path | None = None, logger=None) -> list[dict]:
+    root = Path(root)
+    with tempfile.NamedTemporaryFile("w", suffix="_used.json", delete=False, encoding="utf-8") as f:
+        json.dump(used[-300:], f, ensure_ascii=False)
+        used_f = f.name
+    files = [root / "config" / "playbook.yaml", root / "config" / "marca.yaml", example, Path(used_f)]
+    if universe:
+        files.append(universe)
+    if episodes and Path(episodes).exists():
+        files.append(episodes)
+    prompt = PROMPT.format(brand="MastaMind", n=n, fmt=fmt, today=date.today().strftime("%Y%m%d"),
+                           topics=", ".join(topics), max_s=90 if fmt == "story" else 55, extra=EXTRA.get(fmt, ""))
+    try:
+        data = claude_cli.ask_json(prompt, input_files=files, logger=logger, cwd=root)
+    finally:
+        Path(used_f).unlink(missing_ok=True)
+    if isinstance(data, dict):
+        data = [data]
+    out = []
+    for i, sc in enumerate(data):
+        if not isinstance(sc, dict) or "lines" not in sc:
+            continue
+        sc["id"] = re.sub(r"[^a-z0-9_]+", "_", str(sc.get("id") or f"{fmt}_{date.today():%Y%m%d}_{i}").lower())
+        out.append(sc)
+    return out
+
+
+def write_quiz_questions(root: Path, n: int, bank: Path, logger=None) -> list[dict]:
+    """Rellena el banco de preguntas del quiz cuando quedan pocas sin usar."""
+    prompt = (f"Write {n} NEW multiple-choice trivia questions in English, in the exact same JSON schema as the "
+              "'preguntas' items of the bank file. Mix difficulties 1-3 and categories. Do not repeat any existing "
+              "question. Every answer must be a verifiable fact with a real source in 'fuente'. 'revelacion' marks the "
+              "answer with *asterisks*. Return ONLY a JSON array.")
+    data = claude_cli.ask_json(prompt, input_files=[bank], logger=logger, cwd=root)
+    return [q for q in (data if isinstance(data, list) else []) if {"pregunta", "opciones", "answer"} <= set(q)]

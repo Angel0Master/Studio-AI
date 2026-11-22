@@ -3,5 +3,10 @@
   "id": "quiz_demo_classic",
   "texto": "In what year did the Titanic sink? Which country first used paper money? What is the driest non-polar desert on Earth?",
   "formato": "quiz"
+ },
+ {
+  "id": "quiz_demo_neon",
+  "texto": "What is the capital of Canada? What is the largest ocean on Earth? What color is a polar bear's skin?",
+  "formato": "quiz"
  }
 ]

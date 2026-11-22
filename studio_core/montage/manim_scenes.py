@@ -46,7 +46,7 @@ def render_anim(spec: dict, out: str | Path, duration: float, colors: dict, font
             self.camera.background_color = C["fondo"]
             t = spec["tipo"]
             label = spec.get("etiqueta", "")
-            lab = Text(label.upper(), font=font_body, weight="BLACK", color=C["texto"]).scale_to_fit_width(7.6) if label else None
+            lab = Text(label.upper(), font=font_body, weight="HEAVY", color=C["texto"]).scale_to_fit_width(7.6) if label else None
             if lab and lab.height > 0.9:
                 lab.scale_to_fit_height(0.9)
 
@@ -70,7 +70,7 @@ def render_anim(spec: dict, out: str | Path, duration: float, colors: dict, font
                     w = 7.0 * val / mx
                     bar = Rectangle(width=max(w, 0.05), height=0.9, fill_color=pal[i % 4], fill_opacity=1, stroke_width=0)
                     bar.move_to(LEFT * 3.5 + RIGHT * w / 2 + DOWN * i * 1.9)
-                    name_t = Text(str(name).upper(), font=font_body, weight="BLACK", color=C["texto"]).scale(0.55)
+                    name_t = Text(str(name).upper(), font=font_body, weight="HEAVY", color=C["texto"]).scale(0.55)
                     name_t.next_to(bar, UP, buff=0.15).align_to(bar, LEFT)
                     val_t = Text(fmt(val), font=font_title, color=pal[i % 4]).scale(0.7)
                     val_t.next_to(bar, RIGHT, buff=0.2) if w < 5.2 else val_t.move_to(bar).set_color(C["fondo"])

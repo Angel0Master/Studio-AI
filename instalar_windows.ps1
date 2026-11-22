@@ -45,6 +45,13 @@ try {
     & .\venv\Scripts\python.exe -m pip install -r requirements.txt
     if ($LASTEXITCODE -ne 0) { throw "No se pudieron instalar las librerias de Python (pip)." }
 
+    Paso "Extra: Claude Code (escribe los guiones con tu Claude Pro)"
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+        try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression; Recargar-Path }
+        catch { Write-Host "   (No se pudo instalar Claude Code; ver docs\piloto_automatico.md)" }
+    }
+    Write-Host "   Luego escribe 'claude' en PowerShell una vez para iniciar sesion con tu cuenta."
+
     Paso "5/5 Archivo de claves (.env)"
     if (-not (Test-Path ".env")) { Copy-Item ".env.example" ".env" }
     Write-Host ""

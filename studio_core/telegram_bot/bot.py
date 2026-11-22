@@ -25,6 +25,7 @@ HELP = ("🤖 <b>MastaMind</b> — comandos\n"
         "• /reporte — resumen de la semana\n"
         "• /pausa · /reanudar — piloto automático\n"
         "• /nuevo &lt;formato&gt; &lt;tema&gt; — producir un video puntual\n"
+        "• /numeros id plataforma vistas compartidos seguidores — números de TikTok/IG\n"
         f"  formatos: {', '.join(FORMATOS)}")
 
 
@@ -40,8 +41,9 @@ def _kb(vid: str) -> InlineKeyboardMarkup:
 
 class StudioBot:
     def __init__(self, db: QueueDB, platforms: list[str], publish_fn: Callable | None = None,
-                 report_fn: Callable | None = None, logger=None):
+                 report_fn: Callable | None = None, logger=None, project=None):
         self.db, self.platforms, self.publish_fn, self.report_fn, self.log = db, platforms, publish_fn, report_fn, logger
+        self.project = project
         self.chat_id = int(os.environ["TELEGRAM_CHAT_ID"])
 
     # ------------------------------------------------------------ utilidades
@@ -75,11 +77,22 @@ class StudioBot:
         await u.message.reply_text(f"🚀 Aprobados {len(pend)} videos:\n\n" + "\n\n".join(out))
 
     async def reporte(self, u: Update, c: ContextTypes.DEFAULT_TYPE):
-        if self.report_fn:
+        if self.project:
+            from ..metrics.report import send_weekly_report
+
+            send_weekly_report(self.project)
+        elif self.report_fn:
             await u.message.reply_html(self.report_fn())
         else:
             counts = {e: len(self.db.by_state(e)) for e in ("pendiente", "programado", "publicado", "rechazado")}
             await u.message.reply_text("📊 " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+
+    async def numeros(self, u: Update, c: ContextTypes.DEFAULT_TYPE):
+        from ..metrics.report import parse_manual
+
+        ok = parse_manual(self.project, u.message.text or "") if self.project else []
+        await u.message.reply_text(("✅ Guardado: " + ", ".join(ok)) if ok else
+                                   "Formato: /numeros id plataforma vistas compartidos seguidores")
 
     async def pausa(self, u: Update, c: ContextTypes.DEFAULT_TYPE):
         self.db.set_setting("piloto", "pausado")
@@ -124,6 +137,21 @@ class StudioBot:
             return  # solo tú puedes usar los botones
         await q.answer()
         act, vid = q.data.split("|", 1)
+        if act == "p":  # propuesta del reporte semanal
+            import json as _json
+
+            prop = _json.loads(self.db.setting("propuesta", "{}") or "{}")
+            if vid == "apply" and prop and self.project:
+                from ..metrics.report import apply_proposal
+
+                apply_proposal(self.project, prop)
+                await q.edit_message_reply_markup(None)
+                await q.message.reply_text("✅ Cambios aplicados a rotacion.yaml.")
+            else:
+                await q.edit_message_reply_markup(None)
+                await q.message.reply_text("👌 Propuesta ignorada.")
+            self.db.set_setting("propuesta", "{}")
+            return
         v = self.db.get(vid)
         if not v:
             await q.message.reply_text("No encontré ese video.")
@@ -165,6 +193,7 @@ class StudioBot:
         app.add_handler(CommandHandler("pendientes", self.pendientes, filters=me))
         app.add_handler(CommandHandler(["subir_todo", "subelos"], self.subir_todo, filters=me))
         app.add_handler(CommandHandler("reporte", self.reporte, filters=me))
+        app.add_handler(CommandHandler("numeros", self.numeros, filters=me))
         app.add_handler(CommandHandler("pausa", self.pausa, filters=me))
         app.add_handler(CommandHandler("reanudar", self.reanudar, filters=me))
         app.add_handler(CommandHandler("nuevo", self.nuevo, filters=me))

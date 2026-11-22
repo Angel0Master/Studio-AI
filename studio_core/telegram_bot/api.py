@@ -47,12 +47,25 @@ def send_video(path: str | Path, caption: str = "", markup: dict | None = None) 
     data = {"chat_id": chat, "caption": caption[:1024], "parse_mode": "HTML", "supports_streaming": True}
     if markup:
         data["reply_markup"] = json.dumps(markup)
-    if path.stat().st_size / 1e6 > MAX_VIDEO_MB:
-        data["text"] = caption + f"\n\n(El video pesa más de {MAX_VIDEO_MB} MB; está en {path})"
-        data.pop("caption")
-        return _call("sendMessage", data)
+    if path.stat().st_size / 1e6 > MAX_VIDEO_MB - 4:
+        path = _preview(path)  # vista previa ligera (720p) solo para revisar en el celular
+        if path.stat().st_size / 1e6 > MAX_VIDEO_MB:
+            data["text"] = caption + f"\n\n(El video es muy pesado para Telegram; está en {path})"
+            data.pop("caption")
+            return _call("sendMessage", data)
     with open(path, "rb") as f:
         return _call("sendVideo", data, files={"video": (path.name, f, "video/mp4")})
+
+
+def _preview(path: Path) -> Path:
+    import subprocess
+
+    out = path.with_name(path.stem + "_preview.mp4")
+    if not out.exists():
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-vf", "scale=720:1280",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-maxrate", "3M", "-bufsize", "6M",
+                        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)], check=True)
+    return out
 
 
 # ------------------------------------------------------------------ revisión

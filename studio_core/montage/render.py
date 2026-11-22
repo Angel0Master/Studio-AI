@@ -132,7 +132,8 @@ def compose(video: str | Path, audio: str | Path, ass: str | Path, fonts_dir: st
     out = Path(out).resolve()
     run_ffmpeg(["-i", str(Path(video).resolve()), "-i", str(Path(audio).resolve()), "-vf", vf,
                 "-map", "0:v", "-map", "1:a", "-t", f"{duration:.3f}", "-r", str(fps),
-                "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-profile:v", "high",
+                "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", "8M", "-bufsize", "16M",
+                "-profile:v", "high",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)],
                cwd=ass.parent)
     return out

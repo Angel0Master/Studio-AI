@@ -202,7 +202,7 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
     vig = 1 - 0.35 * np.clip((xs ** 2 + ((ys - 0.5) * 2) ** 2) / 2, 0, 1)
     mask = ((top * low * vig).clip(0, 1) * 256).astype(np.uint16)[..., None]
     rng = np.random.default_rng(7)
-    grains = [rng.integers(-9, 10, (h // 2, w // 2, 1), dtype=np.int16).repeat(2, 0).repeat(2, 1) for _ in range(4)]
+    grains = [rng.integers(-6, 7, (h // 2, w // 2, 1), dtype=np.int16).repeat(2, 0).repeat(2, 1) for _ in range(4)]
     acc = _rgb(colors["acento"]).astype(np.uint8)
 
     n_total = int(round(total * fps))

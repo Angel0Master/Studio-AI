@@ -1,0 +1,25 @@
+# Rotación semanal: cuántos videos de cada formato por día. El ciclo del domingo planifica la semana.
+# Ajusta los números según tu capacidad de revisión (todo pasa por tu aprobación en Telegram).
+
+por_dia:
+  quiz: 1
+  explainer: 1
+  facts: 1
+  story: 0.5            # 0.5 = un día sí, un día no (episodios de la serie)
+  kids_friendly: 0.5
+
+dias: [lunes, martes, miercoles, jueves, viernes, sabado, domingo]
+
+plantillas:
+  quiz: [classic, neon, bold]
+  subtitulos: [bold_pop, clean_line, neon_single]
+
+temas:                   # el escritor elige y rota; no repite temas del historial
+  explainer: [money, personal finance, economy, science, history, "how X actually works", "what if..."]
+  facts: [animals, space, human body, oceans, history, geography, size and scale comparisons]
+  kids_friendly: [sharing, honesty, patience, kindness, courage, friendship, trying again]
+
+guiones_por_llamada: 5   # agrupa guiones en pocas llamadas a Claude para cuidar los límites de Claude Pro
+
+clips:
+  diario: true           # revisar campañas activas cada día
