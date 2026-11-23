@@ -108,7 +108,14 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
         idx += 1
     else:
         parts.append("[vo]")
-    for s in mix.sfx:
+    # Mismo efecto muy seguido cansa: dejar al menos 5 s entre dos efectos iguales.
+    kept, last = [], {}
+    for sx in sorted(mix.sfx, key=lambda x: x.at):
+        key = Path(sx.path).name
+        if "tick" in key or sx.at - last.get(key, -99) >= 5.0:
+            kept.append(sx)
+            last[key] = sx.at
+    for s in kept:
         args += ["-i", str(s.path)]
         ms = int(s.at * 1000)
         f.append(f"[{idx}:a]aresample=48000,volume={s.db}dB,adelay={ms}|{ms}[s{idx}]")
