@@ -352,3 +352,15 @@ def insert_pauses(nar: Narration, pauses_after: list[float], out_wav: str | Path
     out_wav = Path(out_wav)
     sf.write(out_wav, full, sr)
     return Narration(out_wav, len(full) / sr, words, spans, nar.engine, nar.voice)
+
+
+def change_tempo(nar: Narration, factor: float, out_wav: str | Path) -> Narration:
+    """Acelera la narración sin cambiar el tono (ritmo de Shorts virales) y ajusta los tiempos."""
+    if abs(factor - 1.0) < 0.01:
+        return nar
+    out_wav = Path(out_wav)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(nar.wav), "-af", f"atempo={factor:.3f}", str(out_wav)],
+                   check=True)
+    f = 1.0 / factor
+    return Narration(out_wav, nar.duration * f, [Word(w.text, w.start * f, w.end * f) for w in nar.words],
+                     [(a * f, b * f) for a, b in nar.spans], nar.engine, nar.voice)

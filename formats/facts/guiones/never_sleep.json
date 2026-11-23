@@ -1,0 +1,36 @@
+{
+  "id": "facts_never_sleep",
+  "tipo": "what_if",
+  "tema": "What happens if you never sleep?",
+  "categoria": "humanbody",
+  "hooks": [
+    {"tipo": "brecha_curiosidad", "pantalla": "What happens if you never sleep?", "voz": "What happens if you never sleep?"},
+    {"tipo": "numero_especifico", "pantalla": "11 days awake. Here's what happened", "voz": "Eleven days without sleep. Here's what happened."},
+    {"tipo": "contradiccion", "pantalla": "After 1 night, your brain lies to you", "voz": "After one night without sleep, your brain starts lying to you."}
+  ],
+  "hook": {"tipo": "brecha_curiosidad", "pantalla": "What happens if you never sleep?", "voz": "What happens if you never sleep?"},
+  "lines": [
+    {"text": "What happens if you *never sleep*? Day one feels fine. But your brain is already *lying* to you.",
+     "emoji": "😵", "broll": "tired man at night"},
+    {"text": "After *24 hours* awake, your reactions are about as slow as someone who's *had too much to drink*.",
+     "card": "24 hours", "emoji": "🍺", "broll": "driving at night"},
+    {"text": "Day two: your brain starts taking *microsleeps*. Tiny blackouts you *don't even notice*.",
+     "card": "Microsleeps", "emoji": "⚡", "broll": "person yawning"},
+    {"text": "But here's the crazy part: sleep is when your brain *cleans out waste*. Skip it, and the trash *piles up*.",
+     "card": "Brain cleaning", "emoji": "🧠", "broll": "brain scan"},
+    {"text": "Wait for it. In 1964, a student named *Randy Gardner* stayed awake for *eleven days*.",
+     "card": "11 days", "emoji": "📅", "broll": "vintage 1960s student"},
+    {"text": "By the end, he struggled with simple tasks, and *saw things that weren't there*.",
+     "card": "Hallucinations", "emoji": "👀", "broll": "blurry city lights"},
+    {"text": "So tonight, go to bed. What's your record? *Comment* it, and send this to the friend who's still up at 3 a.m. Because what happens if you never sleep?",
+     "card": "Go to sleep", "emoji": "😴", "broll": "bedroom at night"}
+  ],
+  "fuentes": [
+    "Dawson & Reid, Nature (1997) — 'Fatigue, alcohol and performance impairment': 24 h awake ≈ 0.10% blood alcohol",
+    "Xie et al., Science (2013) — 'Sleep drives metabolite clearance from the adult brain' (glymphatic system)",
+    "Ross, J.J., American Journal of Psychiatry (1965) — Randy Gardner, 264 hours without sleep (1964)",
+    "Microsleeps: Sleep Foundation — Microsleep: What It Is, Causes, and Risks"
+  ],
+  "disparadores": ["curiosidad", "sorpresa"],
+  "cta": "share"
+}

@@ -41,9 +41,9 @@ class MotionScene:
     sticker: str | None = None     # PNG con transparencia (emoji)
     sticker_side: str = "right"    # right | left | center
     transition: str = "whip"       # whip | flash | zoom | cut
-    sticker_y: float = 0.475       # altura del sticker (fracción de la pantalla)
+    sticker_y: float = 0.405       # altura del sticker (entre titular y subtítulos)
     sticker_at: float = 0.12       # segundos tras el inicio de la escena en que aparece
-    sticker_size: int = 300
+    sticker_size: int = 260
     dim: float = 0.0               # oscurecer el fondo extra (0-1), p. ej. para el quiz
     mask: bool = True              # False = sin oscurecer (animaciones Manim que ya traen su diseño)
 
@@ -246,7 +246,10 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.
             tg = (f0 + k) / fps
-            punch = 0.0 if sc.transition == "cut" else 0.08 * math.exp(-ts * 9)
+            if si == 0:  # interrupción visual en el frame 1: arranca muy cerca y "golpea" hacia atrás
+                punch = 0.22 * math.exp(-ts * 6)
+            else:
+                punch = 0.0 if sc.transition == "cut" else 0.08 * math.exp(-ts * 9)
             for pt in punches:  # golpe en palabras clave
                 if 0 <= tg - pt < 0.6:
                     punch += 0.09 * math.exp(-(tg - pt) * 8)

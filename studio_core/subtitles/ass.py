@@ -106,6 +106,16 @@ class AssBuilder:
         for ci, chunk in enumerate(chunks):
             next_start = chunks[ci + 1][0].start if ci + 1 < len(chunks) else None
             texts = [_esc(w.text.upper() if upper else w.text) for w in chunk]
+            # Que el bloque NUNCA cambie de renglón: si con la palabra agrandada no cabe, se encoge todo.
+            size = self.styles[style_name].size
+            cw = size * (0.70 if upper else 0.58)
+            has_emph = any(c.gi in emph for c in chunk) and emc
+            peak = (scale + (34 if has_emph else 12)) / 100
+            est = sum(len(t) for t in texts) * cw + (len(texts) - 1) * size * 0.3
+            worst = est + max(len(t) for t in texts) * cw * (peak - 1)
+            fit = min(1.0, (self.w - 150) / max(worst, 1))
+            F = int(round(fit * 100))
+            reset = f"{{\\r\\fscx{F}\\fscy{F}}}"
             for i, w in enumerate(chunk):
                 start = w.start
                 if i + 1 < len(chunk):
@@ -123,14 +133,16 @@ class AssBuilder:
                         col = emc if is_emph else act
                         big = scale + 22 if is_emph else scale
                         mid = big + 12
-                        parts.append(f"{{\\c{col}&\\fscx100\\fscy100\\t(0,70,\\fscx{mid}\\fscy{mid})"
-                                     f"\\t(70,150,\\fscx{big}\\fscy{big})}}{t}{{\\r}}")
+                        mid, big = int(mid * fit), int(big * fit)
+                        parts.append(f"{{\\c{col}&\\fscx{F}\\fscy{F}\\t(0,70,\\fscx{mid}\\fscy{mid})"
+                                     f"\\t(70,150,\\fscx{big}\\fscy{big})}}{t}{reset}")
                     elif is_emph:
-                        parts.append(f"{{\\c{emc}&}}{t}{{\\r}}")
+                        parts.append(f"{{\\c{emc}&}}{t}{reset}")
                     else:
                         parts.append(t)
                 pop = "\\fad(40,0)" if i == 0 else ""
-                self.events.append((10, start, end, style_name, "{" + pos + pop + "}" + " ".join(parts)))
+                self.events.append((10, start, end, style_name,
+                                    "{" + pos + pop + f"\\q2\\fscx{F}\\fscy{F}" + "}" + " ".join(parts)))
 
     # ----------------------------------------------------------- salida
     def write(self, path: str | Path) -> Path:

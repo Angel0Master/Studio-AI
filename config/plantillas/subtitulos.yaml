@@ -36,3 +36,15 @@ neon_single:
   palabras_por_bloque: 1   # una palabra a la vez, estilo rápido
   escala_activa: 110
   posicion_y: 0.62
+
+viral_center:             # estilo de los Shorts virales: 1-2 palabras gigantes al centro
+  fuente: subtitulos
+  tamano: 124
+  color: texto
+  color_activo: acento
+  contorno: 10
+  sombra: 5
+  mayusculas: true
+  palabras_por_bloque: 2
+  escala_activa: 112
+  posicion_y: 0.60

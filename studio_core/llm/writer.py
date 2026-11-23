@@ -26,6 +26,10 @@ Rules (also read the playbook file):
 - NEVER invent data. Every number/fact must be real and verifiable; put sources in "fuentes". If unsure, phrase it
   as a question or opinion. Money topics: education only, no promises.
 - Stock search terms ("broll") must be short, concrete and filmable (e.g. "coins money", "octopus underwater").
+- Viral pacing: ~3 words per second, one NEW visual per sentence (each line gets its own concrete "broll"),
+  value within the first 7 seconds, never say the same phrase twice in a row (e.g. "number five" twice).
+- Prefer topics with a strong mental image: "what happens if...", "why does...", impossible scales, the human
+  body, space, survival, everyday things nobody explains.
 - Duration 25-55 seconds of narration ({max_s} s max). {extra}
 """
 
@@ -36,7 +40,9 @@ EXTRA = {
                      "consistent character descriptions, and a fixed 'semilla'.",
     "story": "Next episodes of the series in the universe file. Keep characters consistent, continue from the episodes "
              "log, end with a cliffhanger. Only say 'follow for part X' if 'tiene_parte_siguiente' is true. In each "
-             "'imagen_ia' show ONE character (two only in wide shots) so the AI keeps faces consistent. Use "
+             "'imagen_ia' show ONE character (two only in wide shots) so the AI keeps faces consistent. Image prompts "
+             "must be CONCRETE and drawable (objects, places, light, camera angle); never abstract words like "
+             "'mysterious shape' or 'eerie presence'. Use "
              "{mia}/{bolt}/{theo}/{tejado} placeholders in 'imagen_ia'. Up to 90 seconds.",
     "explainer": "Use 'anim' blocks (counter, bars, growth, compare, stat) for numbers. Include 1-2 verifiable facts "
                  "with sources. Leave 'afiliado' empty.",

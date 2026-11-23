@@ -31,10 +31,10 @@ from .config import Project
 from .montage import AudioMix, Sfx, compose, mix_audio
 from .montage.motion import MotionScene, render_motion
 from .subtitles.brand_layers import add_brand_layers, add_headline, brand_builder
-from .voice import synthesize_lines
+from .voice import change_tempo, synthesize_lines
 
 TRANSITIONS = ["whip", "flash", "whip", "zoom"]
-MAX_SCENE = 2.2
+MAX_SCENE = 1.6  # como los virales: imagen nueva cada ~1.5 s
 EMPH = re.compile(r"\*([^*]+)\*")
 
 
@@ -128,6 +128,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                  "voces": [ln.get("voz") for ln in lines],
                                  "log": (logger.info if logger else print),
                                  "ref_dir": project.root / "assets" / "voz"})
+
+    if voz.get("motor") == "chatterbox":  # Chatterbox no tiene velocidad: se acelera después, sin cambiar el tono
+        nar = change_tempo(nar, float(voz.get("tempo", 1.12)), tmp / "voice_fast.wav")
 
     # Palabras clave (*así* en el guion): índices y tiempos para énfasis visual.
     emph_idx, punches = set(), []

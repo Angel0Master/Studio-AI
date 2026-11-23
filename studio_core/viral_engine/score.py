@@ -89,6 +89,13 @@ def score_script(script: dict, playbook: dict) -> ScoreReport:
     if nf:
         r -= 0.1 * nf
         probs.append(f"Relleno detectado ({nf}).")
+    # Frases repetidas entre líneas seguidas (p. ej. "number five" dos veces)
+    for a, b in zip(lines, lines[1:]):
+        wa, wb = _words(a)[-6:], _words(b)[:6]
+        common = [" ".join(wa[i:i + 2]) for i in range(len(wa) - 1)]
+        if any(" ".join(wb[j:j + 2]) in common for j in range(len(wb) - 1)):
+            r -= 0.3
+            probs.append(f"Frase repetida entre líneas: '{a[-30:]}' / '{b[:30]}'.")
     lo, hi = pb["retencion"]["duracion_seg"]["min"], pb["retencion"]["duracion_seg"][
         "story_max" if fmt == "story" else "max"]
     if not lo <= dur <= hi:

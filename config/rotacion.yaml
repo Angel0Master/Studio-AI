@@ -15,8 +15,8 @@ plantillas:
   subtitulos: [bold_pop, clean_line, neon_single]
 
 temas:                   # el escritor elige y rota; no repite temas del historial
-  explainer: [money, personal finance, economy, science, history, "how X actually works", "what if..."]
-  facts: [animals, space, human body, oceans, history, geography, size and scale comparisons]
+  explainer: ["what happens if...", "how X actually works", money, personal finance, economy, science, history]
+  facts: ["what happens if...", "why does...", human body, space, animals, oceans, survival, size and scale comparisons]
   kids_friendly: [sharing, honesty, patience, kindness, courage, friendship, trying again]
 
 guiones_por_llamada: 5   # agrupa guiones en pocas llamadas a Claude para cuidar los límites de Claude Pro

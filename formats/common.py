@@ -11,7 +11,7 @@ from studio_core.config import Project
 from studio_core.pipeline import render_narrated
 from studio_core.viral_engine import add_to_history, improve, similar_to_history
 
-SUB_STYLES = ["bold_pop", "clean_line", "neon_single"]
+SUB_STYLES = ["viral_center", "bold_pop", "viral_center", "neon_single"]  # viral_center pesa doble
 
 
 def load_script(fmt_dir: Path, name_or_path: str) -> dict:

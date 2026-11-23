@@ -22,7 +22,7 @@ from studio_core.montage.motion import MotionScene, render_motion
 from studio_core.pipeline import _ai_fallback
 from studio_core.subtitles.ass import _esc, hex_to_ass
 from studio_core.subtitles.brand_layers import _rows, add_brand_layers, add_headline, brand_builder
-from studio_core.voice import insert_pauses, synthesize_lines
+from studio_core.voice import change_tempo, insert_pauses, synthesize_lines
 
 HERE = Path(__file__).resolve().parent
 NUM = ["one", "two", "three", "four", "five"]
@@ -211,6 +211,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                            logger=logger,
                            opts={"cfg": voz.get("cfg", 0.35), "energias": [ln["energia"] for ln in lines],
                                  "ref_dir": project.root / "assets" / "voz"})
+    if voz.get("motor") == "chatterbox":
+        raw = change_tempo(raw, float(voz.get("tempo", 1.12)), tmp / "voice_fast.wav")
     nar = insert_pauses(raw, [ln["pausa"] for ln in lines], tmp / "voice.wav")
     total = nar.duration + float(b.get("cierre_loop", {}).get("destello_logo_seg", 0.3)) + 0.15
     countdown = float(tpl.get("segundos_cuenta", 3))

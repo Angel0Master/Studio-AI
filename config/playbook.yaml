@@ -40,6 +40,16 @@ retencion:
   final_en_loop: true               # la última frase conecta con la primera
   duracion_seg: {min: 20, max: 60, story_max: 90}
 
+aprendido_de_virales:               # patrones de los Shorts con millones de vistas (se aplican en guion y montaje)
+  - "Una imagen nueva por cada frase; corte cada 1.2-1.8 s, nunca una imagen 'de fondo' quieta"
+  - "Narración rápida (~3 palabras/seg), sin aire muerto ni pausas largas"
+  - "Subtítulos de 1-2 palabras, gigantes y al centro"
+  - "Primer frame con movimiento fuerte (interrupción visual) + texto del gancho"
+  - "Entregar valor en los primeros 7 segundos; la respuesta grande al final"
+  - "Temas con imagen mental fuerte: 'what happens if...', 'why does...', escalas imposibles, cuerpo humano, espacio, supervivencia"
+  - "Nunca decir lo mismo dos veces (ej. 'number five' dos veces seguidas)"
+  - "Formato reconocible: mismo ritmo, colores y estilo para que la audiencia aprenda el patrón"
+
 disparadores:                       # rotarlos, no todos a la vez
   - curiosidad
   - sorpresa

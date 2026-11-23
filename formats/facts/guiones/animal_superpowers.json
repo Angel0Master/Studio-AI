@@ -14,7 +14,7 @@
   "hook": {"tipo": "brecha_curiosidad", "pantalla": "Number 1 survived outer space",
            "voz": "Number one on this list survived outer space."},
   "lines": [
-    {"text": "Number one on this list survived *outer space*. Can you guess which animal? But first, number five.", "emoji": "🚀",
+    {"text": "Number one on this list survived *outer space*. Can you guess which animal? Let's count down.", "emoji": "🚀",
      "broll": "outer space earth"},
     {"text": "Number five: the octopus has *three hearts*, and its blood is *blue*.", "card": "#5 Octopus",
      "emoji": "🐙", "broll": "octopus underwater"},

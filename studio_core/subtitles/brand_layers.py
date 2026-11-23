@@ -27,8 +27,8 @@ def brand_builder(project: Project, sub_style: str = "bold_pop") -> tuple[AssBui
     _, sub_fam = project.font("subtitulos")
     builder.add_style("Badge", sub_fam, 44, project.color("fondo"), outline_color=project.color("acento"),
                       outline=12, shadow=0, box=True)
-    builder.add_style("Head", hook_fam, 165, project.color("texto"), outline=9, shadow=5)
-    builder.add_style("HeadBox", hook_fam, 165, project.color("fondo"), outline_color=project.color("acento"),
+    builder.add_style("Head", hook_fam, 140, project.color("texto"), outline=9, shadow=5)
+    builder.add_style("HeadBox", hook_fam, 140, project.color("fondo"), outline_color=project.color("acento"),
                       outline=18, shadow=0, box=True)
     return builder, cfg
 
@@ -48,11 +48,11 @@ def _rows(text: str, max_chars: int = 11) -> list[str]:
 
 
 def add_headline(builder: AssBuilder, text: str, start: float, end: float, index: int = 0,
-                 y_center: float = 0.27) -> list[float]:
+                 y_center: float = 0.20) -> list[float]:
     """Titular cinético: filas apiladas que entran una tras otra con rebote.
     La última fila va en caja de color acento. Devuelve los tiempos de entrada (para efectos)."""
     rows = _rows(text)
-    row_h = 182
+    row_h = 156
     y0 = builder.h * y_center - (len(rows) - 1) * row_h / 2
     tilt = (-2.5, 2, -1.5, 2.5)[index % 4]
     times = []
@@ -72,7 +72,7 @@ def add_brand_layers(builder: AssBuilder, project: Project, duration: float, hoo
     if hook_text:
         # Visible desde 0.00 s (frame 1), sin animación de entrada; sale con un fundido corto.
         for k, row in enumerate(_rows(hook_text, 16)):
-            builder.add_text(row, 0.0, hook_end, "Hook", 0.5, 0.20 + k * 0.085, fx="\\fad(0,150)", layer=20)
+            builder.add_text(row, 0.0, hook_end, "Hook", 0.5, 0.16 + k * 0.075, fx="\\fad(0,150)", layer=20)
     wm = b.get("marca_de_agua", {})
     if wm:
         alpha = int(255 * (1 - float(wm.get("opacidad", 0.5))))
