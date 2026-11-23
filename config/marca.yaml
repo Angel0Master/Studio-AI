@@ -47,8 +47,8 @@ video:
 
 audio:
   voz_db: 0
-  musica_db: -24           # música baja, debajo de la voz
-  sfx_db: -10
+  musica_db: -15           # música presente pero debajo de la voz (baja un poco cuando hablan)
+  sfx_db: -14              # efectos suaves (solo barridos, cuenta regresiva y 'ding')
 
 etiqueta_ia: true          # marcar como contenido sintético donde se pida
 

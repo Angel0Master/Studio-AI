@@ -200,7 +200,12 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     sfx = ensure_sfx_pack(project.sfx_dir, project.music_dir, log=_log)
     real = sorted(p for p in project.music_dir.glob("*")
                   if p.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"} and not p.name.startswith("gen_"))
-    music = random.choice(real) if real else sfx["music_placeholder"]
+    if real:
+        music = random.choice(real)
+    else:
+        from studio_core.assets.music_gen import ensure_tracks
+
+        music = ensure_tracks(project.music_dir, log=_log)["upbeat"]
 
     # 1) Voz con pausas para la cuenta regresiva
     lines = quiz["lines"]
@@ -223,7 +228,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     emoji_dir = project.root / "assets" / "emoji"
     trans = itertools.cycle(tpl.get("transiciones", ["whip", "flash"]))
     dim = float(tpl.get("oscurecer_fondo", 0.35))
-    scenes, credits, sfx_events, ticks = [], [], [Sfx(sfx["pop"], 0.0, aud["sfx_db"])], []
+    scenes, credits, sfx_events, ticks = [], [], [], []
     span = dict(enumerate(nar.spans))
     ends = [nar.spans[i + 1][0] if i + 1 < len(lines) else total for i in range(len(lines))]
     last_good = None
@@ -274,7 +279,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                                       dim=dim * 0.6))
     for sc in scenes[1:]:
         if sc.transition == "whip":
-            sfx_events.append(Sfx(sfx["whoosh"], max(0.0, sc.start - 0.12), aud["sfx_db"] - 4))
+            sfx_events.append(Sfx(sfx["whoosh"], max(0.0, sc.start - 0.12), aud["sfx_db"] - 6))
 
     say("Animando escenas del quiz…")
     video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger)
@@ -311,8 +316,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
             ticks += _add_question_layers(builder, project, tpl, quiz["questions"][qi], qi, n,
                                           span[i][0], t_rev, t_end, countdown)
         if ln["kind"] == "outro":
-            for t in add_headline(builder, "Comment your score", span[i][0] + 0.1, total, 1, y_center=0.27):
-                sfx_events.append(Sfx(sfx["tick"], t, aud["sfx_db"] - 2))
+            add_headline(builder, "Comment your score", span[i][0] + 0.1, total, 1, y_center=0.27)
     add_brand_layers(builder, project, total, quiz["hook"]["pantalla"], ends[0])
     sfx_events += [Sfx(sfx["tick"], t, aud["sfx_db"] + 1) for t in ticks]
     ass = builder.write(tmp / "subs.ass")

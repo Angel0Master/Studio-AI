@@ -103,7 +103,7 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
         f.append("[vo]asplit=2[vmain][vkey]")
         f.append(f"[{idx}:a]aresample=48000,atrim=0:{d},volume={mix.music_db}dB,"
                  f"afade=t=out:st={max(d - 1.0, 0)}:d=1[mraw]")
-        f.append("[mraw][vkey]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[mus]")
+        f.append("[mraw][vkey]sidechaincompress=threshold=0.06:ratio=2.5:attack=30:release=400[mus]")
         parts += ["[vmain]", "[mus]"]
         idx += 1
     else:

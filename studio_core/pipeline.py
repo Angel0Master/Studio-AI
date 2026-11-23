@@ -114,7 +114,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     if music is None:
         real = sorted(p for p in project.music_dir.glob("*")
                       if p.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"} and not p.name.startswith("gen_"))
-        music = real[0] if real else sfx["music_placeholder"]
+        if real:  # tu música (rota entre las pistas que pongas en assets/musica)
+            music = real[len(list(project.output_dir.glob("*"))) % len(real)]
+        else:      # música original generada, según el formato
+            from .assets.music_gen import MOOD_BY_FORMAT, ensure_tracks
+
+            tracks = ensure_tracks(project.music_dir, log=_log)
+            music = tracks[MOOD_BY_FORMAT.get(script.get("formato", ""), None) or "upbeat"]
 
     # 1) Voz
     say(f"Voz: {voz['motor']} / {voz['narrador']}")
@@ -154,7 +160,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     starts = [0.0] + [nar.spans[i + 1][0] - 0.05 for i in range(len(nar.spans) - 1)]
     ends = starts[1:] + [total]
     trans = itertools.cycle(TRANSITIONS)
-    scenes, credits, sfx_events = [], [], [Sfx(sfx["pop"], 0.0, aud["sfx_db"])]
+    scenes, credits, sfx_events = [], [], []
     side = itertools.cycle(["right", "left"])
     last_good = None
     uses: dict[str, int] = {}  # cuántas veces se usó cada archivo en este video
@@ -173,7 +179,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             scenes.append(MotionScene(s, e, str(clip), "video", str(sticker) if sticker else None,
                                       next(side), tr, mask=False, sticker_y=0.86, sticker_size=200))
             if tr == "whip":
-                sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s - 0.12), aud["sfx_db"] - 4))
+                sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s - 0.12), aud["sfx_db"] - 6))
             continue
         if ln.get("imagen_ia"):  # ilustraciones IA (story / kids): una por toma, misma semilla de estilo
             from .assets.ai_images import ai_image
@@ -194,7 +200,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                 if img:
                     last_good = StockItem(str(img), "photo", "Pollinations.ai", "AI", "", "", f"ai:{img.stem}")
                 if tr == "whip":
-                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 4))
+                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
             say(f"  línea {i + 1}: ilustración IA / {parts} toma(s)")
             continue
         for k in range(parts):
@@ -226,9 +232,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             scenes.append(MotionScene(t0, t1, item.path if item else None, item.kind if item else None,
                                       str(sticker) if sticker and k == 0 else None, next(side), tr))
             if tr == "whip":
-                sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 4))
-            elif tr in ("flash", "zoom"):
-                sfx_events.append(Sfx(sfx["pop"], t0, aud["sfx_db"] - 4))
+                sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
         if prev_item:
             last_good = prev_item
         say(f"  línea {i + 1}: {origen} / {parts} toma(s)")
@@ -237,7 +241,6 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     say("Animando escenas…")
     video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger,
                           punches=punches)
-    sfx_events += [Sfx(sfx["pop"], t, aud["sfx_db"] - 1) for t in punches]
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
     builder, cfg = brand_builder(project, sub_style)
@@ -249,8 +252,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         if i == 0 and hook:
             continue  # en la primera escena manda el gancho
         if ln.get("card") and not ln.get("anim"):
-            for t in add_headline(builder, ln["card"], s + 0.05, e, i):
-                sfx_events.append(Sfx(sfx["tick"], t, aud["sfx_db"] - 2))
+            add_headline(builder, ln["card"], s + 0.05, e, i)
         if ln.get("sfx") in sfx:
             sfx_events.append(Sfx(sfx[ln["sfx"]], nar.spans[i][0], aud["sfx_db"]))
     add_brand_layers(builder, project, total, hook, ends[0] if hook else 2.5)
