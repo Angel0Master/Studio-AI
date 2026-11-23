@@ -112,15 +112,11 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     sfx = ensure_sfx_pack(project.sfx_dir, project.music_dir, log=_log)
     if music is None:
-        real = sorted(p for p in project.music_dir.glob("*")
-                      if p.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"} and not p.name.startswith("gen_"))
-        if real:  # tu música (rota entre las pistas que pongas en assets/musica)
-            music = real[len(list(project.output_dir.glob("*"))) % len(real)]
-        else:      # música original generada, según el formato
-            from .assets.music_gen import MOOD_BY_FORMAT, ensure_tracks
+        from .assets.music_lib import pick_music
 
-            tracks = ensure_tracks(project.music_dir, log=_log)
-            music = tracks[MOOD_BY_FORMAT.get(script.get("formato", ""), None) or "upbeat"]
+        music, music_credit = pick_music(project, script.get("formato", ""), _log, logger)
+    else:
+        music_credit = None
 
     # 1) Voz
     say(f"Voz: {voz['motor']} / {voz['narrador']}")
@@ -267,7 +263,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     meta = {
         "id": vid_id, "archivo": str(final), "duracion": round(total, 2), "escenas": len(scenes),
         "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
-        "hook": hook, "creditos": sorted(set(credits)),
+        "hook": hook, "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
         "tomas": [Path(sc.bg).name if sc.bg else "animado" for sc in scenes],
     }
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")

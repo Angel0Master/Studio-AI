@@ -41,3 +41,5 @@ data/clips_hechos.json
 data/hooks_ganadores.json
 data/*_used.json
 data/*_guion.json
+assets/musica_libre/
+data/musica_usada.json

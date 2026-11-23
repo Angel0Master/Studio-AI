@@ -198,14 +198,9 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                   url=item.url, autor=item.author, usado_en=used_in)
 
     sfx = ensure_sfx_pack(project.sfx_dir, project.music_dir, log=_log)
-    real = sorted(p for p in project.music_dir.glob("*")
-                  if p.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"} and not p.name.startswith("gen_"))
-    if real:
-        music = random.choice(real)
-    else:
-        from studio_core.assets.music_gen import ensure_tracks
+    from studio_core.assets.music_lib import pick_music
 
-        music = ensure_tracks(project.music_dir, log=_log)["upbeat"]
+    music, music_credit = pick_music(project, "quiz", _log, logger)
 
     # 1) Voz con pausas para la cuenta regresiva
     lines = quiz["lines"]
@@ -333,8 +328,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
         "disparador": "participacion", "cta": "comment_score + share",
         "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "preguntas": [q["id"] for q in quiz["questions"]],
-        "creditos": sorted(set(credits)),
-        "plataformas": platform_metadata(quiz, sorted(set(credits))),
+        "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
+        "plataformas": platform_metadata(quiz, sorted(set(credits)) + ([music_credit] if music_credit else [])),
     }
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
