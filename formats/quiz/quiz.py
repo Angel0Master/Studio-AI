@@ -324,7 +324,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
 
     meta = {
         "id": vid_id, "formato": "quiz", "archivo": str(final), "duracion": round(total, 2),
-        "plantilla": plantilla, "gancho_tipo": quiz["hook"]["tipo"], "gancho": quiz["hook"]["pantalla"],
+        "plantilla": plantilla, "estilo": "quiz", "gancho_tipo": quiz["hook"]["tipo"], "gancho": quiz["hook"]["pantalla"],
         "disparador": "participacion", "cta": "comment_score + share",
         "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "preguntas": [q["id"] for q in quiz["questions"]],

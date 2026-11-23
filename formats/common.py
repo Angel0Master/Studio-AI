@@ -53,6 +53,9 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
         "formato": formato, "plantilla": style, "gancho_tipo": hook.get("tipo", ""),
         "gancho": hook.get("pantalla", ""), "disparador": ",".join(script.get("disparadores", [])),
         "cta": script.get("cta", ""), "fuentes": script.get("fuentes", []),
+        "estilo": script.get("estilo") or ("graficas" if any(ln.get("anim") for ln in script["lines"]) else
+                                          "ilustracion" if any(ln.get("imagen_ia") for ln in script["lines"]) else
+                                          "stock"),
         "viral_engine": {"puntaje": rep.total, "aprobado": rep.aprobado, "problemas": rep.problemas, "rondas": hist},
     })
     meta["plataformas"] = meta_fn(script, meta.get("creditos", []))

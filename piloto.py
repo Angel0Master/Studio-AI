@@ -86,6 +86,10 @@ def write_week_scripts(project: Project, plan: dict[str, int], log) -> dict[str,
         every = int(rot.get("doodle_cada", {}).get(fmt, 0) or 0)
         n_doodle = n // every if every else 0
         plan_batches = []
+        if rot.get("estilo_visual", "auto") == "auto" and fmt in ("facts", "explainer"):
+            n_doodle = 0  # Claude elige el estilo según el tema (y los pesos aprendidos)
+            plan_batches.append(("auto", n))
+            n = 0
         if n_doodle:  # mitad pizarra, mitad neón
             if n_doodle - n_doodle // 2:
                 plan_batches.append(("doodle", n_doodle - n_doodle // 2))
@@ -97,7 +101,7 @@ def write_week_scripts(project: Project, plan: dict[str, int], log) -> dict[str,
           remaining = total_k
           while remaining > 0:
             k = min(batch, remaining)
-            log.info("Escribiendo %d guiones de %s%s con Claude…", k, fmt, " (doodle)" if estilo else "")
+            log.info("Escribiendo %d guiones de %s%s con Claude…", k, fmt, f" ({estilo})" if estilo else "")
             scripts = write_scripts(project.root, fmt, k, project.root / EXAMPLES[fmt],
                                     rot.get("temas", {}).get(fmt, []), used_topics(project),
                                     universe=project.config_dir / "universo.yaml" if fmt == "story" else None,

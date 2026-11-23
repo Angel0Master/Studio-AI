@@ -54,6 +54,13 @@ DOODLE_EXTRA = (" VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\"
                 "list of 1-2 drawings (2 for lines longer than ~2.5 s), each {{\"figura\": pose or omit, \"iconos\": "
                 "[0-2 icon names], \"texto\": 1-3 handwritten words}}. Poses: {poses}. Icon names MUST be exact names "
                 "from the icons list file (simple concrete objects work best). Do not use broll/emoji/card in this style.")
+AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"estilo\": "
+              "\"neon\" for the human body, space, science, energy, anything 'inside' something; "
+              "\"doodle\" for why/how explanations, habits, psychology, history stories, everyday life; "
+              "\"graficas\" for money, numbers and comparisons (use 'anim' blocks; broll for other lines); "
+              "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line). "
+              "Mix styles across the batch. Performance weights from real results (higher = performed better, "
+              "use it more often when the topic allows): {pesos}.")
 NEON_EXTRA = (" VISUAL STYLE = NEON: same as doodle but set \"estilo\": \"neon\" (glowing lines on a starry dark "
               "background, like anatomy/space explainers). The FIRST icon of a drawing can be a dict "
               "{{\"n\": name, \"color\": \"#RRGGBB\"}} to glow in color (heart red, lungs blue, sun yellow). Add "
@@ -82,6 +89,18 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         icons_f.write_text("\n".join(icon_names()))
         files.append(icons_f)
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"]))
+    if estilo == "auto":
+        from ..config import load_yaml
+        from ..montage.doodle import POSES, icon_names
+
+        icons_f = root / "data" / "doodle_icons.txt"
+        icons_f.write_text("\n".join(icon_names()))
+        files.append(icons_f)
+        pesos = load_yaml(root / "config" / "rotacion.yaml").get("pesos_estilo", {})
+        extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
+        extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
+            "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
+        extra += NEON_EXTRA.format()
     if estilo == "neon":
         from ..montage.doodle import POSES, icon_names
 

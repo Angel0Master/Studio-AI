@@ -19,7 +19,7 @@ from ..config import Project, load_yaml
 from ..queue_db import QueueDB
 from ..telegram_bot import api
 
-FIELDS = ["fecha", "video_id", "formato", "plantilla", "gancho", "gancho_tipo", "disparador", "cta", "duracion",
+FIELDS = ["fecha", "video_id", "formato", "estilo", "plantilla", "gancho", "gancho_tipo", "disparador", "cta", "duracion",
           "plataforma", "enlace", "vistas", "retencion", "compartidos", "seguidores", "ingreso_monetizacion",
           "ingreso_campana", "ingreso_afiliado"]
 
@@ -57,6 +57,7 @@ def upsert(project: Project, video_id: str, plataforma: str, **vals) -> None:
         v = db.get(video_id) or {"meta": {}}
         m = v["meta"]
         rows.append({"fecha": date.today().isoformat(), "video_id": video_id, "formato": m.get("formato", ""),
+                     "estilo": m.get("estilo", ""),
                      "plantilla": m.get("plantilla", ""), "gancho": m.get("gancho", ""),
                      "gancho_tipo": m.get("gancho_tipo", ""), "disparador": m.get("disparador", ""),
                      "cta": m.get("cta", ""), "duracion": m.get("duracion", ""), "plataforma": plataforma, **vals})
@@ -145,6 +146,7 @@ def weekly_report(project: Project) -> tuple[str, dict]:
                     "comp_prom": v["comp"] / v["n"], "seguidores": v["seg"]} for k, v in d.items()}
 
     by_fmt, by_tpl, by_pf = agg("formato"), agg("plantilla"), agg("plataforma")
+    by_style = agg("estilo")
     by_hook, by_trig = agg("gancho_tipo"), agg("disparador")
     total_v = sum(_f(r["vistas"]) for r in rows)
     ingreso = sum(_f(r.get("ingreso_monetizacion")) + _f(r.get("ingreso_campana")) + _f(r.get("ingreso_afiliado"))
@@ -182,14 +184,24 @@ def weekly_report(project: Project) -> tuple[str, dict]:
         hi, lo = ranked[0], ranked[-1]
         prop = {"por_dia": {hi: round(float(rot["por_dia"][hi]) + 0.5, 1),
                             lo: max(0.5, round(float(rot["por_dia"][lo]) - 0.5, 1))}}  # nunca eliminar un formato
+    # Propuesta de pesos de estilo: más peso al estilo con mejor retención+vistas, menos al peor
+    pesos = dict(rot.get("pesos_estilo", {}))
+    ranked_st = [k for k, v in sorted(by_style.items(), key=lambda kv: -(kv[1]["vistas_prom"] * (1 + kv[1]["ret_prom"] / 100)))
+                 if k in pesos and v["n"] >= 3]
+    if len(ranked_st) >= 2:
+        best_s, worst_s = ranked_st[0], ranked_st[-1]
+        prop["pesos_estilo"] = {best_s: round(float(pesos[best_s]) + 0.5, 2),
+                                worst_s: max(0.5, round(float(pesos[worst_s]) - 0.25, 2))}
     text = (f"📊 <b>Reporte semanal — MastaMind</b>\n"
             f"Vistas: {total_v:,.0f} · Seguidores: +{seg:,.0f} · Ingresos: ${ingreso:,.2f}\n\n"
             f"{fmt_block('Por formato', by_fmt)}\n\n{fmt_block('Por plataforma', by_pf)}\n\n"
+            f"{fmt_block('Por estilo visual', by_style)}\n\n"
             f"{fmt_block('Por plantilla', by_tpl)}\n\n<b>🏆 Ganchos (retención)</b>\n{hooks_rank}\n\n"
             f"<b>💬 Disparadores (compartidos)</b>\n{trig_rank}")
     if prop:
-        text += ("\n\n<b>💡 Propuesta</b>: " + ", ".join(f"{k} → {v}/día" for k, v in prop["por_dia"].items()) +
-                 "\n(Toca «Aplicar» para cambiar rotacion.yaml.)")
+        partes = [f"{k} → {v}/día" for k, v in prop.get("por_dia", {}).items()]
+        partes += [f"estilo {k} → peso {v}" for k, v in prop.get("pesos_estilo", {}).items()]
+        text += ("\n\n<b>💡 Propuesta</b>: " + ", ".join(partes) + "\n(Toca «Aplicar» para cambiar rotacion.yaml.)")
     return text, prop
 
 
@@ -199,6 +211,7 @@ def apply_proposal(project: Project, prop: dict) -> None:
     f = project.config_dir / "rotacion.yaml"
     rot = load_yaml(f)
     rot["por_dia"].update(prop.get("por_dia", {}))
+    rot.setdefault("pesos_estilo", {}).update(prop.get("pesos_estilo", {}))
     f.write_text(yaml.safe_dump(rot, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 

@@ -19,6 +19,13 @@ temas:                   # el escritor elige y rota; no repite temas del histori
   facts: ["what happens if...", "why does...", human body, space, animals, oceans, survival, size and scale comparisons]
   kids_friendly: [sharing, honesty, patience, kindness, courage, friendship, trying again]
 
+estilo_visual: auto      # auto = Claude elige el estilo según el tema (neón, pizarra, gráficas o stock)
+pesos_estilo:            # se ajustan con los resultados (el reporte semanal propone cambios; tú apruebas)
+  stock: 1.0
+  graficas: 1.0
+  doodle: 1.0
+  neon: 1.0
+
 doodle_cada:              # 1 de cada N videos dibujados: mitad pizarra (monitos de palitos) y mitad neón (estilo anatomía/espacio)
   facts: 2
   explainer: 2
