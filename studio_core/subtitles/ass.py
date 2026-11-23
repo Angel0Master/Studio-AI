@@ -91,10 +91,22 @@ class AssBuilder:
         y = float(cfg.get("posicion_y", 0.66))
         act = hex_to_ass(active_color)
 
+        size0 = self.styles[style_name].size
+        cw0 = size0 * (0.70 if upper else 0.58)
+        limit = self.w - 150
+        peak0 = (scale + 34) / 100
+
+        def _width(ws):  # ancho del bloque contando que UNA palabra (la más larga) se agranda
+            base = sum(len(x.text) for x in ws) * cw0 + (len(ws) - 1) * size0 * 0.3
+            return base + max(len(x.text) for x in ws) * cw0 * (peak0 - 1)
+
         chunks, cur = [], []
         for gi, w in enumerate(words):
             w = type(w)(w.text, w.start, w.end)
             w.gi = gi  # índice global (para énfasis)
+            if cur and _width(cur + [w]) > limit:  # no cabe: cerrar el bloque antes (letras grandes siempre)
+                chunks.append(cur)
+                cur = []
             cur.append(w)
             if len(cur) >= n or w.text.rstrip().endswith(ENDERS):
                 chunks.append(cur)
