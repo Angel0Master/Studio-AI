@@ -58,18 +58,23 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
                        VGroup, Write, rate_functions, tempconfig)
 
     out = Path(out)
-    key = hashlib.md5(json.dumps([spec, round(duration, 2), colors, "d2"], sort_keys=True).encode()).hexdigest()[:12]
+    key = hashlib.md5(json.dumps([spec, round(duration, 2), colors, "d5"], sort_keys=True).encode()).hexdigest()[:12]
     if cache_dir:
         cached = Path(cache_dir) / f"doodle_{key}.mp4"
         if cached.exists():
             shutil.copy(cached, out)
             return out
+    neon = spec.get("tema") == "neon"
+    ink = "#D9EEFF" if neon else INK
+    paper = "#0A0F2C" if neon else PAPER
     accent = colors.get("acento", "#FFD60A")
     accent2 = colors.get("secundario", "#FF5A5F")
     D = max(1.5, duration)
     rng = np.random.default_rng(int(key[:6], 16))
 
-    def wobble(m, amt=0.025):  # trazo "a mano": pequeñas ondulaciones
+    def wobble(m, amt=0.025):  # trazo "a mano": pequeñas ondulaciones (no en neón)
+        if neon:
+            return m
         ph = rng.uniform(0, 6.28, 2)
         m.apply_function(lambda p: p + np.array([amt * np.sin(p[1] * 3.1 + ph[0]),
                                                  amt * np.sin(p[0] * 2.7 + ph[1]), 0]))
@@ -78,38 +83,42 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
     def stick(pose: str):
         P = POSES.get(pose, POSES["stand"])
         if pose == "sleep":  # acostado
-            head = Circle(radius=0.45, color=INK, stroke_width=9).move_to(LEFT * 1.6 + UP * 0.1)
-            body = Line(LEFT * 1.1, RIGHT * 1.3, color=INK, stroke_width=9)
-            legs = VGroup(Line(RIGHT * 1.3, RIGHT * 2.4 + DOWN * 0.15, color=INK, stroke_width=9),
-                          Line(RIGHT * 1.3, RIGHT * 2.4 + UP * 0.15, color=INK, stroke_width=9))
-            arm = Line(LEFT * 0.4, LEFT * 0.4 + DOWN * 0.6 + RIGHT * 0.5, color=INK, stroke_width=9)
-            face = VGroup(Line(LEFT * 1.75 + UP * 0.2, LEFT * 1.55 + UP * 0.2, color=INK, stroke_width=6))
+            head = Circle(radius=0.45, color=ink, stroke_width=9).move_to(LEFT * 1.6 + UP * 0.1)
+            body = Line(LEFT * 1.1, RIGHT * 1.3, color=ink, stroke_width=9)
+            legs = VGroup(Line(RIGHT * 1.3, RIGHT * 2.4 + DOWN * 0.15, color=ink, stroke_width=9),
+                          Line(RIGHT * 1.3, RIGHT * 2.4 + UP * 0.15, color=ink, stroke_width=9))
+            arm = Line(LEFT * 0.4, LEFT * 0.4 + DOWN * 0.6 + RIGHT * 0.5, color=ink, stroke_width=9)
+            face = VGroup(Line(LEFT * 1.75 + UP * 0.2, LEFT * 1.55 + UP * 0.2, color=ink, stroke_width=6))
             return VGroup(head, body, legs, arm, face)
         neck, hip = np.array([0, 0.0, 0]), np.array([0, -1.8, 0])
-        head = Circle(radius=0.55, color=INK, stroke_width=9).move_to(UP * 0.62)
-        body = Line(neck, hip, color=INK, stroke_width=9)
+        head = Circle(radius=0.55, color=ink, stroke_width=9).move_to(UP * 0.62)
+        body = Line(neck, hip, color=ink, stroke_width=9)
         sh = neck + DOWN * 0.35
-        arms = VGroup(Line(sh, np.array([*P["hl"], 0]), color=INK, stroke_width=9),
-                      Line(sh, np.array([*P["hr"], 0]), color=INK, stroke_width=9))
-        legs = VGroup(Line(hip, np.array([*P["fl"], 0]), color=INK, stroke_width=9),
-                      Line(hip, np.array([*P["fr"], 0]), color=INK, stroke_width=9))
-        eyes = VGroup(Dot(UP * 0.72 + LEFT * 0.2, radius=0.06, color=INK), Dot(UP * 0.72 + RIGHT * 0.2, radius=0.06,
-                                                                                 color=INK))
+        arms = VGroup(Line(sh, np.array([*P["hl"], 0]), color=ink, stroke_width=9),
+                      Line(sh, np.array([*P["hr"], 0]), color=ink, stroke_width=9))
+        legs = VGroup(Line(hip, np.array([*P["fl"], 0]), color=ink, stroke_width=9),
+                      Line(hip, np.array([*P["fr"], 0]), color=ink, stroke_width=9))
+        eyes = VGroup(Dot(UP * 0.72 + LEFT * 0.2, radius=0.06, color=ink), Dot(UP * 0.72 + RIGHT * 0.2, radius=0.06,
+                                                                                 color=ink))
         f = P["face"]
         if f == "o":
-            mouth = Circle(radius=0.12, color=INK, stroke_width=6).move_to(UP * 0.4)
+            mouth = Circle(radius=0.12, color=ink, stroke_width=6).move_to(UP * 0.4)
         elif f == "flat":
-            mouth = Line(UP * 0.42 + LEFT * 0.15, UP * 0.42 + RIGHT * 0.15, color=INK, stroke_width=6)
+            mouth = Line(UP * 0.42 + LEFT * 0.15, UP * 0.42 + RIGHT * 0.15, color=ink, stroke_width=6)
         else:
             ang = -1 if f == "smile" else 1
             mouth = Arc(radius=0.2, start_angle=np.pi * (1.15 if ang < 0 else 0.15), angle=np.pi * 0.7,
-                        color=INK, stroke_width=6).move_to(UP * (0.42 if ang < 0 else 0.36))
+                        color=ink, stroke_width=6).move_to(UP * (0.42 if ang < 0 else 0.36))
         return VGroup(head, body, arms, legs, eyes, mouth)
 
     tmpdir = out.parent / "_svg"
     tmpdir.mkdir(parents=True, exist_ok=True)
 
-    def icon(name: str, color: str = INK):
+    def icon(name: str, color: str = None):
+        color = color or ink
+        if isinstance(name, dict):  # {"n": "heart", "color": "#FF4D6D", "relleno": true}
+            color = name.get("color", color)
+            name = name.get("n", "")
         p = find_icon(name)
         if not p:
             return None
@@ -125,12 +134,13 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
 
     class Doodle(Scene):
         def construct(self):
-            self.camera.background_color = PAPER
+            self.camera.background_color = paper
             fig = stick(spec["figura"]) if spec.get("figura") else None
-            icons = [i for i in (icon(n, INK) for n in spec.get("iconos", [])[:3]) if i is not None]
+            icons = [i for i in (icon(n, ink) for n in spec.get("iconos", [])[:3]) if i is not None]
             txt = None
             if spec.get("texto"):
-                txt = Text(str(spec["texto"]), font="Patrick Hand", color=INK)
+                txt = Text(str(spec["texto"]), font="Montserrat" if neon else "Patrick Hand",
+                           weight="HEAVY" if neon else "NORMAL", color=ink)
                 txt.scale_to_fit_height(1.15)
                 if txt.width > 7.6:
                     txt.scale_to_fit_width(7.6)
@@ -166,6 +176,35 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
                 if row.width > 8.0:
                     row.scale_to_fit_width(8.0)
                 row.move_to(UP * 0.3)
+            if neon:  # cielo estrellado + resplandor de fondo
+                from manim import Circle as _C
+
+                for k_ in range(18):  # resplandor suave (muchas capas tenues = degradado sin anillos)
+                    self.add(_C(radius=8.0 - k_ * 0.4, stroke_width=0, fill_color="#2C3FA8",
+                                fill_opacity=0.022).move_to(UP * 0.4))
+                for _ in range(90):
+                    self.add(Dot(np.array([rng.uniform(-4.5, 4.5), rng.uniform(-8, 8), 0]),
+                                 radius=float(rng.uniform(0.01, 0.035)), color="#FFFFFF",
+                                 fill_opacity=float(rng.uniform(0.25, 0.85))))
+
+            def glow(m):
+                if not neon or m is None:
+                    return m
+                w = 9
+                return VGroup(m.copy().set_stroke(width=w * 4.2, opacity=0.07),
+                              m.copy().set_stroke(width=w * 2.2, opacity=0.16), m)
+
+            if neon and fig is not None:
+                fig = glow(fig)
+            if neon:
+                icons = [glow(ic) for ic in icons]
+                first = spec.get("iconos", [None])[0] if spec.get("iconos") else None
+                if icons and (not isinstance(first, dict) or first.get("relleno", True)):
+                    col0 = first.get("color", accent2) if isinstance(first, dict) else accent2
+                    icons[0].set_stroke(color=col0)
+                    core = icons[0][-1]
+                    if len(core.family_members_with_points()) <= 2:  # solo formas simples (corazón, gota...)
+                        core.set_fill(col0, opacity=0.35)
             # Ritmo: palabra clave primero, luego el dibujo; todo listo en ~55 % de la toma.
             seq = []
             if txt:
@@ -185,12 +224,28 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
                 wobble(ul, 0.04)
                 self.play(Create(ul), run_time=0.25)
                 used += 0.25
-            if icons:  # toque de color: el primer ícono se "colorea"
+            if icons and not neon:  # toque de color: el primer ícono se "colorea"
                 self.play(icons[0].animate.set_stroke(color=accent2), run_time=0.2)
                 used += 0.2
+            dots = VGroup()
+            if neon and spec.get("flujo") and (len(icons) >= 2 or (icons and fig is not None)):
+                from manim import ArcBetweenPoints, ValueTracker
+
+                a_ = (icons[0] if len(icons) >= 2 or fig is None else fig).get_center()
+                b_ = (icons[1] if len(icons) >= 2 else icons[0]).get_center()
+                path = ArcBetweenPoints(a_, b_, angle=-0.9)
+                tr = ValueTracker(0)
+                for j in range(14):
+                    d = Dot(radius=0.09, color=accent2)
+                    d.add_updater(lambda m, j=j: m.move_to(path.point_from_proportion((tr.get_value() + j / 14) % 1)))
+                    dots.add(d)
+                self.add(dots)
             rest = max(0.05, D - used)
-            everything = VGroup(*[m for m in self.mobjects])
-            self.play(everything.animate.scale(1.04), run_time=rest, rate_func=rate_functions.linear)  # "respira"
+            if len(dots):
+                self.play(tr.animate.set_value(rest * 0.6), run_time=rest, rate_func=rate_functions.linear)
+            else:
+                drawn = VGroup(*[m for m in (fig, txt, *icons) if m is not None])
+                self.play(drawn.animate.scale(1.04), run_time=rest, rate_func=rate_functions.linear)  # "respira"
 
     fonts = [str(p) for p in Path(fonts_dir).glob("*.ttf")]
     media = out.parent / "_manim"

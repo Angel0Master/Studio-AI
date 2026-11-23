@@ -150,6 +150,8 @@ class AssBuilder:
                                      f"\\t(70,150,\\fscx{big}\\fscy{big})}}{t}{reset}")
                     elif is_emph:
                         parts.append(f"{{\\c{emc}&}}{t}{reset}")
+                    elif cfg.get("atenuar"):  # estilo "foco": las demás palabras tenues
+                        parts.append(f"{{\\alpha&H99&}}{t}{reset}")
                     else:
                         parts.append(t)
                 pop = "\\fad(40,0)" if i == 0 else ""

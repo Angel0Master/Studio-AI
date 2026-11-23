@@ -61,3 +61,17 @@ doodle:                   # estilo pizarra: letra manuscrita en tinta sobre pape
   palabras_por_bloque: 2
   escala_activa: 115
   posicion_y: 0.83
+
+foco:                     # estilo neón (tipo DatosZip): limpio, la palabra activa brilla y las demás quedan tenues
+  fuente: enfasis
+  tamano: 104
+  color: texto
+  color_activo: "#FFFFFF"
+  color_contorno: "#0A0F2C"
+  contorno: 2
+  sombra: 3
+  mayusculas: false
+  atenuar: true
+  palabras_por_bloque: 3
+  escala_activa: 108
+  posicion_y: 0.80

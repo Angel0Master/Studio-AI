@@ -171,6 +171,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             specs = ln["doodle"] if isinstance(ln["doodle"], list) else [ln["doodle"]]
             for k, spec in enumerate(specs):
                 spec = dict(spec)
+                if script.get("estilo") == "neon":
+                    spec.setdefault("tema", "neon")
                 if i == 0 and k == 0 and script.get("hook"):
                     spec.pop("texto", None)  # arriba manda el gancho
                 t0, t1 = s + (e - s) * k / len(specs), s + (e - s) * (k + 1) / len(specs)
@@ -256,8 +258,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                           punches=punches)
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
-    if script.get("estilo") == "doodle":
-        sub_style = "doodle"
+    if script.get("estilo") in ("doodle", "neon"):
+        sub_style = "doodle" if script["estilo"] == "doodle" else "foco"
     builder, cfg = brand_builder(project, sub_style)
     if script.get("estilo") == "doodle":  # marca de agua en tinta sobre el papel
         from .subtitles.ass import hex_to_ass

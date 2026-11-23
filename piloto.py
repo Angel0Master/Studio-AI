@@ -86,8 +86,11 @@ def write_week_scripts(project: Project, plan: dict[str, int], log) -> dict[str,
         every = int(rot.get("doodle_cada", {}).get(fmt, 0) or 0)
         n_doodle = n // every if every else 0
         plan_batches = []
-        if n_doodle:
-            plan_batches.append(("doodle", n_doodle))
+        if n_doodle:  # mitad pizarra, mitad neón
+            if n_doodle - n_doodle // 2:
+                plan_batches.append(("doodle", n_doodle - n_doodle // 2))
+            if n_doodle // 2:
+                plan_batches.append(("neon", n_doodle // 2))
         if n - n_doodle > 0:
             plan_batches.append((None, n - n_doodle))
         for estilo, total_k in plan_batches:
