@@ -50,8 +50,15 @@ EXTRA = {
 }
 
 
+DOODLE_EXTRA = (" VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and give EVERY line a \"doodle\" "
+                "list of 1-2 drawings (2 for lines longer than ~2.5 s), each {{\"figura\": pose or omit, \"iconos\": "
+                "[0-2 icon names], \"texto\": 1-3 handwritten words}}. Poses: {poses}. Icon names MUST be exact names "
+                "from the icons list file (simple concrete objects work best). Do not use broll/emoji/card in this style.")
+
+
 def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str], used: list[str],
-                  universe: Path | None = None, episodes: Path | None = None, logger=None) -> list[dict]:
+                  universe: Path | None = None, episodes: Path | None = None, logger=None,
+                  estilo: str | None = None) -> list[dict]:
     root = Path(root)
     (root / "data").mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", suffix="_used.json", delete=False, encoding="utf-8",
@@ -63,8 +70,16 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         files.append(universe)
     if episodes and Path(episodes).exists():
         files.append(episodes)
+    extra = EXTRA.get(fmt, "")
+    if estilo == "doodle":
+        from ..montage.doodle import POSES, icon_names
+
+        icons_f = root / "data" / "doodle_icons.txt"
+        icons_f.write_text("\n".join(icon_names()))
+        files.append(icons_f)
+        extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"]))
     prompt = PROMPT.format(brand="MastaMind", n=n, fmt=fmt, today=date.today().strftime("%Y%m%d"),
-                           topics=", ".join(topics), max_s=90 if fmt == "story" else 55, extra=EXTRA.get(fmt, ""))
+                           topics=", ".join(topics), max_s=90 if fmt == "story" else 55, extra=extra)
     try:
         data = claude_cli.ask_json(prompt, input_files=files, logger=logger, cwd=root)
     finally:

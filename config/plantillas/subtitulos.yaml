@@ -48,3 +48,16 @@ viral_center:             # estilo de los Shorts virales: 1-2 palabras gigantes 
   palabras_por_bloque: 2
   escala_activa: 112
   posicion_y: 0.60
+
+doodle:                   # estilo pizarra: letra manuscrita en tinta sobre papel
+  fuente: mano
+  tamano: 140
+  color: "#1B1B1F"
+  color_contorno: "#FBF7EE"   # contorno color papel
+  color_activo: secundario
+  contorno: 7
+  sombra: 0
+  mayusculas: false
+  palabras_por_bloque: 2
+  escala_activa: 115
+  posicion_y: 0.83

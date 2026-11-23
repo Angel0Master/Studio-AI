@@ -14,6 +14,7 @@ def brand_builder(project: Project, sub_style: str = "bold_pop") -> tuple[AssBui
     cfg = dict(styles[sub_style])
     _, fam = project.font(cfg["fuente"])
     builder.add_style("Sub", fam, cfg["tamano"], project.color(cfg["color"]),
+                      outline_color=project.color(cfg.get("color_contorno", "#000000")),
                       outline=cfg["contorno"], shadow=cfg["sombra"])
     cfg["_activo"] = project.color(cfg["color_activo"])
 

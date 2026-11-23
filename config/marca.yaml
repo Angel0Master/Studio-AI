@@ -20,6 +20,7 @@ fuentes:
   subtitulos: {archivo: Montserrat-Black.ttf,     familia: "Montserrat Black"}
   enfasis:    {archivo: Montserrat-ExtraBold.ttf, familia: "Montserrat ExtraBold"}
   cuerpo:     {archivo: Montserrat-SemiBold.ttf,  familia: "Montserrat SemiBold"}
+  mano:       {archivo: PatrickHand-Regular.ttf,  familia: "Patrick Hand"}   # estilo doodle / pizarra
 
 # Sin intro: el gancho aparece desde el frame 1 (regla del playbook).
 marca_de_agua:

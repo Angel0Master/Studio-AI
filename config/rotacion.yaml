@@ -19,6 +19,10 @@ temas:                   # el escritor elige y rota; no repite temas del histori
   facts: ["what happens if...", "why does...", human body, space, animals, oceans, survival, size and scale comparisons]
   kids_friendly: [sharing, honesty, patience, kindness, courage, friendship, trying again]
 
+doodle_cada:              # 1 de cada N videos en estilo pizarra (monitos de palitos que se dibujan solos)
+  facts: 3
+  explainer: 3
+
 guiones_por_llamada: 5   # agrupa guiones en pocas llamadas a Claude para cuidar los límites de Claude Pro
 
 clips:

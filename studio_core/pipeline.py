@@ -165,6 +165,23 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
         prev_item, origen = None, "animado"
+        if ln.get("doodle"):  # estilo pizarra: uno o varios dibujos que se trazan solos
+            from .montage.doodle import render_doodle
+
+            specs = ln["doodle"] if isinstance(ln["doodle"], list) else [ln["doodle"]]
+            for k, spec in enumerate(specs):
+                spec = dict(spec)
+                if i == 0 and k == 0 and script.get("hook"):
+                    spec.pop("texto", None)  # arriba manda el gancho
+                t0, t1 = s + (e - s) * k / len(specs), s + (e - s) * (k + 1) / len(specs)
+                clip = render_doodle(spec, tmp / f"doodle_{i:02d}_{k}.mp4", t1 - t0 + 0.3, b["colores"],
+                                     project.fonts_dir, cache_dir=project.root / "assets" / "anim_cache")
+                tr = "cut" if i == 0 and k == 0 else ("whip" if k == 0 else "cut")
+                scenes.append(MotionScene(t0, t1, str(clip), "video", None, next(side), tr, mask=False))
+                if tr == "whip":
+                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
+            say(f"  línea {i + 1}: doodle / {len(specs)} dibujo(s)")
+            continue
         if ln.get("anim"):  # animación Manim como fondo de toda la línea (una sola toma)
             from .montage.manim_scenes import render_anim
 
@@ -239,7 +256,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                           punches=punches)
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
+    if script.get("estilo") == "doodle":
+        sub_style = "doodle"
     builder, cfg = brand_builder(project, sub_style)
+    if script.get("estilo") == "doodle":  # marca de agua en tinta sobre el papel
+        from .subtitles.ass import hex_to_ass
+
+        builder.styles["Mark"].primary = hex_to_ass("#1B1B1F")
     builder.add_karaoke(nar.words, "Sub", cfg, cfg["_activo"], emph_idx, project.color("secundario"))
     hook = script.get("hook")
     if isinstance(hook, dict):
@@ -247,7 +270,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         if i == 0 and hook:
             continue  # en la primera escena manda el gancho
-        if ln.get("card") and not ln.get("anim"):
+        if ln.get("card") and not ln.get("anim") and not ln.get("doodle"):
             add_headline(builder, ln["card"], s + 0.05, e, i)
         if ln.get("sfx") in sfx:
             sfx_events.append(Sfx(sfx[ln["sfx"]], nar.spans[i][0], aud["sfx_db"]))

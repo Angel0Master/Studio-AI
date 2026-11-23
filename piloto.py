@@ -82,15 +82,24 @@ def write_week_scripts(project: Project, plan: dict[str, int], log) -> dict[str,
         dest = project.root / "formats" / fmt / "guiones" / "auto"
         dest.mkdir(parents=True, exist_ok=True)
         paths = []
-        remaining = n
-        while remaining > 0:
+        # 1 de cada N videos en estilo pizarra (doodle) para dar variedad (rotacion.yaml -> doodle_cada)
+        every = int(rot.get("doodle_cada", {}).get(fmt, 0) or 0)
+        n_doodle = n // every if every else 0
+        plan_batches = []
+        if n_doodle:
+            plan_batches.append(("doodle", n_doodle))
+        if n - n_doodle > 0:
+            plan_batches.append((None, n - n_doodle))
+        for estilo, total_k in plan_batches:
+          remaining = total_k
+          while remaining > 0:
             k = min(batch, remaining)
-            log.info("Escribiendo %d guiones de %s con Claude…", k, fmt)
+            log.info("Escribiendo %d guiones de %s%s con Claude…", k, fmt, " (doodle)" if estilo else "")
             scripts = write_scripts(project.root, fmt, k, project.root / EXAMPLES[fmt],
                                     rot.get("temas", {}).get(fmt, []), used_topics(project),
                                     universe=project.config_dir / "universo.yaml" if fmt == "story" else None,
                                     episodes=project.root / "data" / "episodios.json" if fmt == "story" else None,
-                                    logger=log)
+                                    logger=log, estilo=estilo)
             for sc in scripts:
                 p = dest / f"{sc['id']}.json"
                 p.write_text(json.dumps(sc, indent=1, ensure_ascii=False), encoding="utf-8")
