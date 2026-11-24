@@ -48,14 +48,9 @@
     "expresion": "thinking",
     "pose": "explain",
     "lado": "left",
-    "objeto": "🔪"
+    "accion": "cortar"
    },
    "palabra": "Cells",
-   "lupa": {
-    "emoji": "🧅",
-    "x": 0.62,
-    "y": 0.265
-   },
    "escena": "kitchen",
    "objetos": [
     "🔪",
@@ -87,16 +82,12 @@
   {
    "text": "But here's the crazy part: your eyes feel the sting, so they *flood with tears* to wash it out.",
    "mascota": {
-    "expresion": "scared",
-    "pose": "explain",
-    "lado": "left"
+    "expresion": "crying",
+    "pose": "idle",
+    "lado": "left",
+    "accion": "llorar"
    },
    "palabra": "Tears",
-   "lupa": {
-    "emoji": "😭",
-    "x": 0.62,
-    "y": 0.265
-   },
    "escena": "bathroom",
    "objetos": [
     "🧴",
@@ -106,10 +97,11 @@
   {
    "text": "Want to stop it? Put the onion in the *fridge* for thirty minutes. Cold gas moves *slower*.",
    "mascota": {
-    "expresion": "smug",
-    "pose": "point",
+    "expresion": "thinking",
+    "pose": "think",
     "lado": "left",
-    "objeto": "🧅"
+    "accion": "pensar",
+    "burbuja": "🧊"
    },
    "palabra": "Fridge",
    "escena": "kitchen",
@@ -123,9 +115,9 @@
    "text": "It gets better: use a *sharp knife*. It crushes fewer cells, so less gas reaches you.",
    "mascota": {
     "expresion": "happy",
-    "pose": "point",
+    "pose": "explain",
     "lado": "right",
-    "objeto": "🔪"
+    "accion": "cortar"
    },
    "palabra": "Sharp knife",
    "escena": "kitchen",
@@ -144,11 +136,13 @@
      "lado": "left"
     },
     {
-     "expresion": "scared",
-     "pose": "shrug",
+     "expresion": "crying",
+     "pose": "idle",
      "lado": "right",
      "paleta": "rojo",
-     "objeto": "🧅"
+     "accion": "llorar",
+     "entrada": "walk",
+     "aparece": 0.8
     }
    ],
    "habla": 0,

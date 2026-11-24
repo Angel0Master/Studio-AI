@@ -52,10 +52,10 @@ def _line(d, p0, p1, w, color=OUT):
         d.ellipse([x - r, y - r, x + r, y + r], fill=color)
 
 
-@lru_cache(maxsize=1024)
+@lru_cache(maxsize=2048)
 def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink: bool = False,
-                flip: bool = False, palette: str = "masta", step: int = -1) -> Image.Image:
-    """step: -1 quieto; 0/1 = fases de caminata (piernas alternadas)."""
+                flip: bool = False, palette: str = "masta", step: int = -1, arms: tuple | None = None) -> Image.Image:
+    """step: -1 quieto; 0/1 = fases de caminata. arms: ((hombro, codo) izq, (hombro, codo) der) para acciones."""
     HEAD, HOOD, HOOD_HI, BOLT, ANT = PALETTES.get(palette, PALETTES["masta"])
     s = SS
     img = Image.new("RGBA", (W * s, H * s), (0, 0, 0, 0))
@@ -76,7 +76,7 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
 
     # --- brazos (detrás del cuerpo en parte)
     sh_y = (440 + OY) * s
-    (la, le), (ra, re) = ARMS.get(pose, ARMS["idle"])
+    (la, le), (ra, re) = arms if arms else ARMS.get(pose, ARMS["idle"])
     upper, fore = 95 * s, 85 * s
     hands = []
     for side, (a, e) in ((-1, (la, le)), (1, (ra, re))):
@@ -119,8 +119,12 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
     ey = hy0 - 10 * s
     for side in (-1, 1):
         ex = cx + side * 62 * s
-        if blink:
-            _line(d, (ex - 34 * s, ey + 6 * s), (ex + 34 * s, ey + 6 * s), 9 * s)
+        if blink or expr == "crying":  # ojos cerrados / apretados (llorando: forma de ^)
+            if expr == "crying":
+                _line(d, (ex - 34 * s, ey + 10 * s), (ex, ey - 8 * s), 9 * s)
+                _line(d, (ex, ey - 8 * s), (ex + 34 * s, ey + 10 * s), 9 * s)
+            else:
+                _line(d, (ex - 34 * s, ey + 6 * s), (ex + 34 * s, ey + 6 * s), 9 * s)
             continue
         rx, ry = 42 * s, (58 if expr in ("surprised", "scared") else 50) * s
         d.ellipse([ex - rx, ey - ry, ex + rx, ey + ry], fill="#FFFFFF", outline=OUT, width=7 * s)
@@ -136,10 +140,11 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
 
     # --- cejas
     by = ey - 72 * s
-    tilt = {"surprised": -14, "scared": 14, "worried": 18, "thinking": -10, "smug": -6, "happy": -4}.get(expr, 0)
+    tilt = {"surprised": -14, "scared": 14, "worried": 18, "crying": 20, "thinking": -10, "smug": -6,
+            "happy": -4}.get(expr, 0)
     for side in (-1, 1):
         bx = cx + side * 62 * s
-        t = tilt * s * (1 if side < 0 else -1) if expr in ("worried", "scared") else tilt * s
+        t = tilt * s * (1 if side < 0 else -1) if expr in ("worried", "scared", "crying") else tilt * s
         lift = -18 * s if expr == "surprised" else 0
         if expr == "thinking" and side > 0:
             lift = -16 * s
@@ -147,7 +152,11 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
 
     # --- boca
     my = hy0 + 85 * s
-    if mouth == 0:
+    if expr == "crying":  # boca de llanto (abierta, temblorosa)
+        mh = (40 + 10 * mouth) * s
+        d.chord([cx - 55 * s, my - 10 * s, cx + 55 * s, my + mh * 2], 180, 360, fill="#5A1E2C", outline=OUT,
+                width=7 * s)
+    elif mouth == 0:
         if expr in ("happy", "smug"):
             d.arc([cx - 50 * s, my - 40 * s, cx + 50 * s, my + 20 * s], 20, 160, fill=OUT, width=9 * s)
         elif expr in ("worried", "scared"):
@@ -166,9 +175,19 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
     return out.transpose(Image.FLIP_LEFT_RIGHT) if flip else out
 
 
-def hand_position(pose: str, flip: bool = False) -> tuple[float, float]:
+def eye_positions(flip: bool = False) -> list[tuple[float, float]]:
+    """Centro de los ojos (px, en el sprite final)."""
+    cx, ey = W / 2, 235 + OY - 10
+    return [((W - (cx + dx)) if flip else (cx + dx), ey) for dx in (-62, 62)]
+
+
+def head_top() -> tuple[float, float]:
+    return W / 2, 235 + OY - 165
+
+
+def hand_position(pose: str, flip: bool = False, arms: tuple | None = None) -> tuple[float, float]:
     """Posición (px, en el sprite final) de la mano que sostiene objetos (la de afuera)."""
-    (la, le), (ra, re) = ARMS.get(pose, ARMS["idle"])
+    (la, le), (ra, re) = arms if arms else ARMS.get(pose, ARMS["idle"])
     cx = W / 2
     sx, sh_y = cx + 92, 440 + OY
     a, e = math.radians(ra), math.radians(ra + re)
@@ -183,5 +202,5 @@ def _lighter(hex_color: str) -> str:
     return "#%02X%02X%02X" % tuple(min(255, int(c + (255 - c) * 0.45)) for c in (r, g, b))
 
 
-EXPRESSIONS = ["neutral", "happy", "surprised", "thinking", "worried", "smug", "scared"]
+EXPRESSIONS = ["neutral", "happy", "surprised", "thinking", "worried", "smug", "scared", "crying"]
 POSES = list(ARMS)

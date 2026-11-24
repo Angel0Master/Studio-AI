@@ -185,39 +185,137 @@ def _ease_out_back(x: float) -> float:
     return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
 
 
+def _emoji_img(path: str, size: int) -> Image.Image:
+    return Image.open(path).convert("RGBA").resize((size, size), Image.BILINEAR)
+
+
 def _paste_mascot(img: Image.Image, spec: dict, tg: float, ts: float, voice_level: float, w: int, h: int,
                   changed: bool) -> None:
-    """Dibuja a un personaje: boca según la voz (si habla), parpadeo, balanceo, saltito al cambiar,
-    entrada caminando y un objeto en la mano."""
-    from .mascot import W as MW, draw_mascot, hand_position
+    """Dibuja a un personaje con su acción: cortar, llorar, pensar, saltar, temblar, dormir,
+    además de boca según la voz, parpadeo, balanceo, entrada caminando y objeto en la mano."""
+    from PIL import ImageDraw
 
+    from .mascot import draw_mascot, eye_positions, hand_position, head_top
+
+    act = spec.get("accion")
     speaks = spec.get("habla", True)
     mouth = 0 if (not speaks or voice_level < 0.18) else (1 if voice_level < 0.45 else 2)
     seed = hash(spec.get("paleta", "masta")) % 7
     blink = ((tg + seed * 0.37) % 3.3) < 0.1
     side = spec.get("lado", "right")
-    flip = side == "left"  # mira hacia el centro
+    flip = side in ("right", "far_right")  # brazo "de afuera" apunta hacia el centro de la pantalla
     tx = {"left": 0.26, "center": 0.5, "far_left": 0.16, "far_right": 0.84}.get(side, 0.74) * w
     scale = float(spec.get("escala", 0.82))
-    walking = spec.get("entrada") == "walk" and ts < 0.9
-    step = int(ts / 0.15) % 2 if walking else -1
+    t_in = float(spec.get("aparece", 0.0))  # segundo de la escena en que entra (para "sale alguien")
+    if ts < t_in:
+        return
+    ta = ts - t_in
+    walking = spec.get("entrada") == "walk" and ta < 0.9
+    step = int(ta / 0.15) % 2 if walking else -1
     pose = "idle" if walking else spec.get("pose", "idle")
-    spr = draw_mascot(spec.get("expresion", "neutral"), pose, mouth, blink, flip, spec.get("paleta", "masta"), step)
-    pop = 1.0 + (0.12 * math.exp(-ts * 10) if changed and not spec.get("entrada") else 0.0)
+    expr = spec.get("expresion", "neutral")
+    arms = None
+    if act == "cortar" and not walking:
+        chop = abs(math.sin(ta * 8.5))  # golpe del cuchillo arriba-abajo
+        arms = ((15, 10), (int(40 + 40 * chop) // 5 * 5, -50))
+    elif act == "llorar" and not walking:
+        expr = "crying"
+        sway = int(8 * math.sin(ta * 7)) // 2 * 2
+        arms = ((30 + sway, 20), (30 - sway, 20))  # brazos caídos, temblando
+    elif act == "saltar" and not walking:
+        arms = ((150, 10), (150, 10))
+    spr = draw_mascot(expr, pose, mouth, blink, flip, spec.get("paleta", "masta"), step, arms)
+    pop = 1.0 + (0.12 * math.exp(-ta * 10) if changed and not spec.get("entrada") else 0.0)
     k = scale * pop
     sw, sh = int(spr.width * k), int(spr.height * k)
     spr = spr.resize((sw, sh), Image.BILINEAR)
-    bob = int((14 * abs(math.sin(ts * 21)) if walking else 8 * math.sin(tg * 2.2 + seed)))
+    bob = int((14 * abs(math.sin(ta * 21)) if walking else 8 * math.sin(tg * 2.2 + seed)))
+    if act == "saltar" and not walking:
+        bob = int(140 * abs(math.sin(ta * 5.5)))
     x = tx - sw / 2
+    if act == "temblar":
+        x += 9 * math.sin(ta * 60)
     if walking:  # entra desde el borde más cercano
         start = -sw if tx < w / 2 else w
-        q = min(1.0, ts / 0.9)
+        q = min(1.0, ta / 0.9)
         x = start + (x - start) * (1 - (1 - q) ** 2)
     y = h - sh - 30 - bob
+
+    # Tabla de cortar y cebolla delante del personaje (acción "cortar")
+    board_png = spec.get("_corte_png")
+    if act == "cortar" and not walking:
+        hx, hy = hand_position(pose, flip, ((15, 10), (40, -50)))  # mano en el punto más bajo del golpe
+        bx, by = x + hx * k + (-40 if flip else 40), y + hy * k + 30
+        d = ImageDraw.Draw(img)
+        for lx in (bx - 110, bx + 110):  # mesita
+            d.line([(lx, by + 30), (lx, h - 40)], fill="#2A2438", width=12)
+        d.rounded_rectangle([bx - 160, by + 20, bx + 160, by + 60], radius=10, fill="#A06A3C", outline="#2A2438",
+                            width=6)
+        d.rounded_rectangle([bx - 130, by, bx + 130, by + 28], radius=12, fill="#E0B27A", outline="#2A2438",
+                            width=5)
     img.paste(spr, (int(x), int(y)), spr)
+    if act == "cortar" and not walking and board_png:
+        size = 150
+        o = _emoji_img(board_png, size)
+        cuts = int(ta * 8.5 / math.pi)  # cuántos golpes van
+        if cuts < 3:
+            img.paste(o, (int(bx - size / 2), int(by - size + 18)), o)
+        else:  # partida en dos, con pedacitos
+            left, right = o.crop((0, 0, size // 2, size)), o.crop((size // 2, 0, size, size))
+            sep = min(40, (cuts - 2) * 12)
+            img.paste(left, (int(bx - size / 2 - sep), int(by - size + 18)), left)
+            img.paste(right, (int(bx + sep), int(by - size + 18)), right)
+            d = ImageDraw.Draw(img)
+            for j in range(min(10, cuts * 2)):
+                px = bx - 90 + (j * 37) % 180
+                d.ellipse([px - 9, by - 14, px + 9, by + 2], fill="#F2E6C9", outline="#2A2438", width=3)
+
+    # Lágrimas (acción "llorar")
+    if act == "llorar" and not walking:  # chorros de lágrimas de caricatura
+        d = ImageDraw.Draw(img)
+        from .mascot import W as MW
+
+        for ex, ey in eye_positions(flip):
+            out = -1 if ex < MW / 2 else 1
+            x0, y0 = x + ex * k, y + (ey + 20) * k
+            pts = [(x0 + out * (20 + 90 * q ** 0.8), y0 + 120 * q * q + 30 * q) for q in [i / 10 for i in range(11)]]
+            d.line(pts, fill=(110, 190, 255), width=26, joint="curve")
+            for j in range(4):  # gotas que salpican
+                q = ((ta * 1.8 + j / 4) % 1.0)
+                gx = x0 + out * (110 + 60 * q)
+                gy = y0 + 150 + q * 380
+                r = 15 * (1 - q * 0.35)
+                d.ellipse([gx - r, gy - r * 1.3, gx + r, gy + r], fill=(110, 190, 255), outline="#2A2438", width=3)
+
+    # Burbuja de pensamiento (acción "pensar")
+    if act == "pensar" and spec.get("_burbuja_png") and ta > 0.3:
+        hx, hy = head_top()
+        bx, by = x + hx * k + (-160 if flip else 160), y + hy * k - 140
+        q = min(1.0, (ta - 0.3) / 0.35)
+        r = int(150 * _ease_out_back(q))
+        if r > 10:
+            d = ImageDraw.Draw(img)
+            for j, rr in enumerate((16, 26)):
+                cx_ = x + hx * k + (-60 - 40 * j if flip else 60 + 40 * j)
+                cy_ = y + hy * k - 20 - 50 * j
+                d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill="#FFFFFF", outline="#2A2438", width=5)
+            d.ellipse([bx - r, by - r * 0.8, bx + r, by + r * 0.8], fill="#FFFFFF", outline="#2A2438", width=6)
+            o = _emoji_img(spec["_burbuja_png"], int(r * 1.1))
+            img.paste(o, (int(bx - o.width / 2), int(by - o.height / 2)), o)
+
+    # Zzz (acción "dormir")
+    if act == "dormir":
+        d = ImageDraw.Draw(img)
+        hx, hy = head_top()
+        for j in range(3):
+            q = (ta * 0.6 + j / 3) % 1.0
+            zx, zy = x + hx * k + 80 + q * 120, y + hy * k - q * 220
+            fs = int(40 + 30 * q)
+            d.line([(zx, zy), (zx + fs, zy), (zx, zy + fs), (zx + fs, zy + fs)], fill="#2A2438", width=7)
+
     prop = spec.get("_objeto_png")
-    if prop and not walking:
-        hx, hy = hand_position(pose, flip)
+    if prop and not walking and act not in ("llorar", "saltar"):
+        hx, hy = hand_position(pose, flip, arms)
         o = Image.open(prop).convert("RGBA")
         size = int(190 * scale)
         o = o.resize((size, size), Image.BILINEAR).rotate(-12 if not flip else 12, Image.BILINEAR, expand=True)

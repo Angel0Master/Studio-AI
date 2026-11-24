@@ -230,8 +230,14 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             habla = ln.get("habla", 0)  # índice del personaje que habla (None = narrador fuera de cuadro)
             for ci, c in enumerate(chars):
                 c.setdefault("habla", habla is not None and ci == habla)
+                if c.get("accion") == "cortar" and not c.get("objeto"):
+                    c["objeto"] = "🔪"
                 if c.get("objeto"):  # objeto en la mano (emoji de caricatura)
                     c["_objeto_png"] = str(emoji_png(c["objeto"], emoji_dir, _log) or "") or None
+                if c.get("accion") == "cortar":  # lo que se corta (por defecto, cebolla)
+                    c["_corte_png"] = str(emoji_png(c.get("corta", "🧅"), emoji_dir, _log) or "") or None
+                if c.get("accion") == "pensar" and c.get("burbuja"):
+                    c["_burbuja_png"] = str(emoji_png(c["burbuja"], emoji_dir, _log) or "") or None
                 prev_sc = (lines[i - 1].get("escena"), lines[i - 1].get("fondo")) if i > 0 else None
                 if i > 0 and prev_sc != (ln.get("escena"), ln.get("fondo")) and c.get("entrada") is None and ci == 0:
                     c["entrada"] = "walk"  # escenario nuevo: el personaje entra caminando
@@ -246,6 +252,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                         take[0].get("pose"), "idle")
                     for c in take:
                         c.pop("entrada", None)
+                        c.pop("aparece", None)  # ya está en escena
                 tr = "cut" if i == 0 and k == 0 else ("whip" if k == 0 else "cut")
                 scenes.append(MotionScene(t0, t1, str(img) if img else None, "photo" if img else None, None,
                                           next(side), tr, mascot=take, mask=False,
