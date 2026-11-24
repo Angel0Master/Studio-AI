@@ -34,7 +34,7 @@ voz:
   motor: chatterbox        # chatterbox (expresiva) | kokoro (rápida) | edge (en línea)
   narrador: am_echo        # voz elegida (Kokoro); Chatterbox la usa como referencia y la hace más expresiva
   exageracion: 0.65        # 0.3 = calmado · 0.5 = normal · 0.8 = muy enérgico
-  cfg: 0.35                # más bajo = habla más rápido y suelto
+  cfg: 0.3                 # más bajo = habla más rápido y suelto
   tempo: 1.12              # acelera la voz final sin cambiar el tono (ritmo viral ~3 palabras/seg)
   velocidad: 1.12          # (solo Kokoro) ritmo de Shorts
   respaldo:

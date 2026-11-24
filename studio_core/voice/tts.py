@@ -160,7 +160,13 @@ def _speech_ok(script: str, heard: list[Word]) -> tuple[bool, str]:
     return True, "ok"
 
 
+DRAMA = re.compile(r"(but here's the crazy part|here's the crazy part|but here's the thing|here's the thing|"
+                   r"wait for it|and that's not even the worst|here's the fix|but here's)[:,.]?\s*", re.I)
+
+
 def _split_sentences(text: str) -> list[str]:
+    # separa los "giros" para poder hacer una pausa dramática después ("But here's the crazy part… | that heat")
+    text = DRAMA.sub(lambda m: m.group(1).rstrip() + "... ", text)
     parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
     out = []
     for p in parts:  # une frases muy cortas con la siguiente ("Ah." + "That...")
@@ -211,8 +217,9 @@ def _chatterbox_line(text: str, ref: Path, exaggeration: float, cfg_weight: floa
             audio, ws = _kokoro_line(sent, kokoro_voice if not str(kokoro_voice).endswith(".wav") else "am_echo",
                                      1.05, "a")
         words += [Word(w.text, w.start + t, w.end + t) for w in ws]
-        pieces += [audio, gap]
-        t += (len(audio) + len(gap)) / SR
+        pause = np.zeros(int((0.34 if sent.endswith("...") else 0.07) * SR), np.float32)  # pausa dramática
+        pieces += [audio, pause]
+        t += (len(audio) + len(pause)) / SR
     tmp.unlink(missing_ok=True)
     return np.concatenate(pieces), words
 
@@ -289,7 +296,7 @@ def _cache_paths(lines, engine, voice, speed, gap, opts):
     if not opts.get("ref_dir"):
         return None
     key = hashlib.md5(json.dumps([lines, engine, voice, speed, gap, opts.get("energias"), opts.get("cfg"),
-                                  opts.get("exageracion"), opts.get("voces"), "v2-verificada"], sort_keys=True).encode()).hexdigest()[:16]
+                                  opts.get("exageracion"), opts.get("voces"), "v3-pausas"], sort_keys=True).encode()).hexdigest()[:16]
     d = Path(opts["ref_dir"]) / "cache"
     return d / f"{key}.wav", d / f"{key}.json"
 

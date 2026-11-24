@@ -382,7 +382,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         beats = _iso_beats(lines, starts, ends)
         video = render_iso_video(script.get("mundo", []), beats, total, tmp / "video.mp4",
                                  project.root / "assets" / "escenas", lambda em: emoji_png(em, emoji_dir, _log),
-                                 v["fps"], v["ancho"], v["alto"], logger=logger)
+                                 v["fps"], v["ancho"], v["alto"], logger=logger, mundo_alt=script.get("mundo_alt"))
         scenes = [None] * len(lines)
     else:
         env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None

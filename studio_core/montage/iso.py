@@ -256,7 +256,7 @@ def _back(t):
 
 def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: str | Path, cache_dir: Path,
                      emoji_fn=None, fps: int = 30, w: int = 1080, h: int = 1920, accent=(255, 214, 10),
-                     logger=None) -> Path:
+                     logger=None, mundo_alt: list[dict] | None = None) -> Path:
     """beats: [{"t0","t1","camara": {"ver": nombre|[x,y,z], "zoom"}, "etiquetas": [...], "regla": {...},
     "mover": [...]}] — la cámara viaja suavemente de un beat al siguiente (sin cortes)."""
     import subprocess
@@ -265,6 +265,7 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
 
     big_p, anchors = build_world(mundo, cache_dir, emoji_fn)
     big = Image.open(big_p).convert("RGB")
+    alt_big = Image.open(build_world(mundo_alt, cache_dir, emoji_fn)[0]).convert("RGB") if mundo_alt else big
     cam = IsoCamera(w, h)
     sprites = [o for o in mundo if o.get("tipo") == "sprite"]
     cache = {}
@@ -297,6 +298,20 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
         center = tuple(c0[i] + (c1[i] - c0[i]) * q for i in range(3))
         zoom = z0 + (z1 - z0) * q
         zoom *= 1 + 0.015 * ts  # empuje lento
+        # cámara viva: deriva lateral suave mientras se habla
+        drift = 0.35 * math.sin(t * 0.45) * _ease(ts / 1.5)
+        center = (center[0] + drift, center[1] - drift, center[2])
+        # golpecito de zoom al aparecer cada etiqueta (revelación)
+        for j in range(len(b.get("etiquetas", []))):
+            dt = ts - 0.6 - j * 0.25
+            if 0 <= dt < 0.6:
+                zoom *= 1 + 0.045 * math.sin(math.pi * dt / 0.6)
+        if b.get("dividir"):
+            fr = _split_frame(b["dividir"], ts, cam, big, alt_big, anchors, w, h)
+            arr = np.asarray(fr).copy()
+            arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
+            enc.stdin.write(arr.tobytes())
+            continue
         fr = cam.frame(big, center, zoom)
         zf = w / (cam.crop_box(center, zoom)[2] - cam.crop_box(center, zoom)[0])
         # sprites del mundo (estáticos) + que se mueven en este beat
@@ -328,6 +343,7 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
             draw_label(fr, cam.world_to_frame(pos, center, zoom), et["texto"], et.get("sub"), ap)
         draw_effects(fr, b, ts, lambda ref: cam.world_to_frame(_pt(ref, anchors), center, zoom) if ref else None,
                      U * zf * 0.5)
+        draw_dust(fr, t, w, h)
         arr = np.asarray(fr).copy()
         arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
         enc.stdin.write(arr.tobytes())
@@ -428,3 +444,49 @@ def draw_effects(img, beat, ts, project_fn, upx=60.0):
         p = project_fn(c.get("en"))
         if p:
             draw_circle_annot(img, p, float(c.get("radio", 1.0)) * upx, _ease((ts - float(c.get("desde", 0.7))) / 0.5))
+
+
+def draw_dust(img, t, w, h, n=26):
+    """Partículas de polvo flotando en la luz (la escena se siente viva)."""
+    from PIL import ImageDraw
+
+    d = ImageDraw.Draw(img, "RGBA")
+    for j in range(n):
+        ph = j * 2.399
+        x = (w * ((j * 0.137) % 1.0) + 40 * math.sin(t * 0.3 + ph)) % w
+        y = (h * ((j * 0.291) % 1.0) - t * (12 + j % 5 * 4)) % h
+        r = 3 + (j % 4)
+        a = int(70 + 50 * math.sin(t * 1.3 + ph))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, max(0, a)))
+
+
+def _split_frame(spec, ts, cam, big, alt_big, anchors, w, h):
+    """Pantalla dividida ANTES / DESPUÉS: izquierda = mundo base, derecha = mundo alternativo."""
+    from PIL import ImageDraw
+
+    out = Image.new("RGB", (w, h), (20, 18, 28))
+    half = w // 2
+    for side, (img_src, key) in enumerate(((big, "izq"), (alt_big, "der"))):
+        c = spec.get(key, {})
+        img_src = alt_big if c.get("mundo") == "alt" else (big if c.get("mundo") == "base" else img_src)
+        center = _pt(c.get("ver"), anchors)
+        zoom = float(c.get("zoom", 0.8)) * (1 + 0.02 * ts)
+        fr = cam.frame(img_src, center, zoom)
+        part = fr.crop((w // 4, 0, w // 4 + half, h))
+        q = _ease(ts / 0.45)  # cada mitad entra deslizándose
+        off = int((1 - q) * half * (-1 if side == 0 else 1))
+        out.paste(part, (side * half + off, 0))
+    d = ImageDraw.Draw(out)
+    d.line([(half, 0), (half, h)], fill=(255, 255, 255), width=10)
+    d.line([(half, 0), (half, h)], fill=OUT, width=4)
+    for side, txt in enumerate(spec.get("textos", ["BEFORE", "AFTER"])):
+        ap = _back((ts - 0.5 - side * 0.3) / 0.35)
+        if ap > 0.05:
+            f = _font(int(66 * ap))
+            tw = d.textlength(txt, font=f)
+            cx = side * half + half / 2
+            col = (255, 90, 95) if side == 0 else (46, 230, 166)
+            d.rounded_rectangle([cx - tw / 2 - 24, 300 - 50 * ap, cx + tw / 2 + 24, 300 + 50 * ap], radius=20,
+                                fill=col, outline=OUT, width=6)
+            d.text((cx - tw / 2, 300 - 40 * ap), txt, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=OUT)
+    return out
