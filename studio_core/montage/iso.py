@@ -1,0 +1,334 @@
+"""Motor isométrico 2.5D (estilo "diorama con trazo de caricatura", tipo @bru3D).
+
+Mundo en coordenadas (x, y, z) -> pantalla isométrica. Se dibuja UNA escena grande con contornos y
+colores planos; la cámara se desliza y hace zoom entre puntos (sin cortes). Encima: etiquetas de
+medidas en amarillo (ej. "85 °F / 29 °C"), reglas, y objetos (emoji) que se mueven.
+
+mundo (lista de objetos):
+  {"tipo": "cuarto", "ancho": 14, "fondo": 14, "alto": 7, "piso": "#DDE6EE", "pared": "#CFE0EE"}
+  {"tipo": "caja", "x":..,"y":..,"z":0,"w":..,"d":..,"h":.., "color": "#hex", "madera": true, "abierta": true,
+   "nombre": "box"}
+  {"tipo": "lavadora" | "refri" | "mesa" | "lampara", "x":..,"y":.., "nombre": "..."}
+  {"tipo": "sprite", "emoji": "🐶", "x":..,"y":..,"z":0,"tam":1.2, "nombre": "dog"}
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+OUT = (36, 30, 44)
+U = 120          # px por unidad del mundo (en el lienzo grande)
+CW, CH = 3400, 3400  # lienzo del mundo
+OX, OY = CW // 2, int(CH * 0.30)
+C30, S30 = math.cos(math.radians(30)), math.sin(math.radians(30))
+
+
+def to_screen(x: float, y: float, z: float = 0.0) -> tuple[float, float]:
+    return OX + (x - y) * C30 * U, OY + (x + y) * S30 * U - z * U
+
+
+def _hex(c):
+    c = c.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _shade(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c)
+
+
+def _poly(d, pts, fill, w=6):
+    d.polygon(pts, fill=fill)
+    d.line(pts + [pts[0]], fill=OUT, width=w, joint="curve")
+
+
+def _planks(d, p0, p1, p2, p3, n, color):
+    """Líneas de tablas de madera sobre una cara (p0-p1 arriba, p3-p2 abajo)."""
+    for i in range(1, n):
+        t = i / n
+        a = (p0[0] + (p3[0] - p0[0]) * t, p0[1] + (p3[1] - p0[1]) * t)
+        b = (p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t)
+        d.line([a, b], fill=color, width=3)
+
+
+def box(d, x, y, z, w, dd, h, color="#E2B77E", wood=False, open_top=False, inner=None):
+    c = _hex(color)
+    top, left, right = c, _shade(c, 0.86), _shade(c, 0.72)
+    P = lambda a, b, cc: to_screen(a, b, cc)  # noqa: E731
+    # caras visibles: frente-izquierda (y=y+dd), frente-derecha (x=x+w), arriba
+    fl = [P(x, y + dd, z + h), P(x + w, y + dd, z + h), P(x + w, y + dd, z), P(x, y + dd, z)]
+    fr = [P(x + w, y, z + h), P(x + w, y + dd, z + h), P(x + w, y + dd, z), P(x + w, y, z)]
+    tp = [P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + dd, z + h), P(x, y + dd, z + h)]
+    if open_top:  # caja abierta: se ve el interior (paredes traseras por dentro + piso)
+        _poly(d, [P(x, y, z), P(x + w, y, z), P(x + w, y + dd, z), P(x, y + dd, z)], _shade(c, 0.95))
+        _poly(d, [P(x, y, z + h), P(x + w, y, z + h), P(x + w, y, z), P(x, y, z)], _shade(c, 0.8))
+        _poly(d, [P(x, y, z + h), P(x, y + dd, z + h), P(x, y + dd, z), P(x, y, z)], _shade(c, 0.9))
+        if wood:
+            _planks(d, P(x, y, z + h), P(x + w, y, z + h), P(x + w, y, z), P(x, y, z), max(3, int(h * 3)),
+                    _shade(c, 0.65))
+            _planks(d, P(x, y, z + h), P(x, y + dd, z + h), P(x, y + dd, z), P(x, y, z), max(3, int(h * 3)),
+                    _shade(c, 0.7))
+    if open_top and inner:  # piso interior de color (antes de las paredes del frente)
+        d.polygon([P(x + 0.12, y + 0.12, z + 0.02), P(x + w - 0.12, y + 0.12, z + 0.02),
+                   P(x + w - 0.12, y + dd - 0.12, z + 0.02), P(x + 0.12, y + dd - 0.12, z + 0.02)], fill=_hex(inner))
+    _poly(d, fl, left)
+    _poly(d, fr, right)
+    if wood:
+        _planks(d, fl[0], fl[1], fl[2], fl[3], max(3, int(h * 3)), _shade(c, 0.62))
+        _planks(d, fr[0], fr[1], fr[2], fr[3], max(3, int(h * 3)), _shade(c, 0.55))
+    if not open_top:
+        _poly(d, tp, top)
+    else:  # borde superior de las paredes
+        t = 0.18
+        for a, b in (((x, y), (x + w, y)), ((x, y), (x, y + dd)), ((x, y + dd), (x + w, y + dd)),
+                     ((x + w, y), (x + w, y + dd))):
+            d.line([P(a[0], a[1], z + h), P(b[0], b[1], z + h)], fill=_shade(c, 1.08), width=int(t * U * 0.5))
+            d.line([P(a[0], a[1], z + h), P(b[0], b[1], z + h)], fill=OUT, width=5)
+
+
+def room(d, W_, D_, H_, floor="#DDE6EE", wall="#CFE0EE", dots=True):
+    f, wcol = _hex(floor), _hex(wall)
+    _poly(d, [to_screen(0, 0, 0), to_screen(W_, 0, 0), to_screen(W_, D_, 0), to_screen(0, D_, 0)], f)
+    if dots:
+        for i in range(int(W_ * 2)):
+            for j in range(int(D_ * 2)):
+                if (i + j) % 3 == 0:
+                    sx, sy = to_screen(i / 2 + 0.25, j / 2 + 0.25, 0)
+                    d.ellipse([sx - 7, sy - 4, sx + 7, sy + 4], fill=_shade(f, 0.85))
+    _poly(d, [to_screen(0, 0, H_), to_screen(W_, 0, H_), to_screen(W_, 0, 0), to_screen(0, 0, 0)], wcol)
+    _poly(d, [to_screen(0, 0, H_), to_screen(0, D_, H_), to_screen(0, D_, 0), to_screen(0, 0, 0)], _shade(wcol, 0.92))
+    for i in range(1, int(W_)):  # motas en la pared
+        for k in range(1, int(H_)):
+            sx, sy = to_screen(i + 0.5 * (k % 2), 0, k)
+            d.ellipse([sx - 6, sy - 6, sx + 6, sy + 6], fill=_shade(wcol, 0.88))
+
+
+def washer(d, x, y, z=0, color="#F4F6F8"):
+    box(d, x, y, z, 2.2, 2.2, 2.6, color)
+    cx, cy = to_screen(x + 2.2, y + 1.1, z + 1.2)
+    d.ellipse([cx - 95, cy - 120, cx + 95, cy + 120], fill=(205, 214, 224), outline=OUT, width=6)
+    d.ellipse([cx - 70, cy - 92, cx + 70, cy + 92], fill=(120, 160, 205), outline=OUT, width=5)
+    px, py = to_screen(x + 2.2, y + 0.4, z + 2.35)
+    d.rounded_rectangle([px - 40, py - 14, px + 40, py + 14], radius=6, fill=(40, 46, 60), outline=OUT, width=3)
+
+
+def fridge(d, x, y, z=0, color="#EEF2F6"):
+    box(d, x, y, z, 2.0, 2.0, 5.0, color)
+    a, b = to_screen(x + 2.0, y + 0.15, z + 3.2), to_screen(x + 2.0, y + 1.85, z + 3.2)
+    d.line([a, b], fill=OUT, width=6)
+    for zz in (3.8, 2.2):
+        hx, hy = to_screen(x + 2.0, y + 1.6, z + zz)
+        d.line([(hx, hy - 60), (hx, hy + 60)], fill=(150, 160, 175), width=14)
+
+
+def table(d, x, y, z=0, color="#C98B55"):
+    for lx, ly in ((x + 0.2, y + 0.2), (x + 2.6, y + 0.2), (x + 0.2, y + 1.6), (x + 2.6, y + 1.6)):
+        box(d, lx, ly, z, 0.25, 0.25, 2.2, color)
+    box(d, x, y, z + 2.2, 3.0, 2.0, 0.25, color)
+
+
+def lamp(d, x, y, z, color="#E6E9EE"):
+    top = to_screen(x, y, z + 6)
+    base = to_screen(x, y, z)
+    d.line([top, (base[0], base[1] - 0.6 * U)], fill=OUT, width=6)
+    cx, cy = base
+    d.chord([cx - 140, cy - 160, cx + 140, cy + 60], 180, 360, fill=_hex(color), outline=OUT, width=6)
+    d.ellipse([cx - 40, cy - 30, cx + 40, cy + 30], fill=(255, 140, 90), outline=OUT, width=4)
+
+
+DRAW = {"lavadora": washer, "refri": fridge, "mesa": table}
+
+
+def build_world(mundo: list[dict], cache_dir: Path, emoji_fn=None) -> tuple[Path, dict]:
+    """Dibuja el mundo estático (cacheado). Devuelve (imagen, anclas por nombre)."""
+    key = hashlib.md5(json.dumps([mundo, "v2"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    out = Path(cache_dir) / f"iso_{key}.png"
+    anchors = {}
+    for o in mundo:
+        if o.get("nombre"):
+            cx = o.get("x", 0) + o.get("w", 2) / 2
+            cy = o.get("y", 0) + o.get("d", 2) / 2
+            anchors[o["nombre"]] = (cx, cy, o.get("z", 0) + o.get("h", 1))
+    if out.exists():
+        return out, anchors
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGB", (CW, CH), "#E9EFF5")
+    d = ImageDraw.Draw(img)
+    statics = [o for o in mundo if o.get("tipo") != "sprite"]
+    rooms = [o for o in statics if o["tipo"] == "cuarto"]
+    for r in rooms:
+        room(d, r.get("ancho", 14), r.get("fondo", 14), r.get("alto", 7), r.get("piso", "#DDE6EE"),
+             r.get("pared", "#CFE0EE"))
+    others = sorted([o for o in statics if o["tipo"] != "cuarto"],
+                    key=lambda o: (o.get("x", 0) + o.get("y", 0), o.get("z", 0)))
+    for o in others:
+        t = o["tipo"]
+        if t == "caja":
+            box(d, o["x"], o["y"], o.get("z", 0), o["w"], o["d"], o["h"], o.get("color", "#E2B77E"),
+                o.get("madera", False), o.get("abierta", False), o.get("alfombra"))
+        elif t == "lampara":
+            lamp(d, o["x"], o["y"], o.get("z", 3.5))
+        elif t in DRAW:
+            DRAW[t](d, o["x"], o["y"], o.get("z", 0))
+    img.save(out)
+    return out, anchors
+
+
+class IsoCamera:
+    """Cámara: centro (x,y,z del mundo) y zoom; interpolación suave entre tomas."""
+
+    def __init__(self, w=1080, h=1920):
+        self.w, self.h = w, h
+
+    def crop_box(self, center, zoom):
+        sx, sy = to_screen(*center)
+        zoom = max(zoom, max(self.w / CW, self.h / CH) * 1.001)
+        cw, ch = self.w / zoom, self.h / zoom
+        x0 = min(max(sx - cw / 2, 0), CW - cw)  # sin salirse del lienzo
+        y0 = min(max(sy - ch / 2, 0), CH - ch)
+        return x0, y0, x0 + cw, y0 + ch
+
+    def frame(self, big: Image.Image, center, zoom) -> Image.Image:
+        return big.resize((self.w, self.h), Image.BILINEAR, box=self.crop_box(center, zoom))
+
+    def world_to_frame(self, p, center, zoom):
+        x0, y0, x1, _ = self.crop_box(center, zoom)
+        z = self.w / (x1 - x0)
+        sx, sy = to_screen(*p)
+        return (sx - x0) * z, (sy - y0) * z
+
+
+def _font(size):
+    from pathlib import Path as _P
+
+    f = _P(__file__).resolve().parents[2] / "assets" / "fuentes" / "Montserrat-Black.ttf"
+    return ImageFont.truetype(str(f), size)
+
+
+def draw_label(img, xy, text, sub=None, appear=1.0):
+    """Etiqueta grande amarilla con contorno (ej. '85 °F' y debajo '29 °C')."""
+    if appear <= 0.02:
+        return
+    d = ImageDraw.Draw(img)
+    s = max(0.2, appear)
+    f1, f2 = _font(int(118 * s)), _font(int(64 * s))
+    x, y = xy
+    tw = d.textlength(text, font=f1)
+    d.text((x - tw / 2, y - 120 * s), text, font=f1, fill=(255, 214, 10), stroke_width=int(10 * s),
+           stroke_fill=OUT)
+    if sub:
+        sw = d.textlength(sub, font=f2)
+        d.text((x - sw / 2, y + 8 * s), sub, font=f2, fill=(255, 214, 10), stroke_width=int(7 * s), stroke_fill=OUT)
+
+
+def draw_ruler(img, a, b, appear=1.0):
+    d = ImageDraw.Draw(img)
+    bx = (a[0] + (b[0] - a[0]) * appear, a[1] + (b[1] - a[1]) * appear)
+    d.line([a, bx], fill=OUT, width=14)
+    d.line([a, bx], fill=(255, 214, 10), width=8)
+    for p in (a, bx):
+        d.line([(p[0] - 26, p[1]), (p[0] + 26, p[1])], fill=OUT, width=12)
+        d.line([(p[0] - 22, p[1]), (p[0] + 22, p[1])], fill=(255, 214, 10), width=6)
+
+
+# ------------------------------------------------------------------ animación
+def _pt(ref, anchors, default=(7, 7, 0)):
+    if isinstance(ref, str):
+        return anchors.get(ref, default)
+    if isinstance(ref, (list, tuple)) and len(ref) >= 2:
+        return (float(ref[0]), float(ref[1]), float(ref[2]) if len(ref) > 2 else 0.0)
+    return default
+
+
+def _ease(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def _back(t):
+    t = max(0.0, min(1.0, t))
+    c1, c3 = 1.70158, 2.70158
+    return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2
+
+
+def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: str | Path, cache_dir: Path,
+                     emoji_fn=None, fps: int = 30, w: int = 1080, h: int = 1920, accent=(255, 214, 10),
+                     logger=None) -> Path:
+    """beats: [{"t0","t1","camara": {"ver": nombre|[x,y,z], "zoom"}, "etiquetas": [...], "regla": {...},
+    "mover": [...]}] — la cámara viaja suavemente de un beat al siguiente (sin cortes)."""
+    import subprocess
+
+    import numpy as np
+
+    big_p, anchors = build_world(mundo, cache_dir, emoji_fn)
+    big = Image.open(big_p).convert("RGB")
+    cam = IsoCamera(w, h)
+    sprites = [o for o in mundo if o.get("tipo") == "sprite"]
+    cache = {}
+
+    def emo(e, size):
+        k = (e, size)
+        if k not in cache:
+            p = emoji_fn(e) if emoji_fn else None
+            cache[k] = Image.open(p).convert("RGBA").resize((size, size), Image.LANCZOS) if p else None
+        return cache[k]
+
+    cams = []
+    for b in beats:
+        c = b.get("camara") or {}
+        cams.append((_pt(c.get("ver"), anchors), float(c.get("zoom", 0.8))))
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
+                            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                            "-pix_fmt", "yuv420p", str(out)], stdin=subprocess.PIPE)
+    n = int(round(total * fps))
+    bi = 0
+    for f in range(n):
+        t = f / fps
+        while bi + 1 < len(beats) and t >= beats[bi + 1]["t0"]:
+            bi += 1
+        b = beats[bi]
+        ts = t - b["t0"]
+        (c1, z1) = cams[bi]
+        (c0, z0) = cams[bi - 1] if bi > 0 else (c1, z1 * 0.85)
+        q = _ease(ts / 0.9)  # viaje de cámara de ~0.9 s
+        center = tuple(c0[i] + (c1[i] - c0[i]) * q for i in range(3))
+        zoom = z0 + (z1 - z0) * q
+        zoom *= 1 + 0.015 * ts  # empuje lento
+        fr = cam.frame(big, center, zoom)
+        zf = w / (cam.crop_box(center, zoom)[2] - cam.crop_box(center, zoom)[0])
+        # sprites del mundo (estáticos) + que se mueven en este beat
+        moving = []
+        for m in b.get("mover", []):
+            p0, p1 = _pt(m.get("de"), anchors), _pt(m.get("a"), anchors)
+            k = _ease(ts / max(0.1, b["t1"] - b["t0"]))
+            pos = tuple(p0[i] + (p1[i] - p0[i]) * k for i in range(3))
+            moving.append(dict(m, x=pos[0], y=pos[1], z=pos[2], _wiggle=True))
+        for sp in sorted(sprites + moving, key=lambda o: o.get("x", 0) + o.get("y", 0)):
+            size = int(U * float(sp.get("tam", 1.2)) * zf)
+            im = emo(sp["emoji"], max(8, size))
+            if im is None:
+                continue
+            px, py = cam.world_to_frame((sp["x"], sp["y"], sp.get("z", 0)), center, zoom)
+            if sp.get("_wiggle"):
+                py += 6 * math.sin(t * 14)
+            fr.paste(im, (int(px - im.width / 2), int(py - im.height * 0.9)), im)
+        # reglas y etiquetas
+        rg = b.get("regla")
+        if rg:
+            a = cam.world_to_frame(_pt(rg.get("de"), anchors), center, zoom)
+            c = cam.world_to_frame(_pt(rg.get("a"), anchors), center, zoom)
+            draw_ruler(fr, a, c, _ease((ts - 0.5) / 0.6))
+        for j, et in enumerate(b.get("etiquetas", [])):
+            pos = _pt(et.get("en"), anchors)
+            pos = (pos[0], pos[1], pos[2] + float(et.get("alto", 0.8)))
+            ap = _back((ts - 0.6 - j * 0.25) / 0.35)
+            draw_label(fr, cam.world_to_frame(pos, center, zoom), et["texto"], et.get("sub"), ap)
+        arr = np.asarray(fr).copy()
+        arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
+        enc.stdin.write(arr.tobytes())
+    enc.stdin.close()
+    enc.wait()
+    return Path(out)

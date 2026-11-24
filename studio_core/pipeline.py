@@ -211,6 +211,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     last_good = None
     uses: dict[str, int] = {}  # cuántas veces se usó cada archivo en este video
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
+        if script.get("estilo") == "iso":
+            continue  # el diorama se anima aparte (una sola escena)
         parts = max(1, math.ceil((e - s) / MAX_SCENE))
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
@@ -350,13 +352,22 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
-    env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None
-    video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger,
-                          punches=punches, voice_env=env)
+    if script.get("estilo") == "iso":  # diorama isométrico: una escena, la cámara viaja entre puntos
+        from .montage.iso import render_iso_video
+
+        beats = [dict(ln.get("iso", {}), t0=s_, t1=e_) for ln, s_, e_ in zip(lines, starts, ends)]
+        video = render_iso_video(script.get("mundo", []), beats, total, tmp / "video.mp4",
+                                 project.root / "assets" / "escenas", lambda em: emoji_png(em, emoji_dir, _log),
+                                 v["fps"], v["ancho"], v["alto"], logger=logger)
+        scenes = [None] * len(lines)
+    else:
+        env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None
+        video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"],
+                              logger, punches=punches, voice_env=env)
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
-    if script.get("estilo") in ("doodle", "neon", "cartoon"):
-        sub_style = {"doodle": "doodle", "neon": "foco", "cartoon": "cartoon"}[script["estilo"]]
+    if script.get("estilo") in ("doodle", "neon", "cartoon", "iso"):
+        sub_style = {"doodle": "doodle", "neon": "foco", "cartoon": "cartoon", "iso": "una_palabra"}[script["estilo"]]
     builder, cfg = brand_builder(project, sub_style)
     _, _hf = project.font("gancho")
     builder.add_style("Palabra", _hf, 210, "#FFFFFF", outline_color="#1E1B2E", outline=14, shadow=6)
@@ -392,7 +403,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         "id": vid_id, "archivo": str(final), "duracion": round(total, 2), "escenas": len(scenes),
         "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "hook": hook, "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
-        "tomas": [Path(sc.bg).name if sc.bg else "animado" for sc in scenes],
+        "tomas": [Path(sc.bg).name if sc and sc.bg else "animado" for sc in scenes],
     }
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta

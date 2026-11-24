@@ -87,3 +87,16 @@ cartoon:                  # estilo caricatura con mascota: frase corta al centro
   palabras_por_bloque: 3
   escala_activa: 112
   posicion_y: 0.42
+
+una_palabra:              # estilo diorama (tipo bru3D): UNA palabra blanca grande con contorno
+  fuente: subtitulos
+  tamano: 132
+  color: texto
+  color_activo: "#FFFFFF"
+  color_contorno: "#241E2C"
+  contorno: 9
+  sombra: 4
+  mayusculas: false
+  palabras_por_bloque: 1
+  escala_activa: 100
+  posicion_y: 0.64
