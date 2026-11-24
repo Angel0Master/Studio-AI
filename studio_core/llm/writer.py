@@ -86,8 +86,12 @@ ISO_EXTRA = (" ISO rules (estilo \"iso\", an isometric diorama like a cel-shaded
              "\"nombre\". Every line has \"iso\": {{\"camara\": {{\"ver\": name or [x,y,z], \"zoom\": 0.4 wide - 1.4 close}}, "
              "optional \"etiquetas\": [{{\"texto\": \"85 °F\", \"sub\": \"29 °C\", \"en\": name or [x,y,z], \"alto\": 1}}], "
              "optional \"regla\": {{\"de\": [x,y,z], \"a\": [x,y,z]}}, optional \"mover\": [{{\"emoji\", \"de\", \"a\", "
-             "\"tam\"}}]}}. Start wide, glide close to each detail, end wide. Best for measurements, home, "
-             "safety, how-things-work topics.")
+             "\"tam\"}}], optional \"efectos\": [{{\"tipo\": calor|frio|chispas, \"en\": point}}], optional "
+             "\"circulo\": {{\"en\": point}} (red hand-drawn circle), optional \"dividir\": before/after split "
+             "{{\"izq\": {{\"mundo\": \"alt\"|\"base\", \"ver\", \"zoom\"}}, \"der\": {{...}}, \"textos\": "
+             "[\"❌ ...\", \"✅ ...\"]}} using a script-level \"mundo_alt\" (the wrong version of the scene)}}. "
+             "Start wide, glide close to each detail, end wide. Best for measurements, home, safety, "
+             "how-things-work topics.")
 NEON_EXTRA = (" VISUAL STYLE = NEON: same as doodle but set \"estilo\": \"neon\" (glowing lines on a starry dark "
               "background, like anatomy/space explainers). The FIRST icon of a drawing can be a dict "
               "{{\"n\": name, \"color\": \"#RRGGBB\"}} to glow in color (heart red, lungs blue, sun yellow). Add "

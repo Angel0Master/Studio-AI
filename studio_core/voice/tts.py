@@ -120,8 +120,15 @@ def _chatterbox_model():
 def reference_voice(voice: str, cache_dir: str | Path) -> Path:
     """Voz de referencia para Chatterbox: si `voice` es un .wav lo usa tal cual; si es una
     voz de Kokoro (p. ej. am_echo), genera ~10 s de muestra una sola vez y la guarda."""
-    if str(voice).lower().endswith((".wav", ".mp3")):
-        return Path(voice)
+    if str(voice).lower().endswith((".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac", ".opus")):
+        src = Path(voice)
+        ref = Path(cache_dir) / f"ref_{src.stem}.wav"
+        if not ref.exists():  # grabación propia: mono 24 kHz, sin silencios, máx. 20 s, volumen normalizado
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-af",
+                            "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=70,loudnorm=I=-18",
+                            "-ac", "1", "-ar", str(SR), "-t", "20", str(ref)], check=True)
+        return ref
     ref = Path(cache_dir) / f"ref_{voice}.wav"
     if not ref.exists():
         ref.parent.mkdir(parents=True, exist_ok=True)
