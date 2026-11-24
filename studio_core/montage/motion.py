@@ -331,39 +331,28 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.
             tg = (f0 + k) / fps
-            if si == 0:  # interrupción visual en el frame 1: arranca muy cerca y "golpea" hacia atrás
-                punch = 0.22 * math.exp(-ts * 6)
+            # Movimiento de cámara SUAVE: un leve acercamiento al empezar y un empuje lento.
+            if si == 0:  # frame 1: pequeño acercamiento hacia atrás (llama la atención sin marear)
+                punch = 0.08 * math.exp(-ts * 5)
             else:
-                punch = 0.0 if sc.transition == "cut" else 0.08 * math.exp(-ts * 9)
-            for pt in punches:  # golpe en palabras clave
+                punch = 0.0 if sc.transition == "cut" else 0.025 * math.exp(-ts * 7)
+            for pt in punches:  # palabras clave: un empujoncito apenas visible
                 if 0 <= tg - pt < 0.6:
-                    punch += 0.09 * math.exp(-(tg - pt) * 8)
-            z = 1.0 + 0.025 * p + punch
-            shake = math.exp(-ts * 11) + sum(math.exp(-(tg - pt) * 14) for pt in punches if 0 <= tg - pt < 0.4)
-            dx = 10 * math.sin(ts * 95) * shake
-            dy = 7 * math.cos(ts * 80) * shake
+                    punch += 0.03 * math.exp(-(tg - pt) * 7)
+            z = 1.0 + 0.02 * p + punch
             cw, ch = w / z, h / z
-            x0 = (w - cw) / 2 + dx
-            y0 = (h - ch) / 2 + dy
-            x0, y0 = min(max(x0, 0), w - cw), min(max(y0, 0), h - ch)
+            x0 = (w - cw) / 2
+            y0 = (h - ch) / 2
             img = img.resize((w, h), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
 
-            # Transiciones en los primeros frames de cada escena.
-            tr_n = 6
-            if si > 0 and k < tr_n:
+            # Transiciones: fundido rápido (sin barridos, destellos ni desenfoques fuertes).
+            tr_n = 5
+            if si > 0 and k < tr_n and sc.transition != "cut":
                 q = (k + 1) / tr_n
-                if sc.transition == "whip":
-                    off = int(w * (1 - _ease_out_back(q)) * 0.9)
-                    canvas = Image.fromarray(prev_frame)
-                    canvas.paste(img, (off, 0))
-                    img = canvas.resize((w // 14, h), Image.BILINEAR).resize((w, h), Image.BILINEAR) \
-                        if q < 0.85 else canvas
-                elif sc.transition == "flash":
-                    a = 1 - q
-                    arr = np.asarray(img).astype(np.float32)
-                    img = Image.fromarray((arr + (255 - arr) * a * 0.9).astype(np.uint8))
-                elif sc.transition == "zoom":
-                    img = img.filter(ImageFilter.GaussianBlur(radius=12 * (1 - q)))
+                a = q * q * (3 - 2 * q)  # suavizado
+                prev = np.asarray(Image.fromarray(prev_frame)).astype(np.float32)
+                cur = np.asarray(img).astype(np.float32)
+                img = Image.fromarray((prev * (1 - a) + cur * a).astype(np.uint8))
 
             arr = np.asarray(img).astype(np.int16)
             arr = np.clip(arr + grains[fidx % 4], 0, 255).astype(np.uint8)

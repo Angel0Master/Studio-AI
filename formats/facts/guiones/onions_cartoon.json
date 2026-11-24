@@ -28,17 +28,22 @@
  "lines": [
   {
    "text": "Why do onions make you *cry*? You're not sad. Your onion is *attacking* you.",
-   "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
    "mascota": {
     "expresion": "worried",
     "pose": "point",
     "lado": "right",
     "objeto": "🧅"
-   }
+   },
+   "escena": "kitchen",
+   "objetos": [
+    "🧅",
+    "🍳",
+    "🥕",
+    "🫙"
+   ]
   },
   {
    "text": "When you cut it, you break tiny *cells*, and two chemicals inside them *mix*.",
-   "fondo": "close up of a wooden cutting board with a sliced onion and a kitchen knife",
    "mascota": {
     "expresion": "thinking",
     "pose": "explain",
@@ -50,11 +55,16 @@
     "emoji": "🧅",
     "x": 0.62,
     "y": 0.265
-   }
+   },
+   "escena": "kitchen",
+   "objetos": [
+    "🔪",
+    "🧅",
+    "🧅"
+   ]
   },
   {
    "text": "Wait for it. That mix turns into a *gas* that floats up, straight into your eyes.",
-   "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
    "mascota": {
     "expresion": "surprised",
     "pose": "hands_up",
@@ -65,11 +75,17 @@
     "emoji": "💨",
     "x": 0.4,
     "y": 0.265
-   }
+   },
+   "escena": "kitchen",
+   "objetos": [
+    "🧅",
+    "🍳",
+    "🥕",
+    "🫙"
+   ]
   },
   {
    "text": "But here's the crazy part: your eyes feel the sting, so they *flood with tears* to wash it out.",
-   "fondo": "a bathroom mirror and sink, cartoon style",
    "mascota": {
     "expresion": "scared",
     "pose": "explain",
@@ -80,33 +96,47 @@
     "emoji": "😭",
     "x": 0.62,
     "y": 0.265
-   }
+   },
+   "escena": "bathroom",
+   "objetos": [
+    "🧴",
+    "🪥"
+   ]
   },
   {
    "text": "Want to stop it? Put the onion in the *fridge* for thirty minutes. Cold gas moves *slower*.",
-   "fondo": "an open fridge in a kitchen, cartoon style",
    "mascota": {
     "expresion": "smug",
     "pose": "point",
     "lado": "left",
     "objeto": "🧅"
    },
-   "palabra": "Fridge"
+   "palabra": "Fridge",
+   "escena": "kitchen",
+   "objetos": [
+    "🧊",
+    "🧅",
+    "🥛"
+   ]
   },
   {
    "text": "It gets better: use a *sharp knife*. It crushes fewer cells, so less gas reaches you.",
-   "fondo": "close up of a wooden cutting board with a sliced onion and a kitchen knife",
    "mascota": {
     "expresion": "happy",
     "pose": "point",
     "lado": "right",
     "objeto": "🔪"
    },
-   "palabra": "Sharp knife"
+   "palabra": "Sharp knife",
+   "escena": "kitchen",
+   "objetos": [
+    "🔪",
+    "🧅",
+    "🧅"
+   ]
   },
   {
    "text": "Do you cry every time? *Comment* below, and send this to the friend who does. Because that's why onions make you cry.",
-   "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
    "mascota": [
     {
      "expresion": "happy",
@@ -121,7 +151,14 @@
      "objeto": "🧅"
     }
    ],
-   "habla": 0
+   "habla": 0,
+   "escena": "kitchen",
+   "objetos": [
+    "🧅",
+    "🍳",
+    "🥕",
+    "🫙"
+   ]
   }
  ],
  "fuentes": [

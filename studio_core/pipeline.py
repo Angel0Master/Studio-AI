@@ -215,8 +215,15 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
         prev_item, origen = None, "animado"
-        if script.get("estilo") == "cartoon" and ln.get("fondo"):  # caricatura con la mascota
-            img = _cartoon_bg(project, ln["fondo"], _log)
+        if script.get("estilo") == "cartoon" and (ln.get("escena") or ln.get("fondo")):  # caricatura con mascota
+            from .montage.scenes2d import SCENES, guess_scene, render_scene
+
+            esc = ln.get("escena") or guess_scene(ln.get("fondo", ""))
+            if esc in SCENES:  # escenario vectorial dibujado por código (mismo estilo que la mascota)
+                img = render_scene(esc, project.root / "assets" / "escenas", ln.get("momento", "dia"),
+                                   ln.get("objetos", []), lambda em: emoji_png(em, emoji_dir, _log))
+            else:  # respaldo: fondo IA con filtro de caricatura
+                img = _cartoon_bg(project, ln.get("fondo") or esc, _log)
             nparts = 2 if (e - s) > 4.2 else 1
             raw = ln.get("mascota") or {"expresion": "neutral", "pose": "explain"}
             chars = [dict(c) for c in (raw if isinstance(raw, list) else [raw])]
@@ -225,7 +232,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                 c.setdefault("habla", habla is not None and ci == habla)
                 if c.get("objeto"):  # objeto en la mano (emoji de caricatura)
                     c["_objeto_png"] = str(emoji_png(c["objeto"], emoji_dir, _log) or "") or None
-                if i > 0 and lines[i - 1].get("fondo") != ln.get("fondo") and c.get("entrada") is None and ci == 0:
+                prev_sc = (lines[i - 1].get("escena"), lines[i - 1].get("fondo")) if i > 0 else None
+                if i > 0 and prev_sc != (ln.get("escena"), ln.get("fondo")) and c.get("entrada") is None and ci == 0:
                     c["entrada"] = "walk"  # escenario nuevo: el personaje entra caminando
             lupa = dict(ln["lupa"]) if ln.get("lupa") else None
             if lupa and lupa.get("emoji"):
