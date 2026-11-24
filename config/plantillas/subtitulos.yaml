@@ -75,3 +75,15 @@ foco:                     # estilo neón (tipo DatosZip): limpio, la palabra act
   palabras_por_bloque: 3
   escala_activa: 108
   posicion_y: 0.80
+
+cartoon:                  # estilo caricatura con mascota: frase corta al centro (la mascota va abajo)
+  fuente: subtitulos
+  tamano: 104
+  color: texto
+  color_activo: acento
+  contorno: 9
+  sombra: 4
+  mayusculas: false
+  palabras_por_bloque: 3
+  escala_activa: 112
+  posicion_y: 0.42

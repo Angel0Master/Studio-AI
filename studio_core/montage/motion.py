@@ -46,6 +46,7 @@ class MotionScene:
     sticker_size: int = 260
     dim: float = 0.0               # oscurecer el fondo extra (0-1), p. ej. para el quiz
     mask: bool = True              # False = sin oscurecer (animaciones Manim que ya traen su diseño)
+    mascot: dict | None = None     # {"expresion": "happy", "pose": "point", "lado": "right"} (estilo caricatura)
 
 
 def _rgb(h: str):
@@ -183,9 +184,30 @@ def _ease_out_back(x: float) -> float:
     return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
 
 
+def _paste_mascot(img: Image.Image, spec: dict, tg: float, ts: float, voice_level: float, w: int, h: int,
+                  changed: bool) -> None:
+    """Dibuja a la mascota: boca según la voz, parpadeo, balanceo y saltito al cambiar de pose."""
+    from .mascot import draw_mascot
+
+    mouth = 0 if voice_level < 0.18 else (1 if voice_level < 0.45 else 2)
+    blink = (tg % 3.3) < 0.1
+    side = spec.get("lado", "right")
+    flip = side == "left"  # mira hacia el centro
+    spr = draw_mascot(spec.get("expresion", "neutral"), spec.get("pose", "idle"), mouth, blink, flip)
+    scale = float(spec.get("escala", 0.82))
+    pop = 1.0 + (0.12 * math.exp(-ts * 10) if changed else 0.0)
+    sw, sh = int(spr.width * scale * pop), int(spr.height * scale * pop)
+    spr = spr.resize((sw, sh), Image.BILINEAR)
+    bob = int(8 * math.sin(tg * 2.2))
+    x = {"left": 0.26, "center": 0.5}.get(side, 0.74) * w - sw / 2
+    y = h - sh - 30 + bob
+    img.paste(spr, (int(x), int(y)), spr)
+
+
 def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colors: dict,
                   w: int = 1080, h: int = 1920, fps: int = 30, logger=None,
-                  punches: list[float] | None = None) -> Path:
+                  punches: list[float] | None = None, voice_env=None) -> Path:
+    """`voice_env`: nivel de voz 0-1 por frame (para mover la boca de la mascota)."""
     """`punches`: tiempos (s) de palabras enfatizadas -> golpe de zoom extra de la cámara."""
     punches = sorted(punches or [])
     out = Path(out)
@@ -243,6 +265,13 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
                     cx = int(w * sx + 10 * math.sin(ts * 1.7))
                     cy = int(h * sc.sticker_y + 16 * math.sin(ts * 2.6 + 1))
                     img.paste(spr, (cx - spr.width // 2, cy - spr.height // 2), spr)
+
+            if sc.mascot:
+                lvl = float(voice_env[min(f0 + k, len(voice_env) - 1)]) if voice_env is not None and len(voice_env) else 0.0
+                prev = scenes[si - 1].mascot if si > 0 else None
+                changed = not prev or (prev.get("pose"), prev.get("expresion")) != (sc.mascot.get("pose"),
+                                                                                    sc.mascot.get("expresion"))
+                _paste_mascot(img, sc.mascot, (f0 + k) / fps, ts, lvl, w, h, changed)
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.
             tg = (f0 + k) / fps

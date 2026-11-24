@@ -47,6 +47,55 @@ def _rel(project: Project, path) -> str:
     return str(p.relative_to(project.root)) if p.is_relative_to(project.root) else str(path)
 
 
+CARTOON_STYLE = ("flat 2D cartoon vector illustration background, thick dark outlines, flat colors, simple shapes, "
+                 "animated explainer show style, empty scene, no people, no characters, no text, vertical composition")
+
+
+def _cartoon_bg(project: Project, fondo: str, log_fn):
+    """Fondo de caricatura: IA (mismo texto = mismo dibujo, para continuidad) + filtro de caricatura."""
+    import hashlib
+
+    import cv2
+    import numpy as np
+
+    from .assets.ai_images import ai_image
+
+    seed = int(hashlib.md5(fondo.lower().encode()).hexdigest()[:6], 16) % 100000
+    img = ai_image(f"{fondo}, {CARTOON_STYLE}", project.root / "assets" / "ia", seed=seed, log_fn=log_fn)
+    if not img:
+        return None
+    out = img.with_name(img.stem + "_toon.jpg")
+    if not out.exists():
+        a = cv2.imread(str(img))
+        for _ in range(2):  # colores planos
+            a = cv2.bilateralFilter(a, 9, 60, 60)
+        a = (a // 24) * 24 + 12  # posterizar
+        g = cv2.medianBlur(cv2.cvtColor(a, cv2.COLOR_BGR2GRAY), 7)
+        edges = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 6)
+        a = cv2.bitwise_and(a, a, mask=edges)
+        a = cv2.convertScaleAbs(a, alpha=1.12, beta=6)  # más vivos
+        cv2.imwrite(str(out), a, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return out
+
+
+def _voice_envelope(wav, total: float, fps: int):
+    """Nivel de voz 0-1 por frame (para la boca de la mascota)."""
+    import numpy as np
+    import soundfile as sf
+
+    a, sr = sf.read(str(wav), dtype="float32")
+    if a.ndim > 1:
+        a = a.mean(axis=1)
+    n = int(total * fps)
+    hop = sr / fps
+    env = np.zeros(n, np.float32)
+    for f in range(n):
+        seg = a[int(f * hop):int((f + 1) * hop)]
+        env[f] = float(np.sqrt((seg ** 2).mean())) if len(seg) else 0.0
+    peak = np.percentile(env[env > 0], 95) if (env > 0).any() else 1.0
+    return np.clip(env / (peak or 1.0), 0, 1)
+
+
 def _fresh(item, uses: dict) -> bool:
     n = uses.get(item.path, 0)
     return n == 0 or (item.kind == "video" and n < 2)
@@ -165,6 +214,21 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
         prev_item, origen = None, "animado"
+        if script.get("estilo") == "cartoon" and ln.get("fondo"):  # caricatura con la mascota
+            img = _cartoon_bg(project, ln["fondo"], _log)
+            nparts = 2 if (e - s) > 4.2 else 1
+            for k in range(nparts):
+                t0, t1 = s + (e - s) * k / nparts, s + (e - s) * (k + 1) / nparts
+                masc = dict(ln.get("mascota") or {"expresion": "neutral", "pose": "explain"})
+                if k == 1:  # segunda toma: otra pose para que haya movimiento
+                    masc["pose"] = {"idle": "explain", "explain": "point", "point": "explain"}.get(masc.get("pose"), "idle")
+                tr = "cut" if i == 0 and k == 0 else ("whip" if k == 0 else "cut")
+                scenes.append(MotionScene(t0, t1, str(img) if img else None, "photo" if img else None, None,
+                                          next(side), tr, mascot=masc))
+                if tr == "whip":
+                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
+            say(f"  línea {i + 1}: caricatura / {nparts} toma(s)")
+            continue
         if ln.get("doodle"):  # estilo pizarra: uno o varios dibujos que se trazan solos
             from .montage.doodle import render_doodle
 
@@ -254,13 +318,16 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
+    env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None
     video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger,
-                          punches=punches)
+                          punches=punches, voice_env=env)
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
-    if script.get("estilo") in ("doodle", "neon"):
-        sub_style = "doodle" if script["estilo"] == "doodle" else "foco"
+    if script.get("estilo") in ("doodle", "neon", "cartoon"):
+        sub_style = {"doodle": "doodle", "neon": "foco", "cartoon": "cartoon"}[script["estilo"]]
     builder, cfg = brand_builder(project, sub_style)
+    _, _hf = project.font("gancho")
+    builder.add_style("Palabra", _hf, 210, "#FFFFFF", outline_color="#1E1B2E", outline=14, shadow=6)
     if script.get("estilo") == "doodle":  # marca de agua en tinta sobre el papel
         from .subtitles.ass import hex_to_ass
 
@@ -272,6 +339,10 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
         if i == 0 and hook:
             continue  # en la primera escena manda el gancho
+        if ln.get("palabra"):  # palabra clave gigante arriba (estilo ArkoExplica)
+            builder.add_text(ln["palabra"].upper(), s + 0.05, e, "Palabra", 0.5, 0.13,
+                             fx="\\fscx40\\fscy40\\t(0,120,\\fscx110\\fscy110)\\t(120,200,\\fscx100\\fscy100)",
+                             layer=15)
         if ln.get("card") and not ln.get("anim") and not ln.get("doodle"):
             add_headline(builder, ln["card"], s + 0.05, e, i)
         if ln.get("sfx") in sfx:

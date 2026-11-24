@@ -1,0 +1,41 @@
+{
+  "id": "facts_onions_cartoon",
+  "tema": "Why do onions make you cry?",
+  "categoria": "science",
+  "estilo": "cartoon",
+  "hooks": [
+    {"tipo": "brecha_curiosidad", "pantalla": "Why do onions make you cry?", "voz": "Why do onions make you cry?"},
+    {"tipo": "contradiccion", "pantalla": "You're not sad. Your onion is attacking you", "voz": "You're not sad. Your onion is attacking you."},
+    {"tipo": "riesgo_perdida", "pantalla": "Stop cutting onions like this", "voz": "Stop cutting onions like this."}
+  ],
+  "hook": {"tipo": "brecha_curiosidad", "pantalla": "Why do onions make you cry?", "voz": "Why do onions make you cry?"},
+  "lines": [
+    {"text": "Why do onions make you *cry*? You're not sad. Your onion is *attacking* you.",
+     "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
+     "mascota": {"expresion": "worried", "pose": "shrug", "lado": "right"}},
+    {"text": "When you cut it, you break tiny *cells*, and two chemicals inside them *mix*.",
+     "fondo": "close up of a wooden cutting board with a sliced onion and a kitchen knife",
+     "mascota": {"expresion": "thinking", "pose": "explain", "lado": "left"}, "palabra": "Cells"},
+    {"text": "Wait for it. That mix turns into a *gas* that floats up, straight into your eyes.",
+     "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
+     "mascota": {"expresion": "surprised", "pose": "hands_up", "lado": "right"}, "palabra": "Gas"},
+    {"text": "But here's the crazy part: your eyes feel the sting, so they *flood with tears* to wash it out.",
+     "fondo": "a bathroom mirror and sink, cartoon style",
+     "mascota": {"expresion": "scared", "pose": "explain", "lado": "left"}, "palabra": "Tears"},
+    {"text": "Want to stop it? Put the onion in the *fridge* for thirty minutes. Cold gas moves *slower*.",
+     "fondo": "an open fridge in a kitchen, cartoon style",
+     "mascota": {"expresion": "smug", "pose": "point", "lado": "left"}, "palabra": "Fridge"},
+    {"text": "It gets better: use a *sharp knife*. It crushes fewer cells, so less gas reaches you.",
+     "fondo": "close up of a wooden cutting board with a sliced onion and a kitchen knife",
+     "mascota": {"expresion": "happy", "pose": "explain", "lado": "right"}, "palabra": "Sharp knife"},
+    {"text": "Do you cry every time? *Comment* below, and send this to the friend who does. Because that's why onions make you cry.",
+     "fondo": "a cozy cartoon kitchen with a wooden cutting board and onions on the counter",
+     "mascota": {"expresion": "happy", "pose": "wave", "lado": "center"}}
+  ],
+  "fuentes": [
+    "Imai et al., Nature (2002) — 'An onion enzyme that makes the eyes water'",
+    "Library of Congress, Everyday Mysteries — 'Why does chopping an onion make you cry?'"
+  ],
+  "disparadores": ["curiosidad", "nostalgia"],
+  "cta": "share"
+}
