@@ -64,17 +64,18 @@ def _cartoon_bg(project: Project, fondo: str, log_fn):
     img = ai_image(f"{fondo}, {CARTOON_STYLE}", project.root / "assets" / "ia", seed=seed, log_fn=log_fn)
     if not img:
         return None
-    out = img.with_name(img.stem + "_toon.jpg")
+    out = img.with_name(img.stem + "_toon2.jpg")
     if not out.exists():
         a = cv2.imread(str(img))
-        for _ in range(2):  # colores planos
-            a = cv2.bilateralFilter(a, 9, 60, 60)
-        a = (a // 24) * 24 + 12  # posterizar
-        g = cv2.medianBlur(cv2.cvtColor(a, cv2.COLOR_BGR2GRAY), 7)
-        edges = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 6)
-        a = cv2.bitwise_and(a, a, mask=edges)
-        a = cv2.convertScaleAbs(a, alpha=1.12, beta=6)  # más vivos
-        cv2.imwrite(str(out), a, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        b = cv2.edgePreservingFilter(a, flags=1, sigma_s=60, sigma_r=0.45)  # colores planos, bordes nítidos
+        hsv = cv2.cvtColor(b, cv2.COLOR_BGR2HSV).astype(np.float32)
+        hsv[..., 1] *= 1.35                       # más saturado (caricatura)
+        hsv[..., 2] = hsv[..., 2] * 1.08 + 10     # más luminoso
+        b = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR)
+        g = cv2.cvtColor(b, cv2.COLOR_BGR2GRAY)
+        ed = cv2.dilate(cv2.Canny(cv2.GaussianBlur(g, (5, 5), 0), 60, 140), np.ones((2, 2), np.uint8))
+        b[ed > 0] = (40, 30, 35)                  # contornos finos
+        cv2.imwrite(str(out), b, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return out
 
 
@@ -224,7 +225,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                     masc["pose"] = {"idle": "explain", "explain": "point", "point": "explain"}.get(masc.get("pose"), "idle")
                 tr = "cut" if i == 0 and k == 0 else ("whip" if k == 0 else "cut")
                 scenes.append(MotionScene(t0, t1, str(img) if img else None, "photo" if img else None, None,
-                                          next(side), tr, mascot=masc))
+                                          next(side), tr, mascot=masc, mask=False))
                 if tr == "whip":
                     sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
             say(f"  línea {i + 1}: caricatura / {nparts} toma(s)")
