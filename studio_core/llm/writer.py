@@ -60,7 +60,8 @@ AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"
               "\"graficas\" for money, numbers and comparisons (use 'anim' blocks; broll for other lines); "
               "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line); "
               "\"cartoon\" for everyday 'why' questions, what-if stories and life situations told with the channel "
-              "mascot Masta (see CARTOON rules). "
+              "mascot Masta (see CARTOON rules); \"iso\" for home, measurements, safety and how-things-work topics "
+              "shown in one room (see ISO rules). "
               "Mix styles across the batch. Performance weights from real results (higher = performed better, "
               "use it more often when the topic allows): {pesos}.")
 CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"escena\": one of kitchen, bathroom, bedroom, "
@@ -77,6 +78,16 @@ CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"escena\"
                  "(thought bubble; \"burbuja\": emoji), saltar (jumps happily), temblar (shakes, scared), dormir "
                  "(Zzz). A character can arrive mid-line with \"entrada\": \"walk\" and \"aparece\": seconds. "
                  "Change expression/pose/action every line to keep it alive.")
+ISO_EXTRA = (" ISO rules (estilo \"iso\", an isometric diorama like a cel-shaded 3D explainer): add a script-level "
+             "\"mundo\" list with ONE scene: {{\"tipo\": \"cuarto\", \"ancho\": 14, \"fondo\": 14, \"alto\": 7}} plus "
+             "objects with x,y in 0-14 (walls are at x=0 and y=0; keep the area you want to show visible, nothing in "
+             "front of it): \"caja\" (x,y,w,d,h,color,\"madera\": true,\"abierta\": true,\"alfombra\": color), "
+             "\"refri\", \"lavadora\", \"mesa\", \"lampara\" (z), \"sprite\" (emoji, tam). Give objects a "
+             "\"nombre\". Every line has \"iso\": {{\"camara\": {{\"ver\": name or [x,y,z], \"zoom\": 0.4 wide - 1.4 close}}, "
+             "optional \"etiquetas\": [{{\"texto\": \"85 °F\", \"sub\": \"29 °C\", \"en\": name or [x,y,z], \"alto\": 1}}], "
+             "optional \"regla\": {{\"de\": [x,y,z], \"a\": [x,y,z]}}, optional \"mover\": [{{\"emoji\", \"de\", \"a\", "
+             "\"tam\"}}]}}. Start wide, glide close to each detail, end wide. Best for measurements, home, "
+             "safety, how-things-work topics.")
 NEON_EXTRA = (" VISUAL STYLE = NEON: same as doodle but set \"estilo\": \"neon\" (glowing lines on a starry dark "
               "background, like anatomy/space explainers). The FIRST icon of a drawing can be a dict "
               "{{\"n\": name, \"color\": \"#RRGGBB\"}} to glow in color (heart red, lungs blue, sun yellow). Add "
@@ -116,7 +127,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
             "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
-        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format()
+        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format()
     if estilo == "cartoon":
         extra += CARTOON_EXTRA.format().replace("CARTOON rules (estilo", "VISUAL STYLE = CARTOON: set \"estilo\": \"cartoon\". Rules (")
     if estilo == "neon":

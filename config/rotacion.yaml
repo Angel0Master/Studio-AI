@@ -26,6 +26,7 @@ pesos_estilo:            # se ajustan con los resultados (el reporte semanal pro
   doodle: 1.0
   neon: 1.0
   cartoon: 1.0
+  iso: 1.0
 
 doodle_cada:              # 1 de cada N videos dibujados: mitad pizarra (monitos de palitos) y mitad neón (estilo anatomía/espacio)
   facts: 2

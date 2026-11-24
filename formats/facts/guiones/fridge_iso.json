@@ -1,54 +1,325 @@
 {
-  "id": "facts_fridge_iso",
-  "tema": "Why your fridge needs space behind it",
-  "categoria": "home",
-  "estilo": "iso",
-  "mundo": [
-    {"tipo": "cuarto", "ancho": 14, "fondo": 14, "alto": 7, "piso": "#E6E1D8", "pared": "#D6E6F0"},
-    {"tipo": "refri", "x": 0.4, "y": 3.0, "w": 2, "d": 2, "h": 5, "nombre": "fridge"},
-    {"tipo": "caja", "x": 0.2, "y": 5.4, "w": 2.2, "d": 4.5, "h": 2.4, "color": "#5BC0BE", "nombre": "counter"},
-    {"tipo": "caja", "x": 0.2, "y": 5.4, "w": 2.2, "d": 4.5, "h": 0.2, "z": 2.4, "color": "#C98B55"},
-    {"tipo": "mesa", "x": 6.5, "y": 6, "w": 3, "d": 2, "h": 2.5, "nombre": "table"},
-    {"tipo": "lampara", "x": 8, "y": 7, "z": 4},
-    {"tipo": "sprite", "emoji": "🐱", "x": 5.5, "y": 10, "tam": 1.3},
-    {"tipo": "sprite", "emoji": "🍎", "x": 7.6, "y": 6.9, "z": 2.75, "tam": 0.7},
-    {"tipo": "sprite", "emoji": "🥛", "x": 8.4, "y": 6.6, "z": 2.75, "tam": 0.7}
-  ],
-  "hooks": [
-    {"tipo": "brecha_curiosidad", "pantalla": "Your fridge is secretly heating your kitchen", "voz": "Your fridge is secretly heating your kitchen."},
-    {"tipo": "riesgo_perdida", "pantalla": "Stop pushing your fridge against the wall", "voz": "Stop pushing your fridge against the wall."},
-    {"tipo": "numero_especifico", "pantalla": "1 inch that lowers your power bill", "voz": "One inch that lowers your power bill."}
-  ],
-  "hook": {"tipo": "brecha_curiosidad", "pantalla": "Your fridge is secretly heating your kitchen", "voz": "Your fridge is secretly heating your kitchen."},
-  "lines": [
-    {"text": "Your fridge is secretly *heating* your kitchen. And if it's pushed against the wall, you're *paying* for it. Want to know why?",
-     "iso": {"camara": {"ver": [6, 6, 1], "zoom": 0.42}}},
-    {"text": "Inside, it keeps your food at *forty degrees* Fahrenheit, about four Celsius, or colder.",
-     "iso": {"camara": {"ver": "fridge", "zoom": 0.85}, "etiquetas": [{"texto": "40 °F", "sub": "4 °C", "en": "fridge", "alto": 0.6}]}},
-    {"text": "But here's the crazy part: that heat doesn't disappear. It gets pushed out through *coils* in the back.",
-     "iso": {"camara": {"ver": [0.6, 4, 2.5], "zoom": 0.95},
-             "mover": [{"emoji": "🔥", "de": [0.3, 4.0, 0.5], "a": [0.3, 4.0, 5.5], "tam": 0.9},
-                       {"emoji": "🔥", "de": [0.3, 3.4, 0.2], "a": [0.3, 3.4, 4.8], "tam": 0.7}]}},
-    {"text": "And that's not even the worst. Push it against the wall, and that heat gets *trapped*. The motor works harder, and your bill goes up.",
-     "iso": {"camara": {"ver": "fridge", "zoom": 0.75},
-             "etiquetas": [{"texto": "Works harder", "en": "fridge", "alto": 0.6}],
-             "mover": [{"emoji": "💸", "de": [2.6, 4.0, 4.0], "a": [2.6, 4.0, 7.0], "tam": 0.9}]}},
-    {"text": "Here's the fix: leave about *an inch* of space behind it, roughly two and a half centimeters. Check your manual.",
-     "iso": {"camara": {"ver": [0.4, 4, 1.5], "zoom": 1.25},
-             "regla": {"de": [0.0, 4.6, 0.3], "a": [0.4, 4.6, 0.3]},
-             "etiquetas": [{"texto": "1 in", "sub": "2.5 cm", "en": [0.2, 4.6, 0.3], "alto": 1.2}]}},
-    {"text": "And wait for it: *vacuum* those coils once or twice a year.",
-     "iso": {"camara": {"ver": [0.8, 4.5, 1.5], "zoom": 0.9},
-             "mover": [{"emoji": "🧹", "de": [3.2, 6.0, 0], "a": [2.8, 4.2, 0], "tam": 1.3}]}},
-    {"text": "Send this to someone whose fridge is glued to the wall. *Comment* if yours is. Because your fridge is secretly heating your kitchen.",
-     "iso": {"camara": {"ver": [6, 6, 1], "zoom": 0.45},
-             "mover": [{"emoji": "🐱", "de": [5.5, 10, 0], "a": [8, 9, 0], "tam": 1.3}]}}
-  ],
-  "fuentes": [
-    "U.S. FDA — 'Are You Storing Food Safely?' (refrigerator at 40 °F / 4 °C or below)",
-    "ENERGY STAR — Refrigerator tips: leave space for air circulation and clean the condenser coils",
-    "Recommended clearance varies by model: check your refrigerator's installation manual"
-  ],
-  "disparadores": ["curiosidad", "sorpresa"],
-  "cta": "share + comment"
+ "id": "facts_fridge_iso",
+ "tema": "Why your fridge needs space behind it",
+ "categoria": "home",
+ "estilo": "iso",
+ "mundo": [
+  {
+   "tipo": "cuarto",
+   "ancho": 14,
+   "fondo": 14,
+   "alto": 7,
+   "piso": "#E6E1D8",
+   "pared": "#D6E6F0"
+  },
+  {
+   "tipo": "refri",
+   "x": 3.0,
+   "y": 0.6,
+   "w": 2,
+   "d": 2,
+   "h": 5,
+   "nombre": "fridge"
+  },
+  {
+   "tipo": "caja",
+   "x": 0.2,
+   "y": 5.0,
+   "w": 2.2,
+   "d": 4.5,
+   "h": 2.4,
+   "color": "#5BC0BE",
+   "nombre": "counter"
+  },
+  {
+   "tipo": "caja",
+   "x": 0.2,
+   "y": 5.0,
+   "w": 2.2,
+   "d": 4.5,
+   "h": 0.2,
+   "z": 2.4,
+   "color": "#C98B55"
+  },
+  {
+   "tipo": "mesa",
+   "x": 7,
+   "y": 7,
+   "w": 3,
+   "d": 2,
+   "h": 2.5,
+   "nombre": "table"
+  },
+  {
+   "tipo": "lampara",
+   "x": 8.5,
+   "y": 8,
+   "z": 4
+  },
+  {
+   "tipo": "sprite",
+   "emoji": "🐱",
+   "x": 4.5,
+   "y": 10,
+   "tam": 1.3
+  },
+  {
+   "tipo": "sprite",
+   "emoji": "🍎",
+   "x": 8.1,
+   "y": 7.9,
+   "z": 2.75,
+   "tam": 0.7
+  },
+  {
+   "tipo": "sprite",
+   "emoji": "🥛",
+   "x": 8.9,
+   "y": 7.6,
+   "z": 2.75,
+   "tam": 0.7
+  },
+  {
+   "tipo": "sprite",
+   "emoji": "🪴",
+   "x": 1.2,
+   "y": 9.0,
+   "z": 2.6,
+   "tam": 1.0
+  }
+ ],
+ "hooks": [
+  {
+   "tipo": "brecha_curiosidad",
+   "pantalla": "Your fridge is secretly heating your kitchen",
+   "voz": "Your fridge is secretly heating your kitchen."
+  },
+  {
+   "tipo": "riesgo_perdida",
+   "pantalla": "Stop pushing your fridge against the wall",
+   "voz": "Stop pushing your fridge against the wall."
+  },
+  {
+   "tipo": "numero_especifico",
+   "pantalla": "1 inch that lowers your power bill",
+   "voz": "One inch that lowers your power bill."
+  }
+ ],
+ "hook": {
+  "tipo": "brecha_curiosidad",
+  "pantalla": "Your fridge is secretly heating your kitchen",
+  "voz": "Your fridge is secretly heating your kitchen."
+ },
+ "lines": [
+  {
+   "text": "Your fridge is secretly *heating* your kitchen. And if it's pushed against the wall, you're *paying* for it. Want to know why?",
+   "iso": {
+    "camara": {
+     "ver": [
+      6,
+      5,
+      1
+     ],
+     "zoom": 0.42
+    }
+   }
+  },
+  {
+   "text": "Inside, it keeps your food at *forty degrees* Fahrenheit, about four Celsius, or colder.",
+   "iso": {
+    "camara": {
+     "ver": "fridge",
+     "zoom": 0.8
+    },
+    "etiquetas": [
+     {
+      "texto": "40 °F",
+      "sub": "4 °C",
+      "en": "fridge",
+      "alto": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "text": "But here's the crazy part: that heat doesn't disappear. It gets pushed out through *coils* in the back.",
+   "iso": {
+    "camara": {
+     "ver": [
+      5,
+      0.6,
+      2.6
+     ],
+     "zoom": 0.95
+    },
+    "mover": [
+     {
+      "emoji": "🔥",
+      "de": [
+       5.25,
+       0.3,
+       0.4
+      ],
+      "a": [
+       5.25,
+       0.3,
+       5.6
+      ],
+      "tam": 0.9
+     },
+     {
+      "emoji": "🔥",
+      "de": [
+       5.25,
+       0.3,
+       -0.6
+      ],
+      "a": [
+       5.25,
+       0.3,
+       4.6
+      ],
+      "tam": 0.7
+     }
+    ]
+   }
+  },
+  {
+   "text": "And that's not even the worst. Push it against the wall, and that heat gets *trapped*. The motor works harder, and your bill goes up.",
+   "iso": {
+    "camara": {
+     "ver": "fridge",
+     "zoom": 0.72
+    },
+    "etiquetas": [
+     {
+      "texto": "Works harder",
+      "en": "fridge",
+      "alto": 0.6
+     }
+    ],
+    "mover": [
+     {
+      "emoji": "💸",
+      "de": [
+       5.3,
+       1.6,
+       4.0
+      ],
+      "a": [
+       5.3,
+       1.6,
+       7.0
+      ],
+      "tam": 0.9
+     }
+    ]
+   }
+  },
+  {
+   "text": "Here's the fix: leave about *an inch* of space behind it, roughly two and a half centimeters. Check your manual.",
+   "iso": {
+    "camara": {
+     "ver": [
+      5.0,
+      0.4,
+      1.0
+     ],
+     "zoom": 1.35
+    },
+    "regla": {
+     "de": [
+      5.08,
+      0.0,
+      0.4
+     ],
+     "a": [
+      5.08,
+      0.6,
+      0.4
+     ]
+    },
+    "etiquetas": [
+     {
+      "texto": "1 in",
+      "sub": "2.5 cm",
+      "en": [
+       5.08,
+       0.3,
+       0.4
+      ],
+      "alto": 1.3
+     }
+    ]
+   }
+  },
+  {
+   "text": "And wait for it: *vacuum* those coils once or twice a year.",
+   "iso": {
+    "camara": {
+     "ver": [
+      5.2,
+      1.0,
+      1.2
+     ],
+     "zoom": 0.95
+    },
+    "mover": [
+     {
+      "emoji": "🧹",
+      "de": [
+       6.4,
+       3.5,
+       0
+      ],
+      "a": [
+       5.4,
+       0.5,
+       0
+      ],
+      "tam": 1.3
+     }
+    ]
+   }
+  },
+  {
+   "text": "Send this to someone whose fridge is glued to the wall. *Comment* if yours is. Because your fridge is secretly heating your kitchen.",
+   "iso": {
+    "camara": {
+     "ver": [
+      6,
+      5,
+      1
+     ],
+     "zoom": 0.45
+    },
+    "mover": [
+     {
+      "emoji": "🐱",
+      "de": [
+       4.5,
+       10,
+       0
+      ],
+      "a": [
+       7.5,
+       9.5,
+       0
+      ],
+      "tam": 1.3
+     }
+    ]
+   }
+  }
+ ],
+ "fuentes": [
+  "U.S. FDA — 'Are You Storing Food Safely?' (refrigerator at 40 °F / 4 °C or below)",
+  "ENERGY STAR — Refrigerator tips: leave space for air circulation and clean the condenser coils",
+  "Recommended clearance varies by model: check your refrigerator's installation manual"
+ ],
+ "disparadores": [
+  "curiosidad",
+  "sorpresa"
+ ],
+ "cta": "share + comment"
 }
