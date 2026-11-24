@@ -58,9 +58,19 @@ AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"
               "\"neon\" for the human body, space, science, energy, anything 'inside' something; "
               "\"doodle\" for why/how explanations, habits, psychology, history stories, everyday life; "
               "\"graficas\" for money, numbers and comparisons (use 'anim' blocks; broll for other lines); "
-              "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line). "
+              "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line); "
+              "\"cartoon\" for everyday 'why' questions, what-if stories and life situations told with the channel "
+              "mascot Masta (see CARTOON rules). "
               "Mix styles across the batch. Performance weights from real results (higher = performed better, "
               "use it more often when the topic allows): {pesos}.")
+CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"fondo\" (a concrete empty place to draw, "
+                 "e.g. 'a cozy kitchen with onions on the counter'; REUSE the exact same text when the scene returns), "
+                 "\"mascota\" = {{\"expresion\": one of neutral/happy/surprised/thinking/worried/smug/scared, "
+                 "\"pose\": one of idle/point/wave/shrug/think/hands_up/explain, \"lado\": left/right/center, "
+                 "optional \"objeto\": one emoji the mascot holds}} or a LIST of up to 3 such characters "
+                 "(friends use \"paleta\": rojo/verde/azul/morado) with \"habla\": index of who talks, "
+                 "optional \"palabra\": 1-2 word giant keyword, optional \"lupa\": {{\"emoji\": one emoji}} "
+                 "to zoom on a detail. Change expression/pose every line to keep it alive.")
 NEON_EXTRA = (" VISUAL STYLE = NEON: same as doodle but set \"estilo\": \"neon\" (glowing lines on a starry dark "
               "background, like anatomy/space explainers). The FIRST icon of a drawing can be a dict "
               "{{\"n\": name, \"color\": \"#RRGGBB\"}} to glow in color (heart red, lungs blue, sun yellow). Add "
@@ -100,7 +110,9 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
             "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
-        extra += NEON_EXTRA.format()
+        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format()
+    if estilo == "cartoon":
+        extra += CARTOON_EXTRA.format().replace("CARTOON rules (estilo", "VISUAL STYLE = CARTOON: set \"estilo\": \"cartoon\". Rules (")
     if estilo == "neon":
         from ..montage.doodle import POSES, icon_names
 

@@ -36,6 +36,15 @@ ARMS = {
 }
 
 
+PALETTES = {  # amigos de Masta (mismo diseño, otros colores)
+    "masta": ("#FFD60A", "#1B2350", "#2C3A7A", "#FFD60A", "#FF5A5F"),
+    "rojo": ("#FF8A80", "#5B1A2B", "#7A2A3E", "#FFD60A", "#2EE6A6"),
+    "verde": ("#7CE0A3", "#1F4D3A", "#2E6B52", "#FFFFFF", "#FFD60A"),
+    "azul": ("#8EC5FF", "#2A2E6E", "#3B4290", "#FFD60A", "#FF5A5F"),
+    "morado": ("#C9A7FF", "#3A1F5C", "#4E2C7A", "#2EE6A6", "#FFD60A"),
+}
+
+
 def _line(d, p0, p1, w, color=OUT):
     d.line([p0, p1], fill=color, width=w)
     r = w / 2
@@ -43,9 +52,11 @@ def _line(d, p0, p1, w, color=OUT):
         d.ellipse([x - r, y - r, x + r, y + r], fill=color)
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=1024)
 def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink: bool = False,
-                flip: bool = False) -> Image.Image:
+                flip: bool = False, palette: str = "masta", step: int = -1) -> Image.Image:
+    """step: -1 quieto; 0/1 = fases de caminata (piernas alternadas)."""
+    HEAD, HOOD, HOOD_HI, BOLT, ANT = PALETTES.get(palette, PALETTES["masta"])
     s = SS
     img = Image.new("RGBA", (W * s, H * s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -56,9 +67,10 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
     hip_y = (610 + OY) * s
     for dx in (-48, 48):
         x = cx + dx * s
-        _line(d, (x, hip_y), (x + dx * 0.15 * s, (800 + OY) * s), 15 * s)
+        swing = 0 if step < 0 else (38 if (step == 0) == (dx < 0) else -38)
+        _line(d, (x, hip_y), (x + dx * 0.15 * s + swing * s, (800 + OY) * s), 15 * s)
         # zapato
-        sx = x + dx * 0.15 * s
+        sx = x + dx * 0.15 * s + swing * s
         d.rounded_rectangle([sx - 40 * s, (790 + OY) * s, sx + 40 * s, (830 + OY) * s], radius=18 * s, fill=SHOE, outline=OUT,
                             width=ow)
 
@@ -98,10 +110,10 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
     hr = 165 * s
     hy0 = (235 + OY) * s
     d.ellipse([cx - hr, hy0 - hr, cx + hr, hy0 + hr], fill=HEAD, outline=OUT, width=ow)
-    d.ellipse([cx - hr + 25 * s, hy0 - hr + 20 * s, cx - 20 * s, hy0 - 30 * s], fill="#FFE45C")  # brillo
+    d.ellipse([cx - hr + 25 * s, hy0 - hr + 20 * s, cx - 20 * s, hy0 - 30 * s], fill=_lighter(HEAD))  # brillo
     # antena (cerebrito)
     _line(d, (cx + 40 * s, hy0 - hr + 5 * s), (cx + 70 * s, hy0 - hr - 55 * s), 10 * s)
-    d.ellipse([cx + 52 * s, hy0 - hr - 92 * s, cx + 106 * s, hy0 - hr - 38 * s], fill="#FF5A5F", outline=OUT, width=7 * s)
+    d.ellipse([cx + 52 * s, hy0 - hr - 92 * s, cx + 106 * s, hy0 - hr - 38 * s], fill=ANT, outline=OUT, width=7 * s)
 
     # --- ojos
     ey = hy0 - 10 * s
@@ -119,7 +131,7 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
         d.ellipse([px - pr * 0.25 - 6 * s, py - pr * 0.6, px + pr * 0.25 - 2 * s, py - pr * 0.1], fill="#FFFFFF")
         # párpado para "smug" / "worried"
         if expr in ("smug",):
-            d.rectangle([ex - rx - 3 * s, ey - ry - 3 * s, ex + rx + 3 * s, ey - 8 * s], fill=HEAD)
+            d.rectangle([ex - rx - 3 * s, ey - ry - 3 * s, ex + rx + 3 * s, ey - 8 * s], fill=HEAD)  # párpado
             _line(d, (ex - rx + 4 * s, ey - 8 * s), (ex + rx - 4 * s, ey - 8 * s), 8 * s)
 
     # --- cejas
@@ -152,6 +164,23 @@ def draw_mascot(expr: str = "neutral", pose: str = "idle", mouth: int = 0, blink
 
     out = img.resize((W, H), Image.LANCZOS)
     return out.transpose(Image.FLIP_LEFT_RIGHT) if flip else out
+
+
+def hand_position(pose: str, flip: bool = False) -> tuple[float, float]:
+    """Posición (px, en el sprite final) de la mano que sostiene objetos (la de afuera)."""
+    (la, le), (ra, re) = ARMS.get(pose, ARMS["idle"])
+    cx = W / 2
+    sx, sh_y = cx + 92, 440 + OY
+    a, e = math.radians(ra), math.radians(ra + re)
+    hx = sx + math.sin(a) * 95 + math.sin(e) * 85
+    hy = sh_y + math.cos(a) * 95 + math.cos(e) * 85
+    return (W - hx if flip else hx), hy
+
+
+def _lighter(hex_color: str) -> str:
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return "#%02X%02X%02X" % tuple(min(255, int(c + (255 - c) * 0.45)) for c in (r, g, b))
 
 
 EXPRESSIONS = ["neutral", "happy", "surprised", "thinking", "worried", "smug", "scared"]

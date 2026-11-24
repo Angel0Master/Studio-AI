@@ -46,7 +46,8 @@ class MotionScene:
     sticker_size: int = 260
     dim: float = 0.0               # oscurecer el fondo extra (0-1), p. ej. para el quiz
     mask: bool = True              # False = sin oscurecer (animaciones Manim que ya traen su diseño)
-    mascot: dict | None = None     # {"expresion": "happy", "pose": "point", "lado": "right"} (estilo caricatura)
+    mascot: dict | list | None = None  # personaje(s): {"expresion","pose","lado","paleta","objeto","entrada","habla"}
+    lupa: dict | None = None       # {"zoom": [x, y]} o {"_png": ruta}, posición x/y opcional
 
 
 def _rgb(h: str):
@@ -186,22 +187,72 @@ def _ease_out_back(x: float) -> float:
 
 def _paste_mascot(img: Image.Image, spec: dict, tg: float, ts: float, voice_level: float, w: int, h: int,
                   changed: bool) -> None:
-    """Dibuja a la mascota: boca según la voz, parpadeo, balanceo y saltito al cambiar de pose."""
-    from .mascot import draw_mascot
+    """Dibuja a un personaje: boca según la voz (si habla), parpadeo, balanceo, saltito al cambiar,
+    entrada caminando y un objeto en la mano."""
+    from .mascot import W as MW, draw_mascot, hand_position
 
-    mouth = 0 if voice_level < 0.18 else (1 if voice_level < 0.45 else 2)
-    blink = (tg % 3.3) < 0.1
+    speaks = spec.get("habla", True)
+    mouth = 0 if (not speaks or voice_level < 0.18) else (1 if voice_level < 0.45 else 2)
+    seed = hash(spec.get("paleta", "masta")) % 7
+    blink = ((tg + seed * 0.37) % 3.3) < 0.1
     side = spec.get("lado", "right")
     flip = side == "left"  # mira hacia el centro
-    spr = draw_mascot(spec.get("expresion", "neutral"), spec.get("pose", "idle"), mouth, blink, flip)
+    tx = {"left": 0.26, "center": 0.5, "far_left": 0.16, "far_right": 0.84}.get(side, 0.74) * w
     scale = float(spec.get("escala", 0.82))
-    pop = 1.0 + (0.12 * math.exp(-ts * 10) if changed else 0.0)
-    sw, sh = int(spr.width * scale * pop), int(spr.height * scale * pop)
+    walking = spec.get("entrada") == "walk" and ts < 0.9
+    step = int(ts / 0.15) % 2 if walking else -1
+    pose = "idle" if walking else spec.get("pose", "idle")
+    spr = draw_mascot(spec.get("expresion", "neutral"), pose, mouth, blink, flip, spec.get("paleta", "masta"), step)
+    pop = 1.0 + (0.12 * math.exp(-ts * 10) if changed and not spec.get("entrada") else 0.0)
+    k = scale * pop
+    sw, sh = int(spr.width * k), int(spr.height * k)
     spr = spr.resize((sw, sh), Image.BILINEAR)
-    bob = int(8 * math.sin(tg * 2.2))
-    x = {"left": 0.26, "center": 0.5}.get(side, 0.74) * w - sw / 2
-    y = h - sh - 30 + bob
+    bob = int((14 * abs(math.sin(ts * 21)) if walking else 8 * math.sin(tg * 2.2 + seed)))
+    x = tx - sw / 2
+    if walking:  # entra desde el borde más cercano
+        start = -sw if tx < w / 2 else w
+        q = min(1.0, ts / 0.9)
+        x = start + (x - start) * (1 - (1 - q) ** 2)
+    y = h - sh - 30 - bob
     img.paste(spr, (int(x), int(y)), spr)
+    prop = spec.get("_objeto_png")
+    if prop and not walking:
+        hx, hy = hand_position(pose, flip)
+        o = Image.open(prop).convert("RGBA")
+        size = int(190 * scale)
+        o = o.resize((size, size), Image.BILINEAR).rotate(-12 if not flip else 12, Image.BILINEAR, expand=True)
+        img.paste(o, (int(x + hx * k - o.width / 2), int(y + hy * k - o.height * 0.75)), o)
+
+
+def _paste_lupa(img: Image.Image, spec: dict, ts: float, w: int, h: int) -> None:
+    """Lupa de detalle (estilo ArkoExplica): círculo con zoom a una zona o con un objeto grande."""
+    from PIL import ImageDraw
+
+    t = ts - float(spec.get("desde", 0.35))
+    if t <= 0:
+        return
+    k = min(1.0, _ease_out_back(min(t / 0.35, 1.0)))
+    r = int(w * float(spec.get("tam", 0.17)) * k)
+    if r < 8:
+        return
+    cx, cy = int(w * spec.get("x", 0.5)), int(h * spec.get("y", 0.265))
+    inner = Image.new("RGBA", (2 * r, 2 * r), (245, 245, 240, 255))
+    if spec.get("zoom"):
+        zx, zy = spec["zoom"]
+        zr = int(r / float(spec.get("aumento", 2.4)))
+        box = (int(zx * w) - zr, int(zy * h) - zr, int(zx * w) + zr, int(zy * h) + zr)
+        inner = img.crop(box).resize((2 * r, 2 * r), Image.BILINEAR).convert("RGBA")
+    elif spec.get("_png"):
+        o = Image.open(spec["_png"]).convert("RGBA").resize((int(1.4 * r), int(1.4 * r)), Image.BILINEAR)
+        inner.paste(o, (int(0.3 * r), int(0.3 * r)), o)
+    m = Image.new("L", (2 * r, 2 * r), 0)
+    ImageDraw.Draw(m).ellipse([0, 0, 2 * r - 1, 2 * r - 1], fill=255)
+    d = ImageDraw.Draw(img)
+    hx, hy = cx + int(r * 0.75), cy + int(r * 0.75)
+    d.line([(hx, hy), (hx + int(r * 0.55), hy + int(r * 0.55))], fill=(30, 27, 46), width=max(6, r // 7))
+    img.paste(inner, (cx - r, cy - r), m)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(30, 27, 46), width=max(6, r // 12))
+    d.ellipse([cx - r + 8, cy - r + 8, cx + r - 8, cy + r - 8], outline=(255, 255, 255), width=max(4, r // 18))
 
 
 def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colors: dict,
@@ -268,10 +319,15 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
 
             if sc.mascot:
                 lvl = float(voice_env[min(f0 + k, len(voice_env) - 1)]) if voice_env is not None and len(voice_env) else 0.0
+                chars = sc.mascot if isinstance(sc.mascot, list) else [sc.mascot]
                 prev = scenes[si - 1].mascot if si > 0 else None
-                changed = not prev or (prev.get("pose"), prev.get("expresion")) != (sc.mascot.get("pose"),
-                                                                                    sc.mascot.get("expresion"))
-                _paste_mascot(img, sc.mascot, (f0 + k) / fps, ts, lvl, w, h, changed)
+                prev = prev if isinstance(prev, list) else ([prev] if prev else [])
+                for ci, ch in enumerate(chars):
+                    pv = prev[ci] if ci < len(prev) else None
+                    changed = not pv or (pv.get("pose"), pv.get("expresion")) != (ch.get("pose"), ch.get("expresion"))
+                    _paste_mascot(img, ch, (f0 + k) / fps, ts, lvl, w, h, changed)
+            if sc.lupa:
+                _paste_lupa(img, sc.lupa, ts, w, h)
 
             # Cámara: golpe de zoom + sacudida al inicio, empuje lento después.
             tg = (f0 + k) / fps

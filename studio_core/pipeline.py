@@ -218,14 +218,30 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         if script.get("estilo") == "cartoon" and ln.get("fondo"):  # caricatura con la mascota
             img = _cartoon_bg(project, ln["fondo"], _log)
             nparts = 2 if (e - s) > 4.2 else 1
+            raw = ln.get("mascota") or {"expresion": "neutral", "pose": "explain"}
+            chars = [dict(c) for c in (raw if isinstance(raw, list) else [raw])]
+            habla = ln.get("habla", 0)  # índice del personaje que habla (None = narrador fuera de cuadro)
+            for ci, c in enumerate(chars):
+                c.setdefault("habla", habla is not None and ci == habla)
+                if c.get("objeto"):  # objeto en la mano (emoji de caricatura)
+                    c["_objeto_png"] = str(emoji_png(c["objeto"], emoji_dir, _log) or "") or None
+                if i > 0 and lines[i - 1].get("fondo") != ln.get("fondo") and c.get("entrada") is None and ci == 0:
+                    c["entrada"] = "walk"  # escenario nuevo: el personaje entra caminando
+            lupa = dict(ln["lupa"]) if ln.get("lupa") else None
+            if lupa and lupa.get("emoji"):
+                lupa["_png"] = str(emoji_png(lupa["emoji"], emoji_dir, _log) or "") or None
             for k in range(nparts):
                 t0, t1 = s + (e - s) * k / nparts, s + (e - s) * (k + 1) / nparts
-                masc = dict(ln.get("mascota") or {"expresion": "neutral", "pose": "explain"})
+                take = [dict(c) for c in chars]
                 if k == 1:  # segunda toma: otra pose para que haya movimiento
-                    masc["pose"] = {"idle": "explain", "explain": "point", "point": "explain"}.get(masc.get("pose"), "idle")
+                    take[0]["pose"] = {"idle": "explain", "explain": "point", "point": "explain"}.get(
+                        take[0].get("pose"), "idle")
+                    for c in take:
+                        c.pop("entrada", None)
                 tr = "cut" if i == 0 and k == 0 else ("whip" if k == 0 else "cut")
                 scenes.append(MotionScene(t0, t1, str(img) if img else None, "photo" if img else None, None,
-                                          next(side), tr, mascot=masc, mask=False))
+                                          next(side), tr, mascot=take, mask=False,
+                                          lupa=lupa if (lupa and k == nparts - 1) else None))
                 if tr == "whip":
                     sfx_events.append(Sfx(sfx["whoosh"], max(0.0, t0 - 0.12), aud["sfx_db"] - 6))
             say(f"  línea {i + 1}: caricatura / {nparts} toma(s)")
