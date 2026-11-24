@@ -45,6 +45,9 @@ try {
     & .\venv\Scripts\python.exe -m pip install -r requirements.txt
     if ($LASTEXITCODE -ne 0) { throw "No se pudieron instalar las librerias de Python (pip)." }
 
+    Paso "Extra: Blender (3D con tu tarjeta grafica, gratis)"
+    try { Instalar "BlenderFoundation.Blender" "Blender" } catch { Write-Host "   (Blender no se pudo instalar; se puede bajar de blender.org)" }
+
     Paso "Extra: Claude Code (escribe los guiones con tu Claude Pro)"
     if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
         try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression; Recargar-Path }

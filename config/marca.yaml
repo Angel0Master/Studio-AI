@@ -53,6 +53,13 @@ audio:
 
 etiqueta_ia: true          # marcar como contenido sintético donde se pida
 
+motor_3d:                  # estilo diorama en 3D real con Blender (usa tu tarjeta gráfica)
+  activo: false            # true cuando Blender esté instalado en tu PC
+  blender: ""              # ruta a blender.exe (vacío = buscarlo solo)
+  motor: auto              # auto (EEVEE con tarjeta gráfica) | CYCLES
+  muestras: 16             # calidad (más = más lento)
+  resolucion: 100          # % de 1080x1920 (bájalo para pruebas rápidas)
+
 publicacion:
   plataformas: [youtube, tiktok, instagram]
   apis:                    # activar cuando tus apps estén aprobadas (Fase 11)

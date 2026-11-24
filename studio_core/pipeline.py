@@ -352,7 +352,16 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
-    if script.get("estilo") == "iso":  # diorama isométrico: una escena, la cámara viaja entre puntos
+    m3d = b.get("motor_3d", {})
+    if script.get("estilo") == "iso" and m3d.get("activo"):  # diorama en 3D real con Blender (tarjeta gráfica)
+        from .montage.blender3d.run import render_blender_video
+
+        beats = [dict(ln.get("iso", {}), t0=s_, t1=e_) for ln, s_, e_ in zip(lines, starts, ends)]
+        video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,
+                                     lambda em: emoji_png(em, emoji_dir, _log), v["fps"], v["ancho"], v["alto"],
+                                     m3d, logger)
+        scenes = [None] * len(lines)
+    elif script.get("estilo") == "iso":  # diorama isométrico: una escena, la cámara viaja entre puntos
         from .montage.iso import render_iso_video
 
         beats = [dict(ln.get("iso", {}), t0=s_, t1=e_) for ln, s_, e_ in zip(lines, starts, ends)]
