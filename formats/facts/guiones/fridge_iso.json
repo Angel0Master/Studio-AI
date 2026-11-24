@@ -188,24 +188,55 @@
      "izq": {
       "mundo": "alt",
       "ver": [
-       4,
-       1.0,
-       2.5
+       5.1,
+       0.6,
+       1.8
       ],
-      "zoom": 0.8
+      "zoom": 1.15,
+      "efectos": [
+       {
+        "tipo": "calor",
+        "en": [
+         5.1,
+         0.2,
+         1.2
+        ],
+        "tam": 1.0
+       }
+      ]
      },
      "der": {
       "mundo": "base",
       "ver": [
-       4,
-       1.6,
-       2.5
+       5.1,
+       0.9,
+       1.8
       ],
-      "zoom": 0.8
+      "zoom": 1.15,
+      "efectos": [
+       {
+        "tipo": "calor",
+        "en": [
+         5.25,
+         0.3,
+         1.0
+        ],
+        "tam": 1.0
+       },
+       {
+        "tipo": "calor",
+        "en": [
+         5.25,
+         0.3,
+         3.5
+        ],
+        "tam": 1.0
+       }
+      ]
      },
      "textos": [
-      "❌ No gap",
-      "✅ 1 inch gap"
+      "No gap",
+      "1 inch gap"
      ]
     }
    }

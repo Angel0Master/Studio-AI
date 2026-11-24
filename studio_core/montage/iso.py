@@ -472,6 +472,10 @@ def _split_frame(spec, ts, cam, big, alt_big, anchors, w, h):
         center = _pt(c.get("ver"), anchors)
         zoom = float(c.get("zoom", 0.8)) * (1 + 0.02 * ts)
         fr = cam.frame(img_src, center, zoom)
+        x0b, y0b, x1b, _ = cam.crop_box(center, zoom)
+        zf = w / (x1b - x0b)
+        proj = lambda ref, c_=center, z_=zoom: cam.world_to_frame(_pt(ref, anchors), c_, z_) if ref else None  # noqa
+        draw_effects(fr, {"efectos": c.get("efectos", [])}, ts, proj, U * zf * 0.5)
         part = fr.crop((w // 4, 0, w // 4 + half, h))
         q = _ease(ts / 0.45)  # cada mitad entra deslizándose
         off = int((1 - q) * half * (-1 if side == 0 else 1))
@@ -482,11 +486,22 @@ def _split_frame(spec, ts, cam, big, alt_big, anchors, w, h):
     for side, txt in enumerate(spec.get("textos", ["BEFORE", "AFTER"])):
         ap = _back((ts - 0.5 - side * 0.3) / 0.35)
         if ap > 0.05:
-            f = _font(int(66 * ap))
+            txt = txt.replace("❌", "").replace("✅", "").replace("✔", "").strip()
+            f = _font(int(58 * ap))
             tw = d.textlength(txt, font=f)
+            icon = 54 * ap
             cx = side * half + half / 2
             col = (255, 90, 95) if side == 0 else (46, 230, 166)
-            d.rounded_rectangle([cx - tw / 2 - 24, 300 - 50 * ap, cx + tw / 2 + 24, 300 + 50 * ap], radius=20,
-                                fill=col, outline=OUT, width=6)
-            d.text((cx - tw / 2, 300 - 40 * ap), txt, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=OUT)
+            bx0, bx1 = cx - (tw + icon + 18) / 2 - 22, cx + (tw + icon + 18) / 2 + 22
+            d.rounded_rectangle([bx0, 300 - 50 * ap, bx1, 300 + 50 * ap], radius=20, fill=col, outline=OUT, width=6)
+            ix, iy = bx0 + 22 + icon / 2, 300
+            if side == 0:  # ✗ dibujada
+                for a, b_ in (((-1, -1), (1, 1)), ((-1, 1), (1, -1))):
+                    d.line([(ix + a[0] * icon * 0.35, iy + a[1] * icon * 0.35), (ix + b_[0] * icon * 0.35,
+                            iy + b_[1] * icon * 0.35)], fill=(255, 255, 255), width=int(10 * ap))
+            else:  # ✓ dibujada
+                d.line([(ix - icon * 0.38, iy), (ix - icon * 0.1, iy + icon * 0.3), (ix + icon * 0.4, iy - icon * 0.35)],
+                       fill=(255, 255, 255), width=int(10 * ap), joint="curve")
+            d.text((ix + icon / 2 + 14, 300 - 36 * ap), txt, font=f, fill=(255, 255, 255), stroke_width=4,
+                   stroke_fill=OUT)
     return out
