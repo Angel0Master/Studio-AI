@@ -91,10 +91,16 @@ class AudioMix:
 def mix_audio(mix: AudioMix, out: str | Path) -> Path:
     """Voz + música (en loop, baja y con 'ducking' bajo la voz) + efectos en sus tiempos."""
     d = mix.duration
-    args = ["-i", str(mix.voice)]
-    # Voz con más presencia: limpia graves, realza 3 kHz, compresión y un toque de "aire".
-    voice_fx = ("highpass=f=90,equalizer=f=200:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=4,"
-                "equalizer=f=10000:t=h:w=2000:g=2,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60:makeup=4")
+    voice_path = Path(mix.voice)
+    try:  # cadena de voz de estudio con Pedalboard (Spotify)
+        from .audio_fx import enhance_voice
+
+        voice_path = enhance_voice(mix.voice, Path(out).with_name("voice_studio.wav"))
+        voice_fx = "anull"
+    except Exception:  # noqa: BLE001  respaldo: ecualizador y compresor de ffmpeg
+        voice_fx = ("highpass=f=90,equalizer=f=200:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=4,"
+                    "equalizer=f=10000:t=h:w=2000:g=2,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60:makeup=4")
+    args = ["-i", str(voice_path)]
     f = [f"[0:a]aresample=48000,{voice_fx},volume={mix.voice_db}dB,apad,atrim=0:{d}[vo]"]
     parts = []
     idx = 1
@@ -125,6 +131,14 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
              f"alimiter=limit=0.95,atrim=0:{d}[aout]")
     out = Path(out)
     run_ffmpeg([*args, "-filter_complex", ";".join(f), "-map", "[aout]", "-ac", "2", "-c:a", "pcm_s16le", str(out)])
+    try:  # volumen final estándar de redes: -14 LUFS, techo -1 dB
+        from .audio_fx import master
+
+        raw = Path(out).with_name("mix_raw.wav")
+        Path(out).replace(raw)
+        master(raw, out)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

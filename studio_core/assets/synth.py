@@ -94,7 +94,17 @@ def pad_music(seconds=32.0, bpm=100):
     return out
 
 
-SFX = {"whoosh": whoosh, "pop": pop, "tick": tick, "ding": ding, "buzz": buzz, "riser": riser}
+def impact(d=1.1):
+    """Golpe grave cinematográfico (para el primer cuadro / grandes revelaciones)."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f = 38 + 70 * np.exp(-t * 9)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3.2)
+    noise = np.random.default_rng(5).standard_normal(n) * np.exp(-t * 22) * 0.35
+    return np.tanh((boom + noise) * 1.6)
+
+
+SFX = {"whoosh": whoosh, "pop": pop, "tick": tick, "ding": ding, "buzz": buzz, "riser": riser, "impact": impact}
 
 
 def ensure_sfx_pack(sfx_dir: str | Path, music_dir: str | Path | None = None, log=None) -> dict[str, Path]:

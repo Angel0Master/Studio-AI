@@ -326,9 +326,105 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
             pos = (pos[0], pos[1], pos[2] + float(et.get("alto", 0.8)))
             ap = _back((ts - 0.6 - j * 0.25) / 0.35)
             draw_label(fr, cam.world_to_frame(pos, center, zoom), et["texto"], et.get("sub"), ap)
+        draw_effects(fr, b, ts, lambda ref: cam.world_to_frame(_pt(ref, anchors), center, zoom) if ref else None,
+                     U * zf * 0.5)
         arr = np.asarray(fr).copy()
         arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
         enc.stdin.write(arr.tobytes())
     enc.stdin.close()
     enc.wait()
     return Path(out)
+
+
+# ------------------------------------------------------------------ efectos visuales (enganches)
+def draw_heat(img, xy, t, scale=1.0, color=(255, 120, 40)):
+    """Ondas de calor: líneas onduladas que suben y se desvanecen."""
+    from PIL import ImageDraw
+
+    d = ImageDraw.Draw(img, "RGBA")
+    x0, y0 = xy
+    for j in range(3):
+        q = (t * 0.7 + j / 3) % 1.0
+        alpha = int(230 * (1 - q) * min(1, q * 4))
+        pts = []
+        for k in range(14):
+            yy = y0 - (q * 260 + k * 14) * scale
+            xx = x0 + (j - 1) * 46 * scale + math.sin(k * 0.9 + t * 7 + j) * 16 * scale
+            pts.append((xx, yy))
+        d.line(pts, fill=(*color, alpha), width=int(11 * scale), joint="curve")
+        d.line(pts, fill=(255, 220, 120, alpha), width=int(4 * scale), joint="curve")
+
+
+def draw_cold(img, xy, t, scale=1.0):
+    """Frío: copos/partículas azules que caen alrededor de un punto."""
+    from PIL import ImageDraw
+
+    d = ImageDraw.Draw(img, "RGBA")
+    x0, y0 = xy
+    for j in range(10):
+        q = (t * 0.5 + j / 10) % 1.0
+        x = x0 + math.sin(j * 2.1 + t) * 120 * scale
+        y = y0 - 160 * scale + q * 320 * scale
+        r = (6 + (j % 3) * 3) * scale
+        a = int(255 * (1 - abs(q - 0.5) * 2))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(170, 225, 255, a), outline=(36, 30, 44, a), width=2)
+
+
+def draw_sparks(img, xy, t, scale=1.0):
+    """Chispas/estrellitas que saltan (para algo importante o eléctrico)."""
+    from PIL import ImageDraw
+
+    d = ImageDraw.Draw(img, "RGBA")
+    x0, y0 = xy
+    for j in range(8):
+        q = (t * 1.4 + j / 8) % 1.0
+        ang = j * math.pi / 4 + 0.3
+        rr = (40 + q * 130) * scale
+        x, y = x0 + math.cos(ang) * rr, y0 + math.sin(ang) * rr
+        a = int(255 * (1 - q))
+        s_ = 14 * scale * (1 - q * 0.5)
+        d.line([(x - s_, y), (x + s_, y)], fill=(255, 214, 10, a), width=int(5 * scale))
+        d.line([(x, y - s_), (x, y + s_)], fill=(255, 214, 10, a), width=int(5 * scale))
+
+
+def draw_circle_annot(img, xy, r, progress, color=(255, 59, 48)):
+    """Círculo rojo "dibujado a mano" que se traza alrededor de algo, con flecha que lo señala."""
+    from PIL import ImageDraw
+
+    if progress <= 0:
+        return
+    d = ImageDraw.Draw(img)
+    cx, cy = xy
+    n = int(60 * min(1.0, progress))
+    pts = []
+    for k in range(n + 1):
+        a = -math.pi / 2 + k / 60 * 2.15 * math.pi  # da un poco más de una vuelta (trazo a mano)
+        wob = 1 + 0.06 * math.sin(k * 0.5)
+        pts.append((cx + math.cos(a) * r * 1.15 * wob, cy + math.sin(a) * r * 0.85 * wob))
+    if len(pts) > 1:
+        d.line(pts, fill=(255, 255, 255), width=20, joint="curve")
+        d.line(pts, fill=color, width=12, joint="curve")
+    if progress > 0.8:  # flecha
+        ax, ay = cx + r * 1.9, cy - r * 1.5
+        bx, by = cx + r * 1.05, cy - r * 0.62
+        d.line([(ax, ay), (bx, by)], fill=(255, 255, 255), width=20)
+        d.line([(ax, ay), (bx, by)], fill=color, width=12)
+        ang = math.atan2(by - ay, bx - ax)
+        for s_ in (-0.5, 0.5):
+            hx, hy = bx - 46 * math.cos(ang + s_), by - 46 * math.sin(ang + s_)
+            d.line([(bx, by), (hx, hy)], fill=color, width=12)
+
+
+def draw_effects(img, beat, ts, project_fn, upx=60.0):
+    """Dibuja los efectos de un beat. project_fn(ref) -> (x, y) en pantalla."""
+    for ef in beat.get("efectos", []):
+        p = project_fn(ef.get("en"))
+        if not p:
+            continue
+        sc = max(0.5, min(2.2, upx / 60 * float(ef.get("tam", 1.0))))
+        {"calor": draw_heat, "frio": draw_cold, "chispas": draw_sparks}.get(ef.get("tipo"), draw_heat)(img, p, ts, sc)
+    c = beat.get("circulo")
+    if c:
+        p = project_fn(c.get("en"))
+        if p:
+            draw_circle_annot(img, p, float(c.get("radio", 1.0)) * upx, _ease((ts - float(c.get("desde", 0.7))) / 0.5))

@@ -97,6 +97,21 @@ def _voice_envelope(wav, total: float, fps: int):
     return np.clip(env / (peak or 1.0), 0, 1)
 
 
+def _iso_beats(lines, starts, ends):
+    """Beats del diorama; en las frases con giro ("but here's...") marca solo un círculo rojo en lo importante."""
+    beats = []
+    for ln, s_, e_ in zip(lines, starts, ends):
+        b = dict(ln.get("iso", {}), t0=s_, t1=e_)
+        t = ln["text"].lower()
+        if not b.get("circulo") and any(k in t for k in ("but here's", "wait for it", "crazy part", "here's the fix")):
+            ref = (b.get("etiquetas") or [{}])[0].get("en") or (b.get("efectos") or [{}])[0].get("en") or \
+                (b.get("camara") or {}).get("ver")
+            if ref:
+                b["circulo"] = {"en": ref, "radio": 1.1}
+        beats.append(b)
+    return beats
+
+
 def _fresh(item, uses: dict) -> bool:
     n = uses.get(item.path, 0)
     return n == 0 or (item.kind == "video" and n < 2)
@@ -356,7 +371,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     if script.get("estilo") == "iso" and m3d.get("activo"):  # diorama en 3D real con Blender (tarjeta gráfica)
         from .montage.blender3d.run import render_blender_video
 
-        beats = [dict(ln.get("iso", {}), t0=s_, t1=e_) for ln, s_, e_ in zip(lines, starts, ends)]
+        beats = _iso_beats(lines, starts, ends)
         video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,
                                      lambda em: emoji_png(em, emoji_dir, _log), v["fps"], v["ancho"], v["alto"],
                                      m3d, logger)
@@ -364,7 +379,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     elif script.get("estilo") == "iso":  # diorama isométrico: una escena, la cámara viaja entre puntos
         from .montage.iso import render_iso_video
 
-        beats = [dict(ln.get("iso", {}), t0=s_, t1=e_) for ln, s_, e_ in zip(lines, starts, ends)]
+        beats = _iso_beats(lines, starts, ends)
         video = render_iso_video(script.get("mundo", []), beats, total, tmp / "video.mp4",
                                  project.root / "assets" / "escenas", lambda em: emoji_png(em, emoji_dir, _log),
                                  v["fps"], v["ancho"], v["alto"], logger=logger)
@@ -373,6 +388,17 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None
         video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"],
                               logger, punches=punches, voice_env=env)
+
+    # Enganches de sonido: golpe en el frame 1, "riser" antes de cada giro, pop al aparecer etiquetas
+    REHOOK = ("but here's", "wait for it", "crazy part", "that's not even", "it gets", "here's the thing")
+    sfx_events.append(Sfx(sfx["impact"], 0.0, aud["sfx_db"] + 2))
+    for ln, (s0, _) in zip(lines, nar.spans):
+        if any(k in ln["text"].lower() for k in REHOOK):
+            sfx_events.append(Sfx(sfx["riser"], max(0.0, s0 - 1.0), aud["sfx_db"] - 2))
+    if script.get("estilo") == "iso":
+        for ln, s0 in zip(lines, starts):
+            for j, _et in enumerate(ln.get("iso", {}).get("etiquetas", [])):
+                sfx_events.append(Sfx(sfx["pop"], s0 + 0.6 + j * 0.25, aud["sfx_db"] - 3))
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
     if script.get("estilo") in ("doodle", "neon", "cartoon", "iso"):

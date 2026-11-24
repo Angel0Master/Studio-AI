@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ..iso import _back, _ease, draw_label, draw_ruler
+from ..iso import _back, _ease, draw_effects, draw_label, draw_ruler
 
 SCENE_PY = Path(__file__).resolve().parent / "scene.py"
 WIN_PATHS = [r"C:\Program Files\Blender Foundation\Blender*\blender.exe",
@@ -77,6 +77,10 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         for j, m in enumerate(b.get("mover", [])):
             pts[f"b{i}m{j}a"] = _pt(m.get("de"), anchors)
             pts[f"b{i}m{j}b"] = _pt(m.get("a"), anchors)
+        for j, ef in enumerate(b.get("efectos", [])):
+            pts[f"b{i}e{j}"] = _pt(ef.get("en"), anchors)
+        if b.get("circulo"):
+            pts[f"b{i}c"] = _pt(b["circulo"].get("en"), anchors)
     job = {"mundo": mundo, "beats": beats, "total": total, "fps": fps, "w": w, "h": h,
            "percent": int(cfg.get("resolucion", 100)), "out_dir": str(frames), "engine": cfg.get("motor", "auto"),
            "samples": int(cfg.get("muestras", 16)), "anchors_out": str(work / "proj3d.json"), "puntos": pts}
@@ -137,6 +141,9 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         for j, et in enumerate(b.get("etiquetas", [])):
             if S(f"b{bi}l{j}"):
                 draw_label(fr, S(f"b{bi}l{j}"), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
+        b_fx = dict(b, efectos=[dict(ef, en=f"b{bi}e{j}") for j, ef in enumerate(b.get("efectos", []))],
+                    circulo=dict(b["circulo"], en=f"b{bi}c") if b.get("circulo") else None)
+        draw_effects(fr, b_fx, ts, lambda ref: S(ref) if ref else None, upx)
         import numpy as np
 
         arr = np.asarray(fr).copy()
