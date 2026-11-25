@@ -56,8 +56,9 @@ etiqueta_ia: true          # marcar como contenido sintético donde se pida
 motor_3d:                  # estilo diorama en 3D real con Blender (usa tu tarjeta gráfica)
   activo: true             # RTX 3070 detectada: diorama en 3D real con Blender
   blender: ""              # ruta a blender.exe (vacío = buscarlo solo)
-  motor: CYCLES            # CYCLES usa la NVIDIA con OPTIX (en laptops EEVEE puede caer en la Intel)
-  muestras: 24             # calidad (más = más lento); con eliminación de ruido
+  motor: auto              # auto = EEVEE (rápido, en tiempo real); si falla, Cycles con la NVIDIA (OPTIX)
+  contorno: hull           # hull = borde de caricatura en la tarjeta gráfica (rápido) | freestyle (lento)
+  muestras: 16             # calidad (más = más lento)
   resolucion: 100          # % de 1080x1920 (bájalo para pruebas rápidas)
 
 publicacion:

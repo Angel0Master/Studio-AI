@@ -140,16 +140,41 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
             pts[f"b{i}c"] = _pt(b["circulo"].get("en"), anchors)
     job = {"mundo": mundo, "beats": beats, "total": total, "fps": fps, "w": w, "h": h,
            "percent": int(cfg.get("resolucion", 100)), "out_dir": str(frames), "engine": cfg.get("motor", "auto"),
-           "samples": int(cfg.get("muestras", 16)), "anchors_out": str(work / "proj3d.json"), "puntos": pts}
+           "samples": int(cfg.get("muestras", 16)), "contorno": cfg.get("contorno", "hull"), "anchors_out": str(work / "proj3d.json"), "puntos": pts}
     job_f = work / "job3d.json"
-    job_f.write_text(json.dumps(job, ensure_ascii=False))
     cmd = find_blender(cfg.get("blender"))
     if not cmd:
         raise RuntimeError("No encontré Blender. Instálalo (blender.org, gratis) o activa motor_3d.blender en marca.yaml.")
     say(f"Render 3D con Blender ({Path(cmd[0]).name}) — {int(total * fps)} cuadros…")
-    p = subprocess.run(cmd + [str(SCENE_PY), "--", str(job_f)], capture_output=True, text=True)
-    if p.returncode != 0 or not any(frames.glob("f_*.png")):
-        raise RuntimeError(f"Blender falló: {(p.stderr or p.stdout)[-1500:]}")
+    import time
+    from collections import deque
+
+    def _blender(job):
+        job_f.write_text(json.dumps(job, ensure_ascii=False))
+        for old in frames.glob("f_*.png"):
+            old.unlink()
+        n_total, done, t0, tail = int(total * fps), 0, time.time(), deque(maxlen=40)
+        p = subprocess.Popen(cmd + [str(SCENE_PY), "--", str(job_f)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace")
+        for line in p.stdout:  # avance en vivo: "Saved: ...f_0123.png" por cada cuadro
+            tail.append(line)
+            if line.startswith("Cycles usando GPU"):
+                say("  " + line.strip())
+            if line.lstrip().startswith("Saved:"):
+                done += 1
+                if done in (3, n_total) or done % 25 == 0:
+                    el = time.time() - t0
+                    falta = el / done * (n_total - done)
+                    say(f"  3D: {done}/{n_total} cuadros · {el / done:.1f} s por cuadro · faltan ~{falta / 60:.0f} min")
+        p.wait()
+        return p.returncode == 0 and any(frames.glob("f_*.png")), "".join(tail)
+
+    ok, log = _blender(job)
+    if not ok and job["engine"] != "CYCLES":  # EEVEE no arrancó (p.ej. sin tarjeta compatible): probar Cycles
+        say("  EEVEE falló; reintento con Cycles…")
+        ok, log = _blender(dict(job, engine="CYCLES"))
+    if not ok:
+        raise RuntimeError(f"Blender falló: {log[-1500:]}")
     proj = json.loads((work / "proj3d.json").read_text())
 
     # Capas 2D encima (mismo estilo que el diorama 2.5D)

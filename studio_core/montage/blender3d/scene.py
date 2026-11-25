@@ -46,6 +46,60 @@ def toon(color, rough=0.9):
     return m
 
 
+def hull_outlines(thick=0.035):
+    """Contorno de caricatura en la tarjeta gráfica ("inverted hull"): una cáscara un poco más grande, con las
+    normales invertidas y color oscuro, que solo se ve por los bordes. Funciona en EEVEE y Cycles, y es mucho
+    más rápido que Freestyle (que se dibuja con el procesador)."""
+    m = bpy.data.materials.new("contorno")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = OUTLINE
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    nt.links.new(geo.outputs["Backfacing"], mix.inputs["Fac"])
+    nt.links.new(em.outputs["Emission"], mix.inputs[1])
+    nt.links.new(tr.outputs["BSDF"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    if hasattr(m, "use_backface_culling"):
+        m.use_backface_culling = True
+    if hasattr(m, "shadow_method"):  # EEVEE (4.x)
+        m.shadow_method = "NONE"
+    import bmesh
+    from mathutils import Matrix
+
+    for o in list(bpy.data.objects):
+        if o.type != "MESH" or o.name.startswith(("floor", "wall_", "window", "skirting")):
+            continue
+        # copia solo para el contorno: hija del original (sigue su animación), caras invertidas, color oscuro
+        c = o.copy()
+        c.data = o.data.copy()
+        c.animation_data_clear()
+        bm = bmesh.new()
+        bm.from_mesh(c.data)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(c.data)
+        bm.free()
+        c.data.materials.clear()
+        c.data.materials.append(m)
+        bpy.context.scene.collection.objects.link(c)
+        c.parent = o
+        c.matrix_parent_inverse = Matrix.Identity(4)
+        c.location, c.rotation_euler, c.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
+        for attr in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission",
+                     "visible_volume_scatter"):  # que la cáscara no oscurezca al objeto (solo se ve de frente)
+            if hasattr(c, attr):
+                setattr(c, attr, False)
+        d = c.modifiers.new("engrosar", "DISPLACE")
+        d.direction = "NORMAL"
+        d.mid_level = 0.0
+        d.strength = -thick * U / max(min(o.scale), 0.05)  # normales invertidas: negativo = hacia afuera
+
+
 def cube(name, x, y, z, w, d, h, color, bevel=0.04):
     bpy.ops.mesh.primitive_cube_add(size=1)
     o = bpy.context.active_object
@@ -513,11 +567,14 @@ def main():
     scene.view_settings.look = "Medium High Contrast" if "Medium High Contrast" in [
         i.identifier for i in scene.view_settings.bl_rna.properties["look"].enum_items] else "None"
 
-    # Contorno de caricatura (Freestyle). Si una versión de Blender no lo trae, se renderiza sin contorno.
-    try:
-        _freestyle(scene, job)
-    except Exception as e:  # noqa: BLE001
-        print("Aviso: sin contorno Freestyle:", e)
+    # Contorno de caricatura: "hull" (tarjeta gráfica, rápido; por defecto) o "freestyle" (procesador, lento)
+    if job.get("contorno", "hull") == "freestyle":
+        try:
+            _freestyle(scene, job)
+        except Exception as e:  # noqa: BLE001
+            print("Aviso: sin contorno Freestyle:", e)
+    else:
+        hull_outlines(float(job.get("grosor", 0.035)))
 
     rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
     setup_camera(scene, job["beats"], anchors, fps, rutas)
@@ -549,6 +606,8 @@ def _render_setup(scene, job):
             eng = "CYCLES"
     if eng == "CYCLES":
         scene.render.engine = "CYCLES"
+        scene.render.use_persistent_data = True  # no reconstruir la escena en cada cuadro (mucho más rápido)
+        scene.cycles.use_adaptive_sampling = True
         scene.cycles.samples = int(job.get("samples", 16))
         scene.cycles.use_denoising = True
         prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -560,6 +619,7 @@ def _render_setup(scene, job):
                     for d in prefs.devices:
                         d.use = d.type == dev  # solo la tarjeta gráfica (la CPU la frena)
                     scene.cycles.device = "GPU"
+                    print("Cycles usando GPU:", dev, [d.name for d in prefs.devices if d.use])
                     break
             except Exception:  # noqa: BLE001
                 continue
