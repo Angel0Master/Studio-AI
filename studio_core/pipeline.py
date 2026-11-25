@@ -392,9 +392,24 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         from .montage.blender3d.run import render_blender_video
 
         beats = _iso_beats(lines, starts, ends)
+        if any(o.get("tipo") == "escenario" for o in script.get("mundo", [])):  # ilustrar lo que dice la voz
+            from .assets.synth import ambience
+            from .montage.ilustrar import ilustrar
+
+            fx_lines, fx_sfx = ilustrar(lines, starts, ends, nar.words, nar.spans)
+            for bt, fx in zip(beats, fx_lines):
+                bt["fx"] = fx
+            for name, t_, d_ in fx_sfx:
+                amb = ambience(name, d_, project.root / "assets" / "sfx")
+                if amb:
+                    sfx_events.append(Sfx(amb, t_, aud["sfx_db"] - 1))
+                elif name in sfx and name != "pop":
+                    sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - 5))
+                elif name == "pop":
+                    sfx_events.append(Sfx(sfx["pop"], t_ + 0.05, aud["sfx_db"] - 6))
         video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,
                                      lambda em: emoji_png(em, emoji_dir, _log), v["fps"], v["ancho"], v["alto"],
-                                     m3d, logger)
+                                     m3d, logger, punches=punches)
         scenes = [None] * len(lines)
     elif script.get("estilo") in WEB_STYLES:  # animación HTML/canvas grabada con Playwright (dashboard, etc.)
         from .montage.web.engine import render_web_video

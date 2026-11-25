@@ -129,3 +129,52 @@ def ensure_sfx_pack(sfx_dir: str | Path, music_dir: str | Path | None = None, lo
                 log(p, "musica", "generado por código (placeholder)", "original / sin restricciones")
         paths["music_placeholder"] = p
     return paths
+
+
+# ------------------------------------------------------------------ ambientes de duración variable
+def _lowpass(x, a):
+    """Filtro paso bajo de 1 polo con coeficiente variable a[i] (0..1)."""
+    out, y = np.empty_like(x), 0.0
+    for i in range(len(x)):
+        y += a[i] * (x[i] - y)
+        out[i] = y
+    return out
+
+
+def viento(d=4.0):
+    """Viento con ráfagas: ruido filtrado cuyo brillo y volumen suben y bajan."""
+    n = int(SR * d)
+    rng = np.random.default_rng(7)
+    t = np.arange(n) / SR
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * 0.35 * t + 1.3) * np.sin(2 * np.pi * 0.13 * t)
+    x = _lowpass(rng.standard_normal(n), 0.004 + 0.03 * gust)
+    whistle = 0.25 * np.sin(2 * np.pi * (520 + 140 * gust) * t) * gust ** 3  # silbido suave en las ráfagas
+    fade = np.clip(t / 0.6, 0, 1) * np.clip((d - t) / 0.8, 0, 1)
+    return (x / (np.max(np.abs(x)) or 1) * gust + whistle * 0.15) * fade
+
+
+def lluvia(d=4.0):
+    n = int(SR * d)
+    rng = np.random.default_rng(9)
+    t = np.arange(n) / SR
+    x = rng.standard_normal(n)
+    x = x - _lowpass(x, np.full(n, 0.08))  # paso alto: siseo
+    drops = (rng.random(n) < 0.0009) * rng.random(n) * 6
+    fade = np.clip(t / 0.5, 0, 1) * np.clip((d - t) / 0.6, 0, 1)
+    return (x * 0.5 + drops) * fade
+
+
+AMBIENTES = {"viento": viento, "lluvia": lluvia}
+
+
+def ambience(kind: str, dur: float, sfx_dir: str | Path) -> Path | None:
+    """Archivo de ambiente (viento/lluvia) de la duración pedida (cacheado por duración)."""
+    fn = AMBIENTES.get(kind)
+    if not fn:
+        return None
+    d = round(max(1.0, min(12.0, dur)), 1)
+    p = Path(sfx_dir) / f"gen_{kind}_{d:.1f}.wav"
+    if not p.exists():
+        Path(sfx_dir).mkdir(parents=True, exist_ok=True)
+        _save(p, fn(d))
+    return p

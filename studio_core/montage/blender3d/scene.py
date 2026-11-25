@@ -550,7 +550,7 @@ ACCIONES = {
     "sorpresa": ["Idle_HitReact1"], "asustarse": ["Idle_HitReact2", "Idle_HitReact1"],
     "mirar": ["Idle_2_HeadLow", "Idle_Headlow"], "olfatear": ["Idle_2_HeadLow", "Idle_Headlow"],
     "escuchar": ["Idle_2_"], "sentarse": ["Idle_2_"], "dormir": ["Death"], "echarse": ["Death"], "morir": ["Death"],
-    "golpe": ["Attack_Kick", "Attack"],
+    "golpe": ["Attack_Kick", "Attack"], "temblar": ["Idle_HitReact2", "Idle_"],
 }
 HOLD_END = {"dormir", "echarse", "morir"}  # se quedan en la última pose
 
@@ -664,6 +664,20 @@ def build_rigged(spec, fps, glb):
         for k, (u, zz, xx) in enumerate(((0, 0, 0), (0.15, -0.06, 0.05), (0.5, 0.55, 0.5), (0.85, 0.05, 0.95), (1, 0, 1))):
             hop.location = (x_prev + xx * 0.9 * tam * U, 0, zz * tam * U)
             hop.keyframe_insert("location", frame=int((t0 + u * d) * fps) + 1)
+    for a in spec.get("acciones", []):  # temblar de frío: sacudidas rápidas del cuerpo
+        if a["tipo"] != "temblar":
+            continue
+        t0, d = a["t"], max(0.6, a.get("dur", 1.5))
+        step = max(1, int(fps / 15))
+        f0, f1 = int(t0 * fps) + 1, int((t0 + d) * fps) + 1
+        hop.rotation_euler = (0, 0, 0)
+        hop.keyframe_insert("rotation_euler", frame=f0 - 1)
+        for k, f in enumerate(range(f0, f1, step)):
+            amp = 0.05 * min(1.0, (f - f0) / (0.2 * fps) + 0.2) * min(1.0, (f1 - f) / (0.25 * fps))
+            hop.rotation_euler = (amp * (1 if k % 2 else -1), 0, amp * 0.6 * (1 if k % 3 else -1))
+            hop.keyframe_insert("rotation_euler", frame=f)
+        hop.rotation_euler = (0, 0, 0)
+        hop.keyframe_insert("rotation_euler", frame=f1)
     ad = arm.animation_data or arm.animation_data_create()
     ad.action = None
     track = ad.nla_tracks.new()
@@ -1018,6 +1032,8 @@ def _render_setup(scene, job):
 
     pts = job.get("puntos", {})
     proj = {}
+    heads = [o for o in bpy.data.objects if o.name.startswith("hop_") and any(c.type == "ARMATURE" for c in o.children)]
+    tams_px = {f"hop_{o['nombre']}": float(o.get("tam", 3)) for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre")}
     for f in range(scene.frame_start, scene.frame_end + 1):
         scene.frame_set(f)
         row = {}
@@ -1025,8 +1041,24 @@ def _render_setup(scene, job):
             co = world_to_camera_view(scene, scene.camera, Vector((x * U, y * U, z * U)))
             row[pid] = (co.x, 1 - co.y)
         proj[f] = row
-        scale = scene.camera.data.ortho_scale
-        proj[f]["_unit_px"] = (U / scale) * scene.render.resolution_x
+        for hop in heads:  # cabeza y cuerpo del animal en pantalla (para íconos, ondas, reflector)
+            arm_o = next((c for c in hop.children if c.type == "ARMATURE"), None)
+            pb = arm_o.pose.bones.get("Head") if arm_o else None
+            hw = (arm_o.matrix_world @ pb.head) if pb else hop.matrix_world.translation
+            bw = hop.matrix_world.translation + Vector((0, 0, 0.3 * tams_px.get(hop.name, 3) * U))
+            nm = hop.name[4:]
+            for key, co3 in ((f"an_{nm}", hw), (f"ab_{nm}", bw)):
+                co = world_to_camera_view(scene, scene.camera, co3)
+                row[key] = (co.x, 1 - co.y)
+        if scene.camera.data.type == "ORTHO":
+            scale = scene.camera.data.ortho_scale
+            proj[f]["_unit_px"] = (U / scale) * scene.render.resolution_x
+        else:  # perspectiva: píxeles por unidad a la distancia del objetivo
+            tgt = bpy.data.objects.get("target")
+            dist = (scene.camera.matrix_world.translation - tgt.matrix_world.translation).length if tgt else 10
+            fov_w = 2 * dist * math.tan(scene.camera.data.angle_x / 2) if scene.camera.data.sensor_fit != "VERTICAL" \
+                else 2 * dist * math.tan(scene.camera.data.angle / 2) * scene.render.resolution_x / scene.render.resolution_y
+            proj[f]["_unit_px"] = U / max(fov_w, 1e-3) * scene.render.resolution_x
     json.dump(proj, open(job["anchors_out"], "w"))
 
     scene.render.filepath = job["out_dir"].rstrip("/") + "/f_"

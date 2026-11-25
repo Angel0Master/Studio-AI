@@ -59,6 +59,13 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
         if not o.get("ruta"):
             o["ruta"] = [[0, o.get("x", 7), o.get("y", 7)]]
         o.setdefault("acciones", [])
+    for b in beats:  # el ilustrador pide "temblar" (frío): el animal tiembla si esa frase no tiene otra acción
+        if any(ef.get("tipo") == "temblar" for ef in b.get("fx", [])) and byname:
+            cmds = b.setdefault("animal", [])
+            if not any(c.get("accion") for c in cmds):
+                ef = next(ef for ef in b["fx"] if ef.get("tipo") == "temblar")
+                cmds.append({"nombre": next(iter(byname)), "accion": "temblar", "dur": ef.get("dur", 1.5),
+                             "_t": ef.get("t")})
     for b in beats:
         for cmd in b.get("animal", []) or []:
             o = byname.get(cmd.get("nombre")) or (next(iter(byname.values())) if len(byname) == 1 else None)
@@ -86,6 +93,8 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
                     o["ruta"].append([t + dur, x1, y1, z1])
                 t += dur + 0.4  # se voltea a la cámara antes de actuar
             if cmd.get("accion"):
+                if cmd.get("_t"):
+                    t = max(t, cmd["_t"])
                 d = float(cmd.get("dur", max(0.7, b["t1"] - t)))
                 if cmd["accion"] == "saltar":
                     d = 0.7
@@ -113,11 +122,18 @@ def impact_beat(i: int, b: dict) -> bool:
         (c.get("accion") in IMPACTO) for c in (b.get("animal") or []))
 
 
-def _fx(arr, ts, f, impact, vign):
-    """Efectos de impacto sobre el cuadro (numpy RGB): golpe de zoom, temblor, glitch de color y FLASH."""
+def _fx(arr, ts, f, impact, vign, punch=0.0, t=0.0, handheld=False):
+    """Efectos de impacto sobre el cuadro (numpy RGB): golpe de zoom, temblor, glitch de color y FLASH.
+    punch 0..1 = golpe de zoom en una palabra con énfasis; handheld = cámara en mano muy suave."""
     import numpy as np
 
     h, w = arr.shape[:2]
+    if handheld or punch > 0:
+        z = (1.03 if handheld else 1.0) + 0.06 * punch
+        cw, ch = int(w / z), int(h / z)
+        px = int((w - cw) / 2 + (w - cw) * 0.35 * math.sin(t * 0.9) * (1 if handheld else 0))
+        py = int((h - ch) / 2 + (h - ch) * 0.35 * math.cos(t * 0.7) * (1 if handheld else 0))
+        arr = np.asarray(Image.fromarray(arr[py:py + ch, px:px + cw]).resize((w, h), Image.BILINEAR))
     if impact and ts < 0.35 or ts < 0.2:  # golpe de zoom en cada corte (más fuerte en los impactos)
         k = (1 - ts / (0.35 if impact else 0.2)) ** 2
         z = 1 + (0.12 if impact else 0.035) * k
@@ -139,8 +155,70 @@ def _fx(arr, ts, f, impact, vign):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
+    """Dibuja los efectos que ilustran la frase (ver studio_core/montage/ilustrar.py)."""
+    import numpy as np
+
+    from . import fx2d
+
+    w, h = fr.size
+    img = fr.convert("RGBA")
+    head = S(f"an_{animal}") if animal else None
+    body = S(f"ab_{animal}") if animal else None
+    head = head or (w / 2, h * 0.42)
+    body = body or (w / 2, h * 0.5)
+    size = w * 0.15
+    fx = b.get("fx", [])
+    act = [ef for ef in fx if ef["t"] <= t <= ef["t"] + ef["dur"]]
+    tipos = {ef["tipo"] for ef in act}
+    # clima: nieve suave de ambiente si el escenario es nevado; ventisca/lluvia cuando la voz lo dice
+    vent = next((ef for ef in act if ef["tipo"] == "ventisca"), None)
+    if vent:
+        k = fx2d._fade(t - vent["t"], vent["dur"], 0.5, 0.6)
+        weather.snow(img, t, amount=0.3 + 0.7 * k, wind=0.85 * k)
+        weather.wind(img, t, strength=1.0, alpha=k)
+    elif any(ef["tipo"] == "nevada" for ef in act):  # "snow": nevada fuerte sin ventisca
+        nev = next(ef for ef in act if ef["tipo"] == "nevada")
+        weather.snow(img, t, amount=0.3 + 0.45 * fx2d._fade(t - nev["t"], nev["dur"], 0.5, 0.6), wind=0.15)
+    elif ambient == "nieve":
+        weather.snow(img, t, amount=0.3, wind=0.05)
+    for ef in act:
+        if ef["tipo"] == "lluvia":
+            weather.rain(img, t, alpha=fx2d._fade(t - ef["t"], ef["dur"], 0.4, 0.5))
+    rgb = np.asarray(img.convert("RGB"))
+    if vent:
+        rgb = fx2d.frost(rgb, fx2d._fade(t - vent["t"], vent["dur"], 0.5, 0.6))
+    cal = next((ef for ef in act if ef["tipo"] == "calor"), None)
+    if cal:
+        rgb = fx2d.heat(rgb, t, fx2d._fade(t - cal["t"], cal["dur"], 0.4, 0.5))
+    # reflector en vez del círculo rojo (en los giros "but here's...")
+    if b.get("circulo"):
+        rgb = fx2d.spotlight(rgb, body, t - b["t0"] - 0.2, b["t1"] - b["t0"] - 0.2, w * 0.26)
+    img = Image.fromarray(rgb).convert("RGBA")
+    ic = 0
+    for ef in act:
+        lt = t - ef["t"]
+        e = ef.get("emoji")
+        get = (lambda px, _e=e: emo(_e, max(8, int(px) // 8 * 8))) if e else None
+        if ef["tipo"] == "icono":
+            fx2d.icon_pop(img, get, (head[0], head[1] - size * 0.35), lt, ef["dur"], size, k=ic - 0.5 * (len(
+                [x for x in act if x["tipo"] == "icono"]) - 1))
+            ic += 1
+        elif ef["tipo"] == "orbita":
+            fx2d.orbit_icons(img, get, head, lt, ef["dur"], size * 0.8)
+        elif ef["tipo"] == "ondas":
+            fx2d.sound_waves(img, head, lt, ef["dur"], size * 0.9)
+        elif ef["tipo"] == "velocidad":
+            fx2d.speed_lines(img, lt, ef["dur"], center=body)
+        elif ef["tipo"] == "magnetico":
+            fx2d.magnetic(img, lambda px: emo("🧭", max(8, int(px) // 8 * 8)), lt, ef["dur"], size * 1.3)
+        elif ef["tipo"] == "xray":
+            fx2d.xray(img, get, (body[0] + size * 0.9, body[1] + size * 0.9), lt, ef["dur"], size)
+    return img.convert("RGB")
+
+
 def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=30, w=1080, h=1920, cfg=None,
-                         logger=None, accent=(255, 214, 10)) -> Path:
+                         logger=None, accent=(255, 214, 10), punches=None) -> Path:
     cfg = cfg or {}
     say = logger.info if logger else print
     mundo = resolve_animals(mundo, beats)
@@ -267,6 +345,12 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     n = len(files)
     bi = 0
     vign = None
+    cine = any(o.get("tipo") == "escenario" for o in mundo)
+    ambient = next((o.get("estilo") for o in mundo if o.get("tipo") == "escenario"), None)
+    animal_name = next((o.get("nombre") for o in mundo if o.get("tipo") == "animal" and o.get("nombre")), None)
+    from .fx2d import Weather
+
+    weather = Weather(w, h)
     for f, fp in enumerate(files):
         t = f / fps
         while bi + 1 < len(beats) and t >= beats[bi + 1]["t0"]:
@@ -301,15 +385,19 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
                 ly = min(max(ly, h * 0.14), h * 0.8)
                 draw_label(fr, (lx, ly), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
         b_fx = dict(b, efectos=[dict(ef, en=f"b{bi}e{j}") for j, ef in enumerate(b.get("efectos", []))],
-                    circulo=dict(b["circulo"], en=f"b{bi}c") if b.get("circulo") else None)
+                    circulo=dict(b["circulo"], en=f"b{bi}c") if b.get("circulo") and not cine else None)
         draw_effects(fr, b_fx, ts, lambda ref: S(ref) if ref else None, upx)
         import numpy as np
+
+        if cine:  # ilustraciones del 3D de cine (clima, íconos, ondas, reflector...)
+            fr = _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal_name)
 
         if vign is None:
             yy, xx = np.mgrid[0:h, 0:w]
             r = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2)
             vign = (1 - 0.32 * np.clip(r - 0.55, 0, 1) ** 1.5)[..., None].astype(np.float32)
-        arr = _fx(np.asarray(fr), ts, f, impact_beat(bi, b), vign)
+        pk = max([(1 - (t - p) / 0.22) ** 2 for p in (punches or []) if 0 <= t - p < 0.22] or [0.0])
+        arr = _fx(np.asarray(fr), ts, f, impact_beat(bi, b), vign, pk, t, handheld=cine)
         arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
         enc.stdin.write(arr.tobytes())
     enc.stdin.close()
