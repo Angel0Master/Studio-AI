@@ -11,6 +11,7 @@ def get_logger(name: str = "studio", logs_dir: str | Path | None = None) -> logg
     if logger.handlers:
         return logger
     logger.setLevel(logging.INFO)
+    logger.propagate = False  # sin líneas repetidas cuando otra librería configura el logging raíz
     fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s", "%H:%M:%S")
     console = logging.StreamHandler()
     console.setFormatter(fmt)
