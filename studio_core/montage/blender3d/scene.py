@@ -832,7 +832,7 @@ def setup_camera_cine(scene, beats, anchors, fps, rutas, tams):
         rel = _m.radians(cm.get("angulo", [40, -35, 60, -50, 20, -60, 35][i % 7]))  # lado distinto en cada corte
         mid = (b["t0"] + b["t1"]) / 2
         az = (yaw_at(rutas[ref], mid) if isinstance(ref, str) and ref in rutas else _m.radians(45)) + rel
-        d = dist * size * U * (1.6 if lens <= 40 else 1.0) * (1 + (1 - float(cm.get("zoom", 1))) * 0.6)
+        d = dist * size * U * (1.6 if plano == "general" else 1.0) * (1 + (1 - float(cm.get("zoom", 1))) * 0.6)
         f0, f1 = int(b["t0"] * fps) + 1, int(b["t1"] * fps)
         n = max(2, int((b["t1"] - b["t0"]) / 0.25))
         for k in range(n + 1):  # sigue al objetivo y hace un "dolly in" lento (8%)

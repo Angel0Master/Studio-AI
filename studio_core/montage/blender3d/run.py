@@ -168,9 +168,24 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     sprites = [o for o in mundo if o.get("tipo") == "sprite"]
     for j, sp in enumerate(sprites):
         pts[f"sp{j}"] = [sp["x"], sp["y"], sp.get("z", 0)]
+    rutas = {o["nombre"]: o["ruta"] for o in mundo if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
+
+    def _at(ref, t):  # un animal se mueve: anclar a donde ESTÁ en esa frase
+        if isinstance(ref, str) and ref in rutas:
+            r = rutas[ref]
+            pos = (r[0][1], r[0][2])
+            for p0, p1 in zip(r, r[1:]):
+                if t >= p1[0]:
+                    pos = (p1[1], p1[2])
+                elif p0[0] <= t:
+                    k = (t - p0[0]) / max(1e-6, p1[0] - p0[0])
+                    pos = (p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k)
+            return [pos[0], pos[1], 0.0]
+        return _pt(ref, anchors)
+
     for i, b in enumerate(beats):
         for j, et in enumerate(b.get("etiquetas", [])):
-            p = _pt(et.get("en"), anchors)
+            p = _at(et.get("en"), b["t0"] + 0.6)
             pts[f"b{i}l{j}"] = [p[0], p[1], p[2] + float(et.get("alto", 0.8))]
         if b.get("regla"):
             pts[f"b{i}ra"] = _pt(b["regla"]["de"], anchors)
@@ -181,7 +196,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         for j, ef in enumerate(b.get("efectos", [])):
             pts[f"b{i}e{j}"] = _pt(ef.get("en"), anchors)
         if b.get("circulo"):
-            pts[f"b{i}c"] = _pt(b["circulo"].get("en"), anchors)
+            pts[f"b{i}c"] = _at(b["circulo"].get("en"), b["t0"] + 0.6)
     job = {"mundo": mundo, "beats": beats, "total": total, "fps": fps, "w": w, "h": h,
            "percent": int(cfg.get("resolucion", 100)), "out_dir": str(frames), "engine": cfg.get("motor", "auto"),
            "samples": int(cfg.get("muestras", 16)), "contorno": cfg.get("contorno", "hull"), "anchors_out": str(work / "proj3d.json"), "puntos": pts}
