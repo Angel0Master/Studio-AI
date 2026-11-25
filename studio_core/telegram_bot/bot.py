@@ -44,7 +44,8 @@ class StudioBot:
                  report_fn: Callable | None = None, logger=None, project=None):
         self.db, self.platforms, self.publish_fn, self.report_fn, self.log = db, platforms, publish_fn, report_fn, logger
         self.project = project
-        self.chat_id = int(os.environ["TELEGRAM_CHAT_ID"])
+        raw = "".join(ch for ch in os.environ.get("TELEGRAM_CHAT_ID", "") if ch.isdigit() or ch == "-")
+        self.chat_id = int(raw) if raw.strip("-") else 0  # vacío: el bot te dirá tu chat_id al escribirle
 
     # ------------------------------------------------------------ utilidades
     def _approve(self, vid: str) -> str:
@@ -186,8 +187,31 @@ class StudioBot:
                 self.db.mark_published(item["video_id"], item["plataforma"], estado="error")
 
     # ------------------------------------------------------------ arranque
+    async def _hello(self, app):
+        """Al arrancar: avisa en Telegram que el bot está vivo (si no llega, el chat_id está mal)."""
+        try:
+            await app.bot.send_message(self.chat_id, "✅ MastaMind conectado. Escribe /pendientes o /ayuda.")
+            print(f"OK: mensaje de prueba enviado a tu chat_id {self.chat_id}. Revisa Telegram.")
+        except Exception as e:  # noqa: BLE001
+            print(f"\nNO PUDE ESCRIBIRTE en Telegram (chat_id {self.chat_id}): {e}\n"
+                  "Revisa TELEGRAM_CHAT_ID en el archivo .env, y que le hayas dado Start a tu bot.\n"
+                  "Truco: escríbele cualquier cosa a tu bot; te contestará cuál es tu chat_id correcto.")
+
+    async def _otro_chat(self, update, context):
+        """Mensajes de un chat que no es el configurado: decir cuál es su chat_id (para arreglar el .env)."""
+        cid = update.effective_chat.id if update.effective_chat else None
+        print(f"Mensaje de un chat no autorizado: chat_id={cid} (el .env tiene {self.chat_id})")
+        if update.message and cid is not None:
+            await update.message.reply_text(
+                f"Este bot es privado. Tu chat_id es {cid}.\nSi eres el dueño, pon TELEGRAM_CHAT_ID={cid} en el "
+                "archivo .env, guarda y vuelve a abrir iniciar_bot.bat.")
+
     def run(self):
-        app = Application.builder().token(os.environ["TELEGRAM_BOT_TOKEN"]).build()
+        token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        if not token:
+            raise SystemExit("Falta TELEGRAM_BOT_TOKEN en el archivo .env (el token que te dio BotFather).")
+        print(f"Bot arrancando… chat_id configurado: {self.chat_id}")
+        app = Application.builder().token(token).post_init(self._hello).build()
         me = filters.Chat(self.chat_id)
         app.add_handler(CommandHandler(["start", "ayuda", "help"], self.start, filters=me))
         app.add_handler(CommandHandler("pendientes", self.pendientes, filters=me))
@@ -199,6 +223,7 @@ class StudioBot:
         app.add_handler(CommandHandler("nuevo", self.nuevo, filters=me))
         app.add_handler(CallbackQueryHandler(self.boton))
         app.add_handler(MessageHandler(me & filters.TEXT & ~filters.COMMAND, self.texto))
+        app.add_handler(MessageHandler(~me, self._otro_chat))
         if app.job_queue:
             app.job_queue.run_repeating(self.tick, interval=60, first=10)
         if self.log:
