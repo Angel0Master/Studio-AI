@@ -248,7 +248,16 @@ def build(mundo):
         elif t == "animal":
             build_animal(o, bpy.context.scene.render.fps)
         elif t == "escenario":
-            build_escenario(o)
+            libres = []  # sin árboles ni rocas: alrededor de cada escena y en el camino de la cámara hacia ella
+            for q in mundo:
+                if q is o or "x" not in q or q.get("tipo") == "escenario":
+                    continue
+                qx, qy = float(q["x"]), float(q["y"])
+                libres.append((qx, qy, 7.0))
+                if q.get("tipo") == "corte_nieve":  # la cámara lo ve de frente desde -Y
+                    for k in range(1, 6):
+                        libres.append((qx, qy - 5 * k, 7.0))
+            build_escenario(dict(o, _libres=libres))
         elif t == "corte_nieve":
             build_corte_nieve(o, bpy.context.scene.render.fps)
         elif t == "rosa":
@@ -903,7 +912,7 @@ def build_escenario(o):
     placed = 0
     while placed < n_trees:
         x, y = (R.random() - 0.5) * size * 0.85, (R.random() - 0.5) * size * 0.85
-        if math.hypot(x, y) < clear:
+        if math.hypot(x, y) < clear or any(math.hypot(x - lx, y - ly) < lr for lx, ly, lr in o.get("_libres", [])):
             continue
         s = 0.8 + R.random() * 0.9
         base = bpy.data.objects.new(f"arbol{placed}", None)  # pivote en la base: el árbol se mece con el viento
@@ -935,7 +944,7 @@ def build_escenario(o):
         placed += 1
     for i in range(int(o.get("rocas", 14))):
         x, y = (R.random() - 0.5) * size * 0.8, (R.random() - 0.5) * size * 0.8
-        if math.hypot(x, y) < clear * 0.7:
+        if math.hypot(x, y) < clear * 0.7 or any(math.hypot(x - lx, y - ly) < lr for lx, ly, lr in o.get("_libres", [])):
             continue
         r = 0.4 + R.random() * 0.9
         _ico(f"roca{i}", r, (x * U, y * U, r * 0.25 * U), E["roca"], scale=(1.3, 1.0, 0.65), subdiv=1)

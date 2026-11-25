@@ -20,8 +20,6 @@ REGLAS = [
     (r"(crazy|surpris\w*|sudden\w*|\bwow\b|insane|shock\w*|unbelievable|actually)",
      [{"tipo": "icono", "emoji": "❗"}]),
     (r"\b(sleep\w*|nap\w*|tired|rest\w*)\b", [{"tipo": "icono", "emoji": "💤"}]),
-    (r"\b(love\w*|heart\w*|cute)\b", [{"tipo": "icono", "emoji": "❤️"}]),
-    (r"\b(angry|fight\w*|attack\w*)\b", [{"tipo": "icono", "emoji": "💢"}]),
     (r"\b(fast|speed\w*|leap\w*|jump\w*|pounc\w*|dives?|diving|sprint\w*|dash\w*)\b", [{"tipo": "velocidad"}]),
     (r"\b(magnet\w*|compass|north\w*|field)\b", [{"tipo": "magnetico"}]),
 ]
