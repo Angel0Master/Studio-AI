@@ -105,7 +105,6 @@ def cmd_bot(args) -> None:
     except ImportError:
         publish_fn = None
     StudioBot(QueueDB(project.root / "data" / "studio.db"), pub, publish_fn, logger=log, project=project).run()
-    log.info("Listo: %s (%ss) preguntas=%s", meta["archivo"], meta["duracion"], meta["preguntas"])
 
 
 def cmd_explainer(args) -> None:
