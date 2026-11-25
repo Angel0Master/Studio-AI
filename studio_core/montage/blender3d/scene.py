@@ -189,6 +189,8 @@ def build(mundo):
                 cube("window", 0, o.get("y", 2), zz, 0.06, 2.6, 2.2, sky, bevel=0)
             else:
                 cube("window", o.get("x", 2), 0, zz, 2.6, 0.06, 2.2, sky, bevel=0)
+        elif t == "animal":
+            build_animal(o, bpy.context.scene.render.fps)
         elif t == "lampara":
             zz = o.get("z", 4)
             cylinder("cord", x, y, zz, 0.03, 7 - zz, "#2A2438", verts=8)
@@ -202,6 +204,119 @@ def build(mundo):
             bo = bpy.data.objects.new("bulb", bulb)
             bo.location = (x * U, y * U, (zz - 0.3) * U)
             bpy.context.scene.collection.objects.link(bo)
+
+
+# ------------------------------------------------------------------ animales low-poly (polígonos de verdad)
+ANIMALS = {  # proporciones en unidades del mundo
+    "gato": {"body": (1.6, 0.85, 0.8), "head": 0.72, "leg": 0.45, "ear": "punta", "tail": 1.2, "snout": 0.0,
+             "color": "#F2A65A", "belly": "#FBE3C4"},
+    "perro": {"body": (1.9, 0.95, 0.9), "head": 0.75, "leg": 0.6, "ear": "caida", "tail": 0.8, "snout": 0.35,
+              "color": "#B5835A", "belly": "#EED9C0"},
+    "conejo": {"body": (1.1, 0.8, 0.85), "head": 0.6, "leg": 0.45, "ear": "larga", "tail": 0.25, "snout": 0.0,
+               "color": "#F4F1EC", "belly": "#FFFFFF"},
+}
+
+
+def _ico(name, r, loc, color, scale=(1, 1, 1), subdiv=1):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=r * U, location=loc)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = scale
+    o.data.materials.append(toon(color))
+    return o
+
+
+def _part(name, verts, r, depth, color, loc, parent):
+    """Cilindro/cono facetado con el pivote ARRIBA (para que la pata gire desde la cadera)."""
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r * U, radius2=r * U * 0.85, depth=depth * U)
+    o = bpy.context.active_object
+    o.name = name
+    for v in o.data.vertices:  # mover la geometría para que el origen quede en la parte superior
+        v.co.z -= depth * U / 2
+    o.data.materials.append(toon(color))
+    o.parent = parent
+    o.location = loc
+    return o
+
+
+def build_animal(spec, fps):
+    sp = ANIMALS.get(spec.get("especie", "gato"), ANIMALS["gato"])
+    col = spec.get("color", sp["color"])
+    bl, bw, bh = sp["body"]
+    leg = sp["leg"]
+    root = bpy.data.objects.new("animal_root", None)
+    bpy.context.scene.collection.objects.link(root)
+    body = _ico("body", 0.5, (0, 0, 0), col, scale=(bl, bw, bh))
+    body.parent = root
+    body.location = (0, 0, (leg + bh * 0.4) * U)
+    belly = _ico("belly", 0.42, (0, 0, 0), sp["belly"], scale=(bl * 0.8, bw * 0.75, bh * 0.6))
+    belly.parent = body
+    belly.location = (0, 0, -0.08 * U)
+    hr = sp["head"]
+    head = _ico("head", hr, (0, 0, 0), col, subdiv=1)
+    head.parent = root
+    head.location = ((bl * 0.5 + hr * 0.45) * U, 0, (leg + bh * 0.9) * U)
+    if sp["snout"]:
+        sn = _ico("snout", sp["snout"], (0, 0, 0), sp["belly"], scale=(1.3, 1, 0.8))
+        sn.parent = head
+        sn.location = (hr * 0.85 * U, 0, -hr * 0.2 * U)
+    for side in (-1, 1):  # ojos grandes con brillo (lectura de caricatura)
+        e = _ico("eye", 0.14, (0, 0, 0), "#1E1B2E", subdiv=2)
+        e.parent = head
+        e.location = (hr * 0.8 * U, side * hr * 0.4 * U, hr * 0.15 * U)
+        hl = _ico("eye_hl", 0.05, (0, 0, 0), "#FFFFFF", subdiv=1)
+        hl.parent = e
+        hl.location = (0.1 * U, 0.03 * U, 0.06 * U)
+        bpy.ops.mesh.primitive_cone_add(vertices=4 if sp["ear"] == "punta" else 6, radius1=hr * 0.42 * U,
+                                        radius2=0.02 * U, depth=(hr * (1.6 if sp["ear"] == "larga" else 0.8)) * U)
+        ear = bpy.context.active_object
+        ear.data.materials.append(toon(col))
+        ear.parent = head
+        ear.location = (0, side * hr * 0.5 * U, hr * (1.3 if sp["ear"] == "larga" else 0.85) * U)
+        ear.rotation_euler = (side * -0.4, 0, 0)  # orejas abiertas hacia los lados
+        if sp["ear"] == "caida":
+            ear.rotation_euler = (side * 2.3, 0, 0)
+            ear.location = (0, side * hr * 0.8 * U, hr * 0.3 * U)
+    nose = _ico("nose", 0.07, (0, 0, 0), "#E85D75", subdiv=1)
+    nose.parent = head
+    nose.location = ((hr * 0.98 + sp["snout"] * 1.2) * U, 0, 0)
+    legs = []
+    for i, (lx, ly) in enumerate(((bl * 0.32, bw * 0.28), (bl * 0.32, -bw * 0.28), (-bl * 0.32, bw * 0.28),
+                                  (-bl * 0.32, -bw * 0.28))):
+        lg = _part(f"leg{i}", 6, 0.18, leg + 0.1, col, (lx * U, ly * U, (leg + 0.05) * U), root)
+        legs.append(lg)
+    tail = _part("tail", 6, 0.11, sp["tail"] * 0.55, col, (-bl * 0.48 * U, 0, (leg + bh * 0.55) * U), root)
+    tail.rotation_euler = (0, -2.1, 0)  # cola hacia atrás y arriba, en 2 segmentos (curva)
+    tip = _part("tail_tip", 6, 0.1, sp["tail"] * 0.5, col, (0, 0, -sp["tail"] * 0.55 * U), tail)
+    tip.rotation_euler = (0, 0.7, 0)
+
+    # Ruta: [[t, x, y], ...] -> camina entre puntos (patas, cola y cabeza animadas)
+    ruta = spec.get("ruta") or [[0, spec.get("x", 7), spec.get("y", 7)]]
+    import math as _m
+
+    for k, (t, x, y) in enumerate(ruta):
+        f = int(t * fps) + 1
+        root.location = (x * U, y * U, spec.get("z", 0) * U)
+        if k + 1 < len(ruta):
+            nx, ny = ruta[k + 1][1], ruta[k + 1][2]
+            root.rotation_euler = (0, 0, _m.atan2(ny - y, nx - x))
+        root.keyframe_insert("location", frame=f)
+        root.keyframe_insert("rotation_euler", frame=f)
+    t_end = ruta[-1][0] + 30
+    step = max(1, int(fps * 0.14))
+    walking = len(ruta) > 1
+    for f in range(1, int(t_end * fps), step):
+        t = (f - 1) / fps
+        moving = walking and ruta[0][0] <= t <= ruta[-1][0]
+        a = 0.55 * _m.sin(t * 13) if moving else 0.0
+        for i, lg in enumerate(legs):
+            lg.rotation_euler = (0, a if i in (0, 3) else -a, 0)
+            lg.keyframe_insert("rotation_euler", frame=f)
+        tail.rotation_euler = (0.35 * _m.sin(t * 4), -2.3, 0)
+        tail.keyframe_insert("rotation_euler", frame=f)
+        head.location.z = (leg + bh * 0.9) * U + (0.03 * U * _m.sin(t * 13) if moving else 0)
+        head.keyframe_insert("location", frame=f)
+    return root
 
 
 # ------------------------------------------------------------------ cámara
@@ -262,6 +377,9 @@ def main():
 
     anchors = {}
     for o in job["mundo"]:
+        if o.get("tipo") == "animal" and o.get("ruta") and "x" not in o:
+            r = o["ruta"]
+            o = dict(o, x=(r[0][1] + r[-1][1]) / 2 - 1, y=(r[0][2] + r[-1][2]) / 2 - 1, w=2, d=2, h=1)
         if o.get("nombre"):
             anchors[o["nombre"]] = (o.get("x", 0) + o.get("w", 2) / 2, o.get("y", 0) + o.get("d", 2) / 2,
                                     o.get("z", 0) + o.get("h", 1))

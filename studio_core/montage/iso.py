@@ -235,8 +235,24 @@ DRAW = {"lavadora": washer, "refri": fridge, "mesa": table, "sofa": sofa, "cama"
 WALL = {"puerta": door, "ventana": window}
 
 
+ANIMAL_EMOJI = {"gato": "🐈", "perro": "🐕", "conejo": "🐇"}
+
+
+def animals_as_sprites(mundo: list[dict]) -> list[dict]:
+    """En 2.5D los animales 3D (tipo "animal") se dibujan como su emoji en el último punto de la ruta."""
+    out = []
+    for o in mundo:
+        if o.get("tipo") == "animal":
+            r = o.get("ruta") or [[0, o.get("x", 7), o.get("y", 7)]]
+            o = {"tipo": "sprite", "emoji": ANIMAL_EMOJI.get(o.get("especie"), "🐈"), "x": r[-1][1],
+                 "y": r[-1][2], "z": o.get("z", 0), "tam": o.get("tam", 1.3), "nombre": o.get("nombre")}
+        out.append(o)
+    return out
+
+
 def build_world(mundo: list[dict], cache_dir: Path, emoji_fn=None) -> tuple[Path, dict]:
     """Dibuja el mundo estático (cacheado). Devuelve (imagen, anclas por nombre)."""
+    mundo = animals_as_sprites(mundo)
     key = hashlib.md5(json.dumps([mundo, "v3"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     out = Path(cache_dir) / f"iso_{key}.png"
     anchors = {}
@@ -367,7 +383,7 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
     big = Image.open(big_p).convert("RGB")
     alt_big = Image.open(build_world(mundo_alt, cache_dir, emoji_fn)[0]).convert("RGB") if mundo_alt else big
     cam = IsoCamera(w, h)
-    sprites = [o for o in mundo if o.get("tipo") == "sprite"]
+    sprites = [o for o in animals_as_sprites(mundo) if o.get("tipo") == "sprite"]
     cache = {}
 
     def emo(e, size):
