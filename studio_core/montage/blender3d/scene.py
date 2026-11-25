@@ -246,24 +246,29 @@ def build_animal(spec, fps):
     leg = sp["leg"]
     root = bpy.data.objects.new("animal_root", None)
     bpy.context.scene.collection.objects.link(root)
+    hop = bpy.data.objects.new("animal_hop", None)  # capa para saltar/sentarse/acostarse sin tocar la ruta
+    bpy.context.scene.collection.objects.link(hop)
+    hop.parent = root
     body = _ico("body", 0.5, (0, 0, 0), col, scale=(bl, bw, bh))
-    body.parent = root
+    body.parent = hop
     body.location = (0, 0, (leg + bh * 0.4) * U)
     belly = _ico("belly", 0.42, (0, 0, 0), sp["belly"], scale=(bl * 0.8, bw * 0.75, bh * 0.6))
     belly.parent = body
     belly.location = (0, 0, -0.08 * U)
     hr = sp["head"]
     head = _ico("head", hr, (0, 0, 0), col, subdiv=1)
-    head.parent = root
+    head.parent = hop
     head.location = ((bl * 0.5 + hr * 0.45) * U, 0, (leg + bh * 0.9) * U)
     if sp["snout"]:
         sn = _ico("snout", sp["snout"], (0, 0, 0), sp["belly"], scale=(1.3, 1, 0.8))
         sn.parent = head
         sn.location = (hr * 0.85 * U, 0, -hr * 0.2 * U)
+    eyes = []
     for side in (-1, 1):  # ojos grandes con brillo (lectura de caricatura)
         e = _ico("eye", 0.14, (0, 0, 0), "#1E1B2E", subdiv=2)
         e.parent = head
         e.location = (hr * 0.8 * U, side * hr * 0.4 * U, hr * 0.15 * U)
+        eyes.append(e)
         hl = _ico("eye_hl", 0.05, (0, 0, 0), "#FFFFFF", subdiv=1)
         hl.parent = e
         hl.location = (0.1 * U, 0.03 * U, 0.06 * U)
@@ -283,40 +288,113 @@ def build_animal(spec, fps):
     legs = []
     for i, (lx, ly) in enumerate(((bl * 0.32, bw * 0.28), (bl * 0.32, -bw * 0.28), (-bl * 0.32, bw * 0.28),
                                   (-bl * 0.32, -bw * 0.28))):
-        lg = _part(f"leg{i}", 6, 0.18, leg + 0.1, col, (lx * U, ly * U, (leg + 0.05) * U), root)
+        lg = _part(f"leg{i}", 6, 0.18, leg + 0.1, col, (lx * U, ly * U, (leg + 0.05) * U), hop)
         legs.append(lg)
-    tail = _part("tail", 6, 0.11, sp["tail"] * 0.55, col, (-bl * 0.48 * U, 0, (leg + bh * 0.55) * U), root)
+    tail = _part("tail", 6, 0.11, sp["tail"] * 0.55, col, (-bl * 0.48 * U, 0, (leg + bh * 0.55) * U), hop)
     tail.rotation_euler = (0, -2.1, 0)  # cola hacia atrás y arriba, en 2 segmentos (curva)
     tip = _part("tail_tip", 6, 0.1, sp["tail"] * 0.5, col, (0, 0, -sp["tail"] * 0.55 * U), tail)
     tip.rotation_euler = (0, 0.7, 0)
 
-    # Ruta: [[t, x, y], ...] -> camina entre puntos (patas, cola y cabeza animadas)
+    # Ruta: [[t, x, y, (z)], ...] -> camina por tramos; al parar se voltea en 3/4 hacia la cámara
     ruta = spec.get("ruta") or [[0, spec.get("x", 7), spec.get("y", 7)]]
     import math as _m
 
-    for k, (t, x, y) in enumerate(ruta):
-        f = int(t * fps) + 1
-        root.location = (x * U, y * U, spec.get("z", 0) * U)
-        if k + 1 < len(ruta):
-            nx, ny = ruta[k + 1][1], ruta[k + 1][2]
-            root.rotation_euler = (0, 0, _m.atan2(ny - y, nx - x))
-        root.keyframe_insert("location", frame=f)
+    face = _m.pi / 4 + 0.45  # mirando a la cámara (3/4)
+    yaw = face if spec.get("mirar_camara", True) else 0.0
+
+    def near(a, ref):
+        while a - ref > _m.pi:
+            a -= 2 * _m.pi
+        while ref - a > _m.pi:
+            a += 2 * _m.pi
+        return a
+
+    def key_rot(f, a):
+        root.rotation_euler = (0, 0, a)
         root.keyframe_insert("rotation_euler", frame=f)
-    t_end = ruta[-1][0] + 30
-    step = max(1, int(fps * 0.14))
+
+    key_rot(1, yaw)
+    for k, pt in enumerate(ruta):
+        t, x, y = pt[:3]
+        f = int(t * fps) + 1
+        root.location = (x * U, y * U, (pt[3] if len(pt) > 3 else spec.get("z", 0)) * U)
+        root.keyframe_insert("location", frame=f)
+        if k + 1 < len(ruta):
+            nt, nx, ny = ruta[k + 1][:3]
+            if _m.hypot(nx - x, ny - y) > 0.05:  # tramo con desplazamiento: girar hacia donde va
+                key_rot(f, yaw)
+                yaw = near(_m.atan2(ny - y, nx - x), yaw)
+                key_rot(f + max(1, int(0.25 * fps)), yaw)
+                key_rot(int(nt * fps) + 1, yaw)
+                if spec.get("mirar_camara", True):
+                    yaw = near(face, yaw)
+                    key_rot(int((nt + 0.4) * fps) + 1, yaw)
+
+    def moving_at(t):
+        for p0, p1 in zip(ruta, ruta[1:]):
+            if p0[0] <= t <= p1[0] and _m.hypot(p1[1] - p0[1], p1[2] - p0[2]) > 0.05:
+                return True
+        return False
+    acciones = spec.get("acciones") or []
+    t_end = max([ruta[-1][0]] + [a.get("t", 0) + a.get("dur", 1.5) for a in acciones]) + 30
+
+    def accion_en(t):
+        for a in acciones:
+            t0, d = a.get("t", 0), a.get("dur", 0.7 if a.get("tipo") == "saltar" else 2.0)
+            if t0 <= t <= t0 + d:
+                u = (t - t0) / d
+                ease = min(1.0, min(u, 1 - u) * 6) if a.get("tipo") != "saltar" else u  # entra y sale suave
+                return a.get("tipo"), u, ease
+        return None, 0, 0
+
+    step = max(1, int(fps * 0.1))
     walking = len(ruta) > 1
+    head_z = (leg + bh * 0.9) * U
     for f in range(1, int(t_end * fps), step):
         t = (f - 1) / fps
-        moving = walking and ruta[0][0] <= t <= ruta[-1][0]
+        tipo, u, e = accion_en(t)
+        moving = moving_at(t) and tipo not in ("sentarse", "dormir")
         a = 0.55 * _m.sin(t * 13) if moving else 0.0
+        hz, pitch, roll, eye_s, fold_f, fold_b = 0.0, 0.0, 0.0, 1.0, 0.0, 0.0
+        if tipo == "saltar":
+            hz = _m.sin(_m.pi * u) * 1.1 * U
+            pitch = 0.35 * _m.cos(_m.pi * u)  # despega mirando arriba, aterriza mirando abajo
+            fold_f = fold_b = 0.5 * _m.sin(_m.pi * u)
+        elif tipo == "sentarse":
+            pitch, fold_b, hz = 0.5 * e, 1.3 * e, -leg * 0.35 * U * e
+        elif tipo == "dormir":
+            hz, fold_f, fold_b = -leg * 0.85 * U * e, 1.45 * e, 1.45 * e
+            roll, eye_s = 0.12 * e, 1 - 0.85 * e
+        hop.location = (0, 0, hz)
+        hop.rotation_euler = (roll, -pitch, 0)
+        hop.keyframe_insert("location", frame=f)
+        hop.keyframe_insert("rotation_euler", frame=f)
         for i, lg in enumerate(legs):
-            lg.rotation_euler = (0, a if i in (0, 3) else -a, 0)
+            fold = fold_f if i < 2 else -fold_b
+            lg.rotation_euler = (0, (a if i in (0, 3) else -a) + fold, 0)
             lg.keyframe_insert("rotation_euler", frame=f)
-        tail.rotation_euler = (0.35 * _m.sin(t * 4), -2.3, 0)
+        wag = 0.35 * _m.sin(t * (2 if tipo == "dormir" else 4)) * (0.3 if tipo == "dormir" else 1)
+        tail.rotation_euler = (wag, -2.1 + (0.8 if tipo == "dormir" else 0) * e, 0)
         tail.keyframe_insert("rotation_euler", frame=f)
-        head.location.z = (leg + bh * 0.9) * U + (0.03 * U * _m.sin(t * 13) if moving else 0)
+        head.location.z = head_z + (0.03 * U * _m.sin(t * 13) if moving else 0) - (0.25 * U * e if tipo == "dormir" else 0)
         head.keyframe_insert("location", frame=f)
+        blink = 0.1 if (t % 3.1) < 0.12 and tipo != "dormir" else 1.0  # parpadeo
+        for ey in eyes:
+            ey.scale = (1, 1, eye_s * blink)
+            ey.keyframe_insert("scale", frame=f)
     return root
+
+
+def ruta_pos(ruta, t):
+    """Posición (x, y) del animal en el tiempo t (interpolación lineal de la ruta)."""
+    P = [(p[0], p[1], p[2], p[3] if len(p) > 3 else 0) for p in ruta]
+    if t <= P[0][0]:
+        return P[0][1:]
+    for (t0, x0, y0, z0), (t1, x1, y1, z1) in zip(P, P[1:]):
+        if t0 <= t <= t1:
+            k = (t - t0) / max(t1 - t0, 1e-6)
+            return x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k
+    return P[-1][1:]
 
 
 # ------------------------------------------------------------------ cámara
@@ -328,7 +406,8 @@ def cam_target(ref, anchors):
     return (7, 7, 0)
 
 
-def setup_camera(scene, beats, anchors, fps):
+def setup_camera(scene, beats, anchors, fps, rutas=None):
+    rutas = rutas or {}
     cam_data = bpy.data.cameras.new("cam")
     cam_data.type = "ORTHO"  # vista isométrica (como el estilo diorama)
     cam = bpy.data.objects.new("cam", cam_data)
@@ -356,6 +435,17 @@ def setup_camera(scene, beats, anchors, fps):
             cam.keyframe_insert("location", frame=f)
             cam_data.ortho_scale = p[1] if isinstance(p, tuple) else s
             cam_data.keyframe_insert("ortho_scale", frame=f)
+        ver = (b.get("camara") or {}).get("ver")
+        if isinstance(ver, str) and ver in rutas:  # seguir al animal mientras camina
+            t = b["t0"] + 0.9
+            while t <= b["t1"]:
+                x, y, zz = ruta_pos(rutas[ver], t)
+                target.location = Vector((x * U, y * U, (zz + 0.8) * U))
+                target.keyframe_insert("location", frame=int(t * fps) + 1)
+                cam.location = target.location + direction * 30
+                cam.keyframe_insert("location", frame=int(t * fps) + 1)
+                t += 0.4
+            pos = target.location.copy()
         prev = (pos, scale * 0.97)
     for fc in (cam.animation_data.action.fcurves if cam.animation_data else []):
         for k in fc.keyframe_points:
@@ -379,7 +469,7 @@ def main():
     for o in job["mundo"]:
         if o.get("tipo") == "animal" and o.get("ruta") and "x" not in o:
             r = o["ruta"]
-            o = dict(o, x=(r[0][1] + r[-1][1]) / 2 - 1, y=(r[0][2] + r[-1][2]) / 2 - 1, w=2, d=2, h=1)
+            o = dict(o, x=r[-1][1] - 1, y=r[-1][2] - 1, w=2, d=2, h=1)
         if o.get("nombre"):
             anchors[o["nombre"]] = (o.get("x", 0) + o.get("w", 2) / 2, o.get("y", 0) + o.get("d", 2) / 2,
                                     o.get("z", 0) + o.get("h", 1))
@@ -413,7 +503,8 @@ def main():
     ls.linestyle.color = OUTLINE[:3]
     ls.linestyle.thickness = float(job.get("linea", 2.2))
 
-    setup_camera(scene, job["beats"], anchors, fps)
+    rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
+    setup_camera(scene, job["beats"], anchors, fps, rutas)
 
     eng = job.get("engine", "auto")
     if eng in ("auto", "EEVEE"):

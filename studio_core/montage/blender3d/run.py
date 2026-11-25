@@ -25,6 +25,8 @@ WIN_PATHS = [r"C:\Program Files\Blender Foundation\Blender*\blender.exe",
 
 def find_blender(cfg_path: str | None = None) -> list[str] | None:
     if cfg_path and Path(cfg_path).exists():
+        if Path(cfg_path).name.startswith("python"):  # un Python con el módulo bpy instalado
+            return [cfg_path]
         return [cfg_path, "-b", "-P"]
     exe = shutil.which("blender")
     if exe:
@@ -48,10 +50,65 @@ def _pt(ref, anchors):
     return [float(ref[0]), float(ref[1]), float(ref[2]) if len(ref) > 2 else 0.0]
 
 
+def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) -> list[dict]:
+    """Convierte las órdenes por frase ("animal": [{"nombre", "ir_a": [x, y], "accion"}]) en ruta y acciones
+    con tiempos absolutos, sincronizados con la voz. Devuelve un mundo nuevo."""
+    mundo = [dict(o) for o in mundo]
+    byname = {o.get("nombre"): o for o in mundo if o.get("tipo") == "animal" and o.get("nombre")}
+    for o in byname.values():
+        if not o.get("ruta"):
+            o["ruta"] = [[0, o.get("x", 7), o.get("y", 7)]]
+        o.setdefault("acciones", [])
+    for b in beats:
+        for cmd in b.get("animal", []) or []:
+            o = byname.get(cmd.get("nombre")) or (next(iter(byname.values())) if len(byname) == 1 else None)
+            if not o:
+                continue
+            t = max(b["t0"], o["ruta"][-1][0])
+            if cmd.get("ir_a"):
+                x0, y0 = o["ruta"][-1][1], o["ruta"][-1][2]
+                z0 = o["ruta"][-1][3] if len(o["ruta"][-1]) > 3 else o.get("z", 0)
+                x1, y1 = cmd["ir_a"][:2]
+                z1 = cmd["ir_a"][2] if len(cmd["ir_a"]) > 2 else 0
+                dist = math.hypot(x1 - x0, y1 - y0)
+                dur = min(max(0.6, dist / speed), max(0.6, b["t1"] - t - 0.2))
+                o["ruta"].append([t, x0, y0, z0])
+                if abs(z1 - z0) > 0.3:  # subir/bajar de un mueble: se detiene antes y salta en arco
+                    k = max(0.0, 1 - 1.4 / max(dist, 1e-6))
+                    xa, ya = x0 + (x1 - x0) * k, y0 + (y1 - y0) * k
+                    dur = min(max(0.6, dist * k / speed), max(0.6, b["t1"] - t - 1.0))
+                    o["ruta"].append([t + dur, xa, ya, z0])
+                    o["acciones"].append({"t": t + dur, "tipo": "saltar", "dur": 0.7})
+                    o["ruta"].append([t + dur + 0.7, x1, y1, z1])
+                    dur += 0.7
+                else:
+                    o["ruta"].append([t + dur, x1, y1, z1])
+                t += dur + 0.4  # se voltea a la cámara antes de actuar
+            if cmd.get("accion"):
+                d = float(cmd.get("dur", max(0.7, b["t1"] - t)))
+                if cmd["accion"] == "saltar":
+                    d = 0.7
+                o["acciones"].append({"t": t, "tipo": cmd["accion"], "dur": d})
+    for o in byname.values():  # quitar puntos repetidos en el mismo tiempo
+        r, clean = o["ruta"], []
+        for pt in r:
+            if clean and abs(pt[0] - clean[-1][0]) < 1e-3:
+                clean[-1] = pt
+            else:
+                clean.append(pt)
+        o["ruta"] = clean
+        o["x"], o["y"] = clean[-1][1] - 1, clean[-1][2] - 1  # ancla (etiquetas) en su lugar final
+        o.setdefault("w", 2), o.setdefault("d", 2), o.setdefault("h", 1.4)
+    return mundo
+
+
 def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=30, w=1080, h=1920, cfg=None,
                          logger=None, accent=(255, 214, 10)) -> Path:
     cfg = cfg or {}
     say = logger.info if logger else print
+    mundo = resolve_animals(mundo, beats)
+    out_fps = fps
+    fps = int(cfg.get("fps", fps))  # renderizar a menos cuadros (pruebas en CPU) y repetirlos al codificar
     work = Path(work_dir)
     frames = work / "frames3d"
     if frames.exists():
@@ -106,7 +163,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         return cache[k]
 
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
-                            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                            "-r", str(fps), "-i", "-", "-vf", f"fps={out_fps}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
                             "-pix_fmt", "yuv420p", str(out)], stdin=subprocess.PIPE)
     files = sorted(frames.glob("f_*.png"))
     n = len(files)
