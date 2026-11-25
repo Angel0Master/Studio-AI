@@ -180,7 +180,8 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
                 elif p0[0] <= t:
                     k = (t - p0[0]) / max(1e-6, p1[0] - p0[0])
                     pos = (p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k)
-            return [pos[0], pos[1], 0.0]
+            tam = next((float(o.get("tam", 3)) for o in mundo if o.get("nombre") == ref), 3.0)
+            return [pos[0], pos[1], 0.3 * tam]  # a media altura del cuerpo
         return _pt(ref, anchors)
 
     for i, b in enumerate(beats):
@@ -295,7 +296,10 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
             draw_ruler(fr, S(f"b{bi}ra"), S(f"b{bi}rb"), _ease((ts - 0.5) / 0.6))
         for j, et in enumerate(b.get("etiquetas", [])):
             if S(f"b{bi}l{j}"):
-                draw_label(fr, S(f"b{bi}l{j}"), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
+                lx, ly = S(f"b{bi}l{j}")
+                lx = min(max(lx, w * 0.3), w * 0.7)  # que la etiqueta no se salga por los lados
+                ly = min(max(ly, h * 0.14), h * 0.8)
+                draw_label(fr, (lx, ly), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
         b_fx = dict(b, efectos=[dict(ef, en=f"b{bi}e{j}") for j, ef in enumerate(b.get("efectos", []))],
                     circulo=dict(b["circulo"], en=f"b{bi}c") if b.get("circulo") else None)
         draw_effects(fr, b_fx, ts, lambda ref: S(ref) if ref else None, upx)
