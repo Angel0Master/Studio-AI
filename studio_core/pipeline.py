@@ -378,6 +378,12 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     # 3) Video animado
     say("Animando escenas…")
     m3d = b.get("motor_3d", {})
+    if script.get("estilo") == "iso" and m3d.get("activo"):
+        from .montage.blender3d.run import available as _blender_ok
+
+        if not _blender_ok(m3d):  # sin Blender: hacer el diorama 2.5D en vez de fallar
+            say("No encontré Blender: hago el diorama en 2.5D. (Instálalo para el 3D real.)")
+            m3d = dict(m3d, activo=False)
     if script.get("estilo") == "iso" and m3d.get("activo"):  # diorama en 3D real con Blender (tarjeta gráfica)
         from .montage.blender3d.run import render_blender_video
 
