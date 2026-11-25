@@ -125,7 +125,7 @@ def _web_styles() -> list[str]:
 
 
 WEB_STYLES = _web_styles()  # plantillas web disponibles (dashboard, …)
-WEB_SUBS = {"dashboard": "clean_line", "espacio": "clean_line", "noche": "clean_line", "lapiz": "doodle"}
+WEB_SUBS = {"dashboard": "clean_bajo", "espacio": "clean_bajo", "noche": "clean_bajo", "mapa": "clean_bajo", "lapiz": "doodle"}
 
 SHOTS = ["", ", close-up detail shot", ", wide establishing shot", ", dramatic low angle", ", top-down view"]
 
@@ -421,7 +421,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     if script.get("estilo") in ("doodle", "neon", "cartoon", "iso"):
         sub_style = {"doodle": "doodle", "neon": "foco", "cartoon": "cartoon", "iso": "una_palabra"}[script["estilo"]]
     elif script.get("estilo") in WEB_STYLES:
-        sub_style = WEB_SUBS.get(script["estilo"], "clean_line")  # abajo: no tapa la animación
+        sub_style = WEB_SUBS.get(script["estilo"], "clean_bajo")  # abajo: no tapa la animación
     builder, cfg = brand_builder(project, sub_style)
     _, _hf = project.font("gancho")
     builder.add_style("Palabra", _hf, 210, "#FFFFFF", outline_color="#1E1B2E", outline=14, shadow=6)

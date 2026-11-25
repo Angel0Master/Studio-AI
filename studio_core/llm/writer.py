@@ -61,7 +61,10 @@ AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"
               "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line); "
               "\"cartoon\" for everyday 'why' questions, what-if stories and life situations told with the channel "
               "mascot Masta (see CARTOON rules); \"iso\" for home, measurements, safety and how-things-work topics "
-              "shown in one room (see ISO rules). "
+              "shown in one room (see ISO rules); \"dashboard\" for money, salaries, investing, statistics; "
+              "\"espacio\" for planets, stars, the universe; \"mapa\" for history, countries, geography, trade routes; "
+              "\"noche\" for cars, roads, travel, speed, retro/80s topics; \"lapiz\" for psychology, body quirks and "
+              "simple 'why do we...' questions (see WEB rules). "
               "Mix styles across the batch. Performance weights from real results (higher = performed better, "
               "use it more often when the topic allows): {pesos}.")
 CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"escena\": one of kitchen, bathroom, bedroom, "
@@ -98,6 +101,21 @@ ISO_EXTRA = (" ISO rules (estilo \"iso\", an isometric diorama like a cel-shaded
              "[\"❌ ...\", \"✅ ...\"]}} using a script-level \"mundo_alt\" (the wrong version of the scene)}}. "
              "Start wide, glide close to each detail, end wide. Best for measurements, home, safety, "
              "how-things-work topics.")
+WEB_EXTRA = (" WEB rules (estilos dashboard, espacio, mapa, noche, lapiz: animated scenes; every line has a \"web\" "
+             "object; fields that don't change can be omitted, a new \"titulo\" starts a new topic/card). "
+             "dashboard: titulo, chip, kpi {{label, valor (number), prefijo, sufijo, decimales, cambio \"+12%\"}}, "
+             "serie [numbers for a line chart], serie_sufijo, serie_x [\"2000\",\"2024\"], barras [{{label, valor, "
+             "prefijo, sufijo, max}}], resaltar kpi|serie|barras. "
+             "espacio: titulo, sub, planeta {{nombre, color hex, color2 hex, bandas bool, anillos bool, lunas n, tam 0.3-1}}, "
+             "comparar [{{nombre, color, color2, radio (relative, Earth=1)}}], cifra {{valor, prefijo, sufijo, label}}. "
+             "mapa: titulo, ver \"Country name in English\" or {{lon, lat, zoom 1-8}}, pintar [country names], "
+             "ruta [[lon, lat], ...], pines [{{lon, lat, texto}}] (the camera frames them automatically). "
+             "noche: titulo, letrero {{texto, sub}} (highway sign), cifra {{valor, sufijo, label}} (speedometer), "
+             "velocidad 0.5-3, paleta noche|amanecer. "
+             "lapiz: titulo, iconos [Tabler icon names from the icon list, or {{nombre, label}}] (max 3), "
+             "numero {{valor, prefijo, sufijo, label}}, nota (short handwritten note). "
+             "Every number shown must be a real, sourced number.")
+
 NEON_EXTRA = (" VISUAL STYLE = NEON: same as doodle but set \"estilo\": \"neon\" (glowing lines on a starry dark "
               "background, like anatomy/space explainers). The FIRST icon of a drawing can be a dict "
               "{{\"n\": name, \"color\": \"#RRGGBB\"}} to glow in color (heart red, lungs blue, sun yellow). Add "
@@ -137,7 +155,15 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
             "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
-        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format()
+        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format() + WEB_EXTRA.format()
+    if estilo in ("dashboard", "espacio", "mapa", "noche", "lapiz"):
+        if estilo == "lapiz":
+            from ..montage.doodle import icon_names
+
+            icons_f = root / "data" / "doodle_icons.txt"
+            icons_f.write_text("\n".join(icon_names()))
+            files.append(icons_f)
+        extra += f" VISUAL STYLE: set \"estilo\": \"{estilo}\"." + WEB_EXTRA.format()
     if estilo == "cartoon":
         extra += CARTOON_EXTRA.format().replace("CARTOON rules (estilo", "VISUAL STYLE = CARTOON: set \"estilo\": \"cartoon\". Rules (")
     if estilo == "neon":

@@ -35,7 +35,7 @@ function layout(st) {
   if (st.serie) secs.push(['serie', 380]);
   if (st.barras) secs.push(['barras', 40 + st.barras.length * 104]);
   const H = secs.reduce((a, s) => a + s[1], 0) + 70;
-  const top = Math.max(150, 860 - H / 2);
+  const top = Math.max(470, 1000 - H / 2);  // debajo del gancho de arriba, encima de los subtítulos
   let y = top + 40; const pos = {};
   for (const [k, h] of secs) { pos[k] = [y, h]; y += h; }
   return { x: 60, y: top, w: SPEC.w - 120, h: H, pos };
@@ -81,7 +81,7 @@ function head(L, st, a) {
 function kpi(L, st, since, t) {
   const [y] = L.pos.kpi; const x = L.x + 56, k = st.kpi;
   const p = U.expo((t - since.kpi - 0.15) / 1.4);
-  const prev = prevKpi(since.kpi);
+  const prev = since.titulo === since.kpi ? 0 : prevKpi(since.kpi);  // tema nuevo: contar desde 0
   const v = U.lerp(prev, Number(k.valor) || 0, p);
   ctx.fillStyle = C.muted; ctx.font = '32px Montserrat'; ctx.fillText(k.label || '', x, y + 40);
   ctx.font = '150px MontserratBlack'; ctx.fillStyle = C.text;

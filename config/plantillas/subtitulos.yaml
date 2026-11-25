@@ -100,3 +100,15 @@ una_palabra:              # estilo diorama (tipo bru3D): UNA palabra blanca gran
   palabras_por_bloque: 1
   escala_activa: 100
   posicion_y: 0.64
+
+clean_bajo:               # estilos web (dashboard, espacio...): limpio y abajo, no tapa la animación
+  fuente: enfasis
+  tamano: 80
+  color: texto
+  color_activo: positivo
+  contorno: 5
+  sombra: 0
+  mayusculas: false
+  palabras_por_bloque: 4
+  escala_activa: 100
+  posicion_y: 0.86

@@ -54,6 +54,9 @@ def _with_icons(spec: dict) -> dict:
 
 def _page_html(estilo: str, spec: dict) -> str:
     spec = _with_icons(spec)
+    if estilo == "mapa":  # contornos de países (Natural Earth, dominio público)
+        f = HERE.parents[2] / "assets" / "mapas" / "paises_110m.json"
+        spec = dict(spec, datos=dict(spec["datos"], paises=json.loads(f.read_text(encoding="utf-8"))))
     tpl = (PLANTILLAS / f"{estilo}.html").read_text(encoding="utf-8")
     common = (PLANTILLAS / "_comun.js").read_text(encoding="utf-8")
     fonts = "\n".join(
