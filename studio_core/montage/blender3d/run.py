@@ -153,20 +153,31 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         job_f.write_text(json.dumps(job, ensure_ascii=False))
         for old in frames.glob("f_*.png"):
             old.unlink()
-        n_total, done, t0, tail = int(total * fps), 0, time.time(), deque(maxlen=40)
+        import threading
+
+        n_total, t0, tail = int(total * fps), time.time(), deque(maxlen=40)
         p = subprocess.Popen(cmd + [str(SCENE_PY), "--", str(job_f)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, encoding="utf-8", errors="replace")
-        for line in p.stdout:  # avance en vivo: "Saved: ...f_0123.png" por cada cuadro
-            tail.append(line)
-            if line.startswith("Cycles usando GPU"):
-                say("  " + line.strip())
-            if line.lstrip().startswith("Saved:"):
-                done += 1
-                if done in (3, n_total) or done % 25 == 0:
-                    el = time.time() - t0
-                    falta = el / done * (n_total - done)
-                    say(f"  3D: {done}/{n_total} cuadros · {el / done:.1f} s por cuadro · faltan ~{falta / 60:.0f} min")
-        p.wait()
+
+        def _reader():
+            for line in p.stdout:
+                tail.append(line)
+
+        th = threading.Thread(target=_reader, daemon=True)
+        th.start()
+        # Avance en vivo contando los cuadros guardados (Blender retiene sus mensajes cuando no hay consola)
+        last, first_t = 0, None
+        while p.poll() is None:
+            time.sleep(5)
+            done = len(list(frames.glob("f_*.png")))
+            if done and first_t is None:
+                first_t = time.time()
+                say(f"  3D: primer cuadro listo ({first_t - t0:.0f} s preparando la escena)")
+            if done - last >= 25 or (done and last == 0 and done >= 3):
+                rate = (time.time() - t0) / done  # incluye la preparación: estimación conservadora
+                say(f"  3D: {done}/{n_total} cuadros · {rate:.1f} s por cuadro · faltan ~{rate * (n_total - done) / 60:.0f} min")
+                last = done
+        th.join(timeout=5)
         return p.returncode == 0 and any(frames.glob("f_*.png")), "".join(tail)
 
     ok, log = _blender(job)
