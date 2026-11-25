@@ -721,8 +721,90 @@ def build_rigged(spec, fps, glb):
             st.frame_end = f1
         st.blend_in = st.blend_out = min(blend, (f1 - f0) // 3)
         st.extrapolation = "HOLD_FORWARD" if i == len(timeline) - 1 else "NOTHING"
-    # efectos de partículas simples al saltar (nieve/polvo): esferitas que salen disparadas
+    _personalidad(arm, spec, fps, timeline)
+    for a in spec.get("acciones", []):  # salto de caricatura: se agacha, se estira en el aire y se aplasta al caer
+        if a["tipo"] != "saltar":
+            continue
+        t0, d = a["t"], max(0.5, min(1.0, a.get("dur", 0.8)))
+        for u, (xy, z) in ((-0.05, (1, 1)), (0.12, (1.12, 0.8)), (0.32, (0.9, 1.2)), (0.7, (1, 1)),
+                           (0.97, (1.16, 0.78)), (1.2, (0.96, 1.06)), (1.35, (1, 1))):
+            hop.scale = (xy, xy, z)
+            hop.keyframe_insert("scale", frame=max(1, int((t0 + u * d) * fps) + 1))
     return root
+
+
+def _personalidad(arm, spec, fps, timeline):
+    """Capa de actuación encima de las animaciones: cola que se menea, orejas que se mueven,
+    cabeza que se inclina al escuchar y que mira alrededor. Se suma (modo COMBINE) a la animación base."""
+    import math as _m
+    import random as _r
+
+    from mathutils import Quaternion
+
+    pbs = arm.pose.bones
+    if "Head" not in pbs:
+        return
+    R = _r.Random(hash(spec.get("nombre", "x")) % 1000)
+    total = bpy.context.scene.frame_end
+    act = bpy.data.actions.new(f"personalidad_{spec.get('nombre', 'x')}")
+    ad = arm.animation_data
+    ad.action = act
+
+    def seg_at(t):
+        for t0, t1, key in timeline:
+            if t0 <= t < t1:
+                return key, t0, t1
+        return "idle", 0, 0
+
+    ears = [n for n in ("Ear1.L", "Ear1.R") if n in pbs]
+    tails = [n for n in ("Tail1", "Tail2", "Tail3", "Tail4") if n in pbs]
+    twitch = []  # momentos en que una oreja se mueve de golpe
+    tt = 0.8
+    while tt < total / fps:
+        twitch.append((tt, R.choice(ears) if ears else None))
+        tt += 1.8 + R.random() * 2.2
+    step = 2
+    for f in range(1, total + 1, step):
+        t = (f - 1) / fps
+        key, s0, s1 = seg_at(t)
+        happy = key in ("comer",)
+        moving = key in ("caminar", "correr")
+        # cola: meneo continuo (más rápido y amplio si está contento)
+        for i, n in enumerate(tails):
+            amp = (0.32 if happy else 0.16) * (1 + i * 0.25)
+            ang = amp * _m.sin(t * (9.0 if happy else 4.2) - i * 0.6)
+            pbs[n].rotation_quaternion = Quaternion((0, 0, 1), ang)
+            pbs[n].keyframe_insert("rotation_quaternion", frame=f, group="personalidad")
+        # cabeza: inclinarse al escuchar; mirar alrededor cuando está quieto
+        tilt, yaw = 0.0, 0.0
+        if key == "escuchar" and s1 > s0:
+            k = min(1.0, (t - s0) / 0.35, (s1 - t) / 0.35)
+            tilt = 0.65 * max(0.0, k) * (1 if R.random() > -1 else -1)
+        elif key == "idle":
+            yaw = 0.28 * _m.sin(t * 0.9 + 1.3) * (0.5 + 0.5 * _m.sin(t * 0.37))
+        pbs["Head"].rotation_quaternion = Quaternion((0, 1, 0), tilt) @ Quaternion((0, 0, 1), yaw)
+        pbs["Head"].keyframe_insert("rotation_quaternion", frame=f, group="personalidad")
+        # orejas: tirón rápido de vez en cuando (y ambas atentas al escuchar)
+        for n in ears:
+            a = 0.0
+            for tw, en in twitch:
+                if en == n and 0 <= t - tw < 0.3:
+                    a = 0.55 * _m.sin(_m.pi * (t - tw) / 0.3)
+            if key == "escuchar":
+                a += 0.3
+            pbs[n].rotation_quaternion = Quaternion((1, 0, 0), a)
+            pbs[n].keyframe_insert("rotation_quaternion", frame=f, group="personalidad")
+    ad.action = None
+    tr = ad.nla_tracks.new()
+    tr.name = "personalidad"
+    st = tr.strips.new("personalidad", 1, act)
+    if hasattr(st, "action_slot") and getattr(act, "slots", None):
+        try:
+            st.action_slot = act.slots[0]
+        except Exception:  # noqa: BLE001
+            pass
+    st.blend_type = "COMBINE"
+    st.extrapolation = "HOLD"
 
 
 # ------------------------------------------------------------------ escenarios exteriores low-poly
