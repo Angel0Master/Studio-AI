@@ -111,9 +111,22 @@ _CB = {}
 def _chatterbox_model():
     if "m" not in _CB:
         os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        try:  # en Windows la marca de agua "perth" a veces no carga y queda en None -> usar la vacía
+            import perth
+
+            if getattr(perth, "PerthImplicitWatermarker", None) is None:
+                perth.PerthImplicitWatermarker = perth.DummyWatermarker
+        except Exception:  # noqa: BLE001
+            pass
         from chatterbox.tts import ChatterboxTTS  # import tardío: es pesado
 
-        _CB["m"] = ChatterboxTTS.from_pretrained(device="cpu")
+        try:
+            import torch
+
+            dev = "cuda" if torch.cuda.is_available() else "cpu"  # tarjeta NVIDIA si torch la ve
+        except Exception:  # noqa: BLE001
+            dev = "cpu"
+        _CB["m"] = ChatterboxTTS.from_pretrained(device=dev)
     return _CB["m"]
 
 

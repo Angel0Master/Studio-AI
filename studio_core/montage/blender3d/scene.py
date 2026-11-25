@@ -406,6 +406,29 @@ def cam_target(ref, anchors):
     return (7, 7, 0)
 
 
+def _fcurves(obj):
+    """Curvas de animación de un objeto en Blender 4.x (action.fcurves) y 5.x (acciones por capas/slots)."""
+    ad = obj.animation_data
+    if not ad or not ad.action:
+        return []
+    act = ad.action
+    if hasattr(act, "fcurves"):
+        try:
+            return list(act.fcurves)
+        except Exception:  # noqa: BLE001
+            pass
+    out = []
+    try:
+        for layer in act.layers:
+            for strip in layer.strips:
+                cb = strip.channelbag(ad.action_slot) if ad.action_slot else None
+                if cb:
+                    out += list(cb.fcurves)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def setup_camera(scene, beats, anchors, fps, rutas=None):
     rutas = rutas or {}
     cam_data = bpy.data.cameras.new("cam")
@@ -447,7 +470,7 @@ def setup_camera(scene, beats, anchors, fps, rutas=None):
                 t += 0.4
             pos = target.location.copy()
         prev = (pos, scale * 0.97)
-    for fc in (cam.animation_data.action.fcurves if cam.animation_data else []):
+    for fc in _fcurves(cam):
         for k in fc.keyframe_points:
             k.interpolation = "BEZIER"
     return cam
@@ -490,7 +513,18 @@ def main():
     scene.view_settings.look = "Medium High Contrast" if "Medium High Contrast" in [
         i.identifier for i in scene.view_settings.bl_rna.properties["look"].enum_items] else "None"
 
-    # Contorno de caricatura (Freestyle)
+    # Contorno de caricatura (Freestyle). Si una versión de Blender no lo trae, se renderiza sin contorno.
+    try:
+        _freestyle(scene, job)
+    except Exception as e:  # noqa: BLE001
+        print("Aviso: sin contorno Freestyle:", e)
+
+    rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
+    setup_camera(scene, job["beats"], anchors, fps, rutas)
+    _render_setup(scene, job)
+
+
+def _freestyle(scene, job):
     scene.render.use_freestyle = True
     scene.render.line_thickness_mode = "ABSOLUTE"
     scene.render.line_thickness = float(job.get("linea", 2.2))
@@ -503,13 +537,13 @@ def main():
     ls.linestyle.color = OUTLINE[:3]
     ls.linestyle.thickness = float(job.get("linea", 2.2))
 
-    rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
-    setup_camera(scene, job["beats"], anchors, fps, rutas)
 
+def _render_setup(scene, job):
     eng = job.get("engine", "auto")
     if eng in ("auto", "EEVEE"):
         try:
-            scene.render.engine = "BLENDER_EEVEE_NEXT"
+            names = [i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items]
+            scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in names else "BLENDER_EEVEE"
             scene.eevee.taa_render_samples = int(job.get("samples", 16))
         except Exception:  # noqa: BLE001
             eng = "CYCLES"
@@ -524,7 +558,7 @@ def main():
                 prefs.get_devices()
                 if any(d.type == dev for d in prefs.devices):
                     for d in prefs.devices:
-                        d.use = True
+                        d.use = d.type == dev  # solo la tarjeta gráfica (la CPU la frena)
                     scene.cycles.device = "GPU"
                     break
             except Exception:  # noqa: BLE001
