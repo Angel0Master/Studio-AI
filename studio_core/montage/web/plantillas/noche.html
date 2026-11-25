@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8"><!--HEAD--></head><body><script>
+// Estilo «Night Drive 3D»: carretera synthwave en perspectiva, sol retro, montañas en paralaje, faroles,
+// carro con luces y letreros de autopista que pasan por encima. Campos por frase (opcionales):
+//  titulo (neón arriba), letrero {texto, sub} (letrero verde que se acerca), cifra {valor, sufijo, label} (velocímetro),
+//  velocidad 0.5-3 (ritmo de la carretera), paleta "noche"|"amanecer"
+const PAL = { noche: { sky0: '#05010F', sky1: '#2A0A4A', sky2: '#C2185B', sun0: '#FFE36E', sun1: '#FF2E88', grid: '#FF3EA5', glow: '#21E6FF' },
+              amanecer: { sky0: '#140B36', sky1: '#5B2A86', sky2: '#FF8A5B', sun0: '#FFF1A8', sun1: '#FF6B3D', grid: '#FF9E5E', glow: '#7CF5FF' } };
+let ctx, mtn = [];
+const HZ = 900;  // horizonte
+window.setup = () => {
+  ctx = makeCanvas(); const R = U.rand(5);
+  for (let l = 0; l < 3; l++) { const pts = []; for (let i = 0; i <= 40; i++) pts.push(R()); mtn.push(pts); }
+};
+function speedAt(t) { const B = U.beat(t); const { st } = U.merged(B.i); return Number(st.velocidad || 1); }
+function dist(t) { let d = 0; const dt = 1 / 30; for (let x = 0; x < t; x += dt) d += speedAt(x) * dt; return d; }
+
+function sky(P, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, HZ); g.addColorStop(0, P.sky0); g.addColorStop(0.6, P.sky1); g.addColorStop(1, P.sky2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, SPEC.w, HZ);
+  const R = U.rand(3); for (let i = 0; i < 160; i++) { const x = R() * SPEC.w, y = R() * HZ * 0.7, a = 0.3 + 0.5 * Math.abs(Math.sin(t * 1.5 + i));
+    ctx.fillStyle = `rgba(255,255,255,${a * (1 - y / HZ)})`; ctx.fillRect(x, y, 2.2, 2.2); }
+  // sol retro con franjas
+  const sx = SPEC.w / 2, sy = HZ - 120, sr = 260;
+  ctx.save(); ctx.shadowColor = P.sun1; ctx.shadowBlur = 120;
+  const sg = ctx.createLinearGradient(0, sy - sr, 0, sy + sr); sg.addColorStop(0, P.sun0); sg.addColorStop(1, P.sun1);
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fillStyle = sg; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 7; i++) { const y = sy + 10 + i * 34 + ((t * 18) % 34), h = 4 + i * 2.6; ctx.fillRect(sx - sr, y, 2 * sr, h); }
+  ctx.restore(); ctx.globalCompositeOperation = 'source-over';
+  // repintar el cielo detrás de las franjas recortadas
+  ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = g; ctx.fillRect(0, 0, SPEC.w, HZ); ctx.restore();
+}
+function mountains(P, d) {
+  const cols = ['#3A0F5C', '#260A40', '#14052A'];
+  mtn.forEach((pts, l) => {
+    const sp = (l + 1) * 14, base = HZ, amp = 140 - l * 35, off = (d * sp) % (SPEC.w / 20);
+    ctx.beginPath(); ctx.moveTo(0, base);
+    for (let i = 0; i <= 40; i++) { const x = i * SPEC.w / 20 - off - SPEC.w * 0.5 + SPEC.w * 0.5; const k = pts[(i + Math.floor(d * sp / (SPEC.w / 20))) % 41];
+      ctx.lineTo(x, base - amp * (0.3 + k)); }
+    ctx.lineTo(SPEC.w * 2, base); ctx.closePath(); ctx.fillStyle = cols[l]; ctx.fill();
+    ctx.strokeStyle = l === 2 ? P.grid : 'rgba(0,0,0,0)'; ctx.lineWidth = 2; ctx.shadowColor = P.grid; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+  });
+}
+// proyección de la carretera: z (metros por delante) -> y en pantalla y escala
+const CAMH = 1.6, F = 620;
+function proj(x, z) { const s = F / z; return [SPEC.w / 2 + x * s, HZ + CAMH * s, s]; }
+function road(P, d) {
+  ctx.fillStyle = '#07020F'; ctx.fillRect(0, HZ, SPEC.w, SPEC.h - HZ);
+  // rejilla del suelo
+  ctx.save(); ctx.strokeStyle = P.grid; ctx.shadowColor = P.grid; ctx.shadowBlur = 10;
+  for (let x = -24; x <= 24; x += 1.5) { const [ax, ay] = proj(x, 2), [bx, by] = proj(x, 400); ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+  const ph = (d * 14) % 2.5;
+  for (let z = 2.5 - ph; z < 300; z += 2.5) { if (z < 1.2) continue; const [, y] = proj(0, z); ctx.globalAlpha = U.clamp(0.6 - z / 400); ctx.lineWidth = Math.max(1, 3 - z / 40);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SPEC.w, y); ctx.stroke(); }
+  ctx.restore();
+  // asfalto
+  const RW = 1.7, [l1x, l1y] = proj(-RW, 1.2), [r1x] = proj(RW, 1.2), [l2x, l2y] = proj(-RW, 400), [r2x] = proj(RW, 400);
+  ctx.beginPath(); ctx.moveTo(l1x, l1y); ctx.lineTo(r1x, l1y); ctx.lineTo(r2x, l2y); ctx.lineTo(l2x, l2y); ctx.closePath();
+  const ag = ctx.createLinearGradient(0, HZ, 0, SPEC.h); ag.addColorStop(0, '#1B0B2E'); ag.addColorStop(1, '#0B0616'); ctx.fillStyle = ag; ctx.fill();
+  ctx.save(); ctx.strokeStyle = P.glow; ctx.shadowColor = P.glow; ctx.shadowBlur = 22; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(l1x, l1y); ctx.lineTo(l2x, l2y); ctx.moveTo(r1x, l1y); ctx.lineTo(r2x, l2y); ctx.stroke(); ctx.restore();
+  // líneas del carril
+  const ph2 = (d * 14) % 10;
+  for (let z = 10 - ph2; z < 260; z += 10) { if (z < 1.5) continue; const [ax, ay, s] = proj(0, z), [, by] = proj(0, z + 4);
+    ctx.fillStyle = `rgba(255,240,200,${U.clamp(1 - z / 260)})`; ctx.fillRect(ax - 0.06 * s, by, 0.12 * s, ay - by); }
+  // faroles
+  const ph3 = (d * 14) % 30;
+  for (let z = 30 - ph3 + 270; z > 1.5; z -= 30) for (const side of [-1, 1]) {
+    const [bx, by, s] = proj(side * 2.6, z); const h = 2.6 * s, top = by - h;
+    ctx.strokeStyle = '#3B2155'; ctx.lineWidth = Math.max(1, 0.25 * s); ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, top); ctx.lineTo(bx - side * 0.5 * s, top); ctx.stroke();
+    const lx = bx - side * 0.5 * s; ctx.save(); ctx.shadowColor = P.sun0; ctx.shadowBlur = 40; ctx.fillStyle = P.sun0; ctx.globalAlpha = U.clamp(1.2 - z / 280);
+    ctx.beginPath(); ctx.arc(lx, top + 0.15 * s, Math.max(1.5, 0.12 * s), 0, 7); ctx.fill(); ctx.restore();
+  }
+}
+function car(P, t) {
+  const cx = SPEC.w / 2 + Math.sin(t * 0.7) * 18, cy = 1590 + Math.sin(t * 9) * 2.5, w = 600, h = 220;
+  ctx.save(); ctx.translate(cx, cy);
+  // sombra
+  const sh = ctx.createRadialGradient(0, h * 0.55, 10, 0, h * 0.55, w * 0.6); sh.addColorStop(0, 'rgba(0,0,0,0.7)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.fillRect(-w, 0, 2 * w, h);
+  // carrocería (vista trasera, facetada)
+  ctx.fillStyle = '#1A1030'; ctx.beginPath(); ctx.moveTo(-w / 2, h * 0.45); ctx.lineTo(-w / 2 + 20, -h * 0.05); ctx.lineTo(w / 2 - 20, -h * 0.05); ctx.lineTo(w / 2, h * 0.45); ctx.lineTo(w / 2 - 10, h * 0.6); ctx.lineTo(-w / 2 + 10, h * 0.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#251645'; ctx.beginPath(); ctx.moveTo(-w * 0.36, -h * 0.05); ctx.lineTo(-w * 0.27, -h * 0.5); ctx.lineTo(w * 0.27, -h * 0.5); ctx.lineTo(w * 0.36, -h * 0.05); ctx.closePath(); ctx.fill();
+  const wg = ctx.createLinearGradient(0, -h * 0.47, 0, -h * 0.1); wg.addColorStop(0, '#5A3D8C'); wg.addColorStop(1, '#1A0F33'); ctx.fillStyle = wg;
+  ctx.beginPath(); ctx.moveTo(-w * 0.31, -h * 0.09); ctx.lineTo(-w * 0.245, -h * 0.45); ctx.lineTo(w * 0.245, -h * 0.45); ctx.lineTo(w * 0.31, -h * 0.09); ctx.closePath(); ctx.fill();
+  // luces traseras neón
+  ctx.shadowColor = '#FF1F4B'; ctx.shadowBlur = 40; ctx.fillStyle = '#FF2D55'; U.rr(ctx, -w / 2 + 30, h * 0.08, w - 60, 22, 11); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#FFD0DA'; U.rr(ctx, -w / 2 + 40, h * 0.12, 90, 8, 4); ctx.fill(); U.rr(ctx, w / 2 - 130, h * 0.12, 90, 8, 4); ctx.fill();
+  ctx.strokeStyle = P.glow; ctx.lineWidth = 3; ctx.shadowColor = P.glow; ctx.shadowBlur = 14; ctx.beginPath(); ctx.moveTo(-w / 2 + 6, h * 0.45); ctx.lineTo(w / 2 - 6, h * 0.45); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#0B0714'; ctx.fillRect(-w / 2 + 25, h * 0.6, 80, 40); ctx.fillRect(w / 2 - 105, h * 0.6, 80, 40);
+  ctx.restore();
+}
+function sign(P, st, since, t) {
+  const L = st.letrero; const k = U.clamp((t - since.letrero) / 3.4); if (k >= 1) return;
+  const z = U.lerp(160, 6, U.inOut(k)); const [x, y, s] = proj(0, z); const w = 4.4 * s, h = 1.5 * s, top = y - 4.2 * s;
+  ctx.save(); ctx.globalAlpha = U.clamp(k * 5) * U.clamp((1 - k) * 6);
+  ctx.fillStyle = '#2A2440'; ctx.fillRect(x - w / 2 - 0.12 * s, top, 0.1 * s, 4.2 * s); ctx.fillRect(x + w / 2 + 0.02 * s, top, 0.1 * s, 4.2 * s);
+  U.rr(ctx, x - w / 2, top, w, h, 0.25 * s); ctx.fillStyle = '#0E6B3A'; ctx.fill(); ctx.lineWidth = Math.max(1, 0.12 * s); ctx.strokeStyle = '#E8FFF1'; ctx.stroke();
+  ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+  const fit = (txt, sz, f) => { ctx.font = `${sz}px ${f}`; const k2 = Math.min(1, w * 0.88 / Math.max(1, ctx.measureText(txt).width)); ctx.font = `${Math.max(3, sz * k2)}px ${f}`; };
+  fit(L.texto || '', 0.55 * s, 'MontserratXB'); ctx.fillText(L.texto || '', x, top + h * (L.sub ? 0.5 : 0.64));
+  if (L.sub) { fit(L.sub, 0.3 * s, 'Montserrat'); ctx.fillText(L.sub, x, top + h * 0.83); }
+  ctx.restore();
+}
+function hud(P, st, since, t) {
+  if (st.titulo) {
+    const a = U.out((t - since.titulo - 0.15) / 0.5); ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.font = '112px Anton';
+    U.wrap(ctx, st.titulo.toUpperCase(), SPEC.w - 140).slice(0, 2).forEach((ln, i) => { const y = 250 + i * 120;
+      ctx.lineWidth = 4; ctx.strokeStyle = P.glow; ctx.shadowColor = P.glow; ctx.shadowBlur = 30; ctx.strokeText(ln, SPEC.w / 2, y);
+      ctx.shadowColor = P.grid; ctx.shadowBlur = 20; ctx.fillStyle = '#FFF4FB'; ctx.fillText(ln, SPEC.w / 2, y); });
+    ctx.restore();
+  }
+  if (st.cifra) {  // velocímetro digital
+    const c = st.cifra, p = U.expo((t - since.cifra - 0.2) / 1.4), cx = SPEC.w / 2, cy = 560;
+    ctx.save(); ctx.globalAlpha = U.out((t - since.cifra) / 0.4);
+    ctx.lineWidth = 16; ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(cx, cy, 150, Math.PI * 0.8, Math.PI * 2.2); ctx.stroke();
+    ctx.strokeStyle = P.glow; ctx.shadowColor = P.glow; ctx.shadowBlur = 25; ctx.beginPath(); ctx.arc(cx, cy, 150, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * p)); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.shadowColor = P.grid; ctx.shadowBlur = 20; ctx.fillStyle = '#FFFFFF'; ctx.font = '96px MontserratBlack';
+    ctx.fillText(U.fmt((Number(c.valor) || 0) * p, c.decimales || 0), cx, cy + 30);
+    ctx.shadowBlur = 0; ctx.font = '32px MontserratXB'; ctx.fillStyle = P.glow; ctx.fillText((c.sufijo || '').trim().toUpperCase(), cx, cy + 80);
+    if (c.label) { ctx.fillStyle = '#FFE1F1'; ctx.font = '34px MontserratXB'; ctx.fillText(c.label.toUpperCase(), cx, cy + 205); }
+    ctx.restore();
+  }
+}
+window.renderAt = t => {
+  const B = U.beat(t); const { st, since } = U.merged(B.i); const P = PAL[st.paleta] || PAL.noche;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.textAlign = 'left';
+  const d = dist(t);
+  sky(P, t); mountains(P, d); road(P, d);
+  if (st.letrero) sign(P, st, since, t);
+  car(P, t); hud(P, st, since, t);
+  // grano y viñeta (look de película)
+  const vg = ctx.createRadialGradient(SPEC.w / 2, SPEC.h / 2, SPEC.h * 0.35, SPEC.w / 2, SPEC.h / 2, SPEC.h * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, SPEC.w, SPEC.h);
+};
+</script></body></html>

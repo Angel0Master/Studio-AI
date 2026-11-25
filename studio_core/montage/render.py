@@ -137,8 +137,10 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
         raw = Path(out).with_name("mix_raw.wav")
         Path(out).replace(raw)
         master(raw, out)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001  si el master falla, usar la mezcla sin masterizar (nunca perder el audio)
+        raw = Path(out).with_name("mix_raw.wav")
+        if not Path(out).exists() and raw.exists():
+            raw.replace(out)
     return out
 
 

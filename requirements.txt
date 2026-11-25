@@ -23,3 +23,7 @@ opencv-python-headless>=4.8,<4.11
 
 # Animaciones web (estilos dashboard, etc.): graba HTML/canvas cuadro por cuadro
 playwright>=1.40
+
+# Audio: mejora de voz y volumen estándar (-14 LUFS)
+pedalboard>=0.9
+pyloudnorm>=0.1

@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><!--HEAD-->
+<style>
+  #paper { position: absolute; left: 0; top: 0; }
+  #ink { position: absolute; left: 0; top: 0; }
+  .g { fill: none; stroke: #2A2A2E; stroke-linecap: round; stroke-linejoin: round; }
+  .t { font-family: Hand; fill: #26262B; }
+</style></head><body>
+<canvas id="paper"></canvas>
+<svg id="ink" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- trazo de lápiz: borde tembloroso + grano -->
+    <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="8" result="grain"/>
+      <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="gm"/>
+      <feComposite in="d" in2="gm" operator="in"/>
+    </filter>
+    <pattern id="hatch" width="0.9" height="0.9" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+      <line x1="0" y1="0" x2="0" y2="0.9" stroke="#3A3A40" stroke-width="0.14" opacity="0.5"/>
+    </pattern>
+  </defs>
+  <g id="layer" filter="url(#pencil)"></g>
+</svg>
+<script>
+// Estilo «Pencil Sketch»: papel, dibujos que se trazan a lápiz con sombreado rayado y letra a mano.
+// Campos por frase: titulo, iconos [nombre | {nombre, label}] (iconos Tabler, máx. 3),
+//  numero {valor, prefijo, sufijo, label}, nota (texto a mano con flecha), resaltar true (círculo alrededor)
+const NS = 'http://www.w3.org/2000/svg';
+let layer, built = -1, items = [];
+window.setup = () => {
+  const cv = document.getElementById('paper'); cv.width = SPEC.w; cv.height = SPEC.h;
+  const svg = document.getElementById('ink'); svg.setAttribute('width', SPEC.w); svg.setAttribute('height', SPEC.h);
+  layer = document.getElementById('layer');
+  // papel: color cálido, grano, líneas tenues de cuaderno y bordes más oscuros
+  const c = cv.getContext('2d'); c.fillStyle = '#F4EFE4'; c.fillRect(0, 0, SPEC.w, SPEC.h);
+  const R = U.rand(4), img = c.getImageData(0, 0, SPEC.w, SPEC.h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  c.putImageData(img, 0, 0);
+  c.strokeStyle = 'rgba(90,130,190,0.13)'; c.lineWidth = 2; for (let y = 140; y < SPEC.h; y += 64) { c.beginPath(); c.moveTo(0, y); c.lineTo(SPEC.w, y); c.stroke(); }
+  c.strokeStyle = 'rgba(220,90,90,0.18)'; c.beginPath(); c.moveTo(120, 0); c.lineTo(120, SPEC.h); c.stroke();
+  const v = c.createRadialGradient(SPEC.w / 2, SPEC.h / 2, SPEC.h * 0.35, SPEC.w / 2, SPEC.h / 2, SPEC.h * 0.8);
+  v.addColorStop(0, 'rgba(120,90,50,0)'); v.addColorStop(1, 'rgba(120,90,50,0.22)'); c.fillStyle = v; c.fillRect(0, 0, SPEC.w, SPEC.h);
+};
+
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || layer).appendChild(e); return e; }
+// registra un trazo que se dibuja entre t0 y t0+dur
+function stroke(e, t0, dur) { const L = e.getTotalLength ? e.getTotalLength() : 500; e.style.strokeDasharray = L; items.push({ e, t0, dur, L }); }
+function fadeIn(e, t0, dur) { items.push({ e, t0, dur, fade: true }); }
+
+function squiggle(x0, x1, y, seed) {
+  const R = U.rand(seed); let d = `M${x0} ${y}`; for (let x = x0; x < x1; x += 40) d += ` Q${x + 20} ${y + (R() - 0.5) * 18} ${x + 40} ${y + (R() - 0.5) * 8}`; return d;
+}
+function scribbleCircle(cx, cy, rx, ry, seed) {
+  const R = U.rand(seed); let d = ''; for (let i = 0; i <= 44; i++) { const a = -2.2 + i / 40 * Math.PI * 2.15, k = 1 + (R() - 0.5) * 0.06;
+    d += (i ? ' L' : 'M') + (cx + Math.cos(a) * rx * k).toFixed(1) + ' ' + (cy + Math.sin(a) * ry * k).toFixed(1); } return d;
+}
+function icon(name, x, y, size, t0, label) {
+  const src = (SPEC.datos.iconos || {})[name]; if (!src) return t0;
+  const g = el('g', { transform: `translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})` });
+  // sombra rayada detrás (como sombreado a lápiz)
+  const sh = el('ellipse', { cx: 13.5, cy: 13.5, rx: 10.5, ry: 10.5, fill: 'url(#hatch)', opacity: 0 }, g); fadeIn(sh, t0 + 0.6, 0.5);
+  const tmp = document.createElementNS(NS, 'g'); tmp.innerHTML = src; let k = 0;
+  const np = [...tmp.children].filter(p => p.getAttribute('stroke') !== 'none').length, stg = Math.min(0.12, 0.8 / Math.max(1, np));
+  for (const p of [...tmp.children]) { if (p.getAttribute('stroke') === 'none') continue;
+    const c2 = p.cloneNode(); c2.setAttribute('class', 'g'); c2.setAttribute('stroke-width', 1.5); g.appendChild(c2); stroke(c2, t0 + k * stg, 0.55); k++;
+    const c3 = p.cloneNode(); c3.setAttribute('class', 'g'); c3.setAttribute('stroke-width', 0.6); c3.setAttribute('opacity', 0.45);
+    c3.setAttribute('transform', 'translate(0.25 0.2)'); g.appendChild(c3); stroke(c3, t0 + k * stg + 0.08, 0.55); }
+  let end = t0 + k * stg + 0.6;
+  if (label) { const tx = el('text', { x, y: y + size / 2 + 80, 'text-anchor': 'middle', class: 't', 'font-size': 64 }); tx.textContent = label; fadeIn(tx, end, 0.4); end += 0.3; }
+  return end;
+}
+
+function build(i, st, t0) {
+  layer.innerHTML = ''; items = []; let t = t0 + 0.1;
+  if (st.titulo) {
+    const tx = el('text', { x: SPEC.w / 2, y: 300, 'text-anchor': 'middle', class: 't', 'font-size': 124 }); tx.textContent = st.titulo;
+    let w = tx.getComputedTextLength(); if (w > SPEC.w - 160) { tx.setAttribute('font-size', 124 * (SPEC.w - 160) / w); w = SPEC.w - 160; }
+    fadeIn(tx, t, 0.5); const u = el('path', { d: squiggle(SPEC.w / 2 - w / 2, SPEC.w / 2 + w / 2, 335, 9), class: 'g', 'stroke-width': 6 }); stroke(u, t + 0.35, 0.6); t += 0.6;
+  }
+  const ic = (st.iconos || []).slice(0, 3).map(o => typeof o === 'string' ? { nombre: o } : o);
+  const both = st.numero && ic.length;
+  const midY = both ? 1040 : 800;
+  if (st.numero) { const n = st.numero, y = both ? 560 : 820, fs = both ? 190 : 280;
+    const tx = el('text', { x: SPEC.w / 2, y: y + fs * 0.32, 'text-anchor': 'middle', class: 't', 'font-size': fs });
+    tx.textContent = (n.prefijo || '') + U.fmt(n.valor, n.decimales || 0) + (n.sufijo || ''); fadeIn(tx, t, 0.35);
+    const w = tx.getComputedTextLength(); const c = el('path', { d: scribbleCircle(SPEC.w / 2, y, w / 2 + 70, fs * 0.62, 5), class: 'g', 'stroke-width': 6 });
+    c.style.stroke = '#C0392B'; stroke(c, t + 0.25, 0.7);
+    if (n.label) { const lb = el('text', { x: SPEC.w / 2, y: y + fs * 0.62 + 80, 'text-anchor': 'middle', class: 't', 'font-size': 62 }); lb.textContent = n.label; fadeIn(lb, t + 0.6, 0.4); }
+    t += 0.8; }
+  if (ic.length) { const size = (ic.length === 1 ? 560 : ic.length === 2 ? 400 : 290) * (both ? 0.75 : 1), gap = SPEC.w / (ic.length + 1);
+    let end = t; ic.forEach((o, j) => { end = Math.max(end, icon(o.nombre, gap * (j + 1), midY, size, t + j * 0.35, o.label)); }); t = end; }
+  if (st.nota) { const y = 1290;
+    const tx = el('text', { x: 200, y, class: 't', 'font-size': 62 }); tx.textContent = st.nota; fadeIn(tx, t, 0.5);
+    const a = el('path', { d: `M170 ${y - 40} C 120 ${y - 120}, 230 ${y - 160}, 300 ${y - 200}`, class: 'g', 'stroke-width': 4 }); stroke(a, t + 0.2, 0.6);
+    const h = el('path', { d: `M300 ${y - 200} l -30 2 M300 ${y - 200} l -6 30`, class: 'g', 'stroke-width': 4 }); stroke(h, t + 0.75, 0.2); }
+  built = i;
+}
+
+window.renderAt = t => {
+  const B = U.beat(t); const { st, since } = U.merged(B.i);
+  // página nueva cuando cambia lo dibujado (si solo cambia la nota, se agrega sobre lo mismo)
+  const key = JSON.stringify([st.titulo, st.iconos, st.numero, st.nota]);
+  if (built !== key) { const t0 = Math.max(...['titulo', 'iconos', 'numero', 'nota'].map(k => since[k] ?? 0)); build(key, st, t0); built = key; }
+  for (const it of items) { const k = U.clamp((t - it.t0) / it.dur);
+    if (it.fade) it.e.style.opacity = U.out(k); else it.e.style.strokeDashoffset = it.L * (1 - U.inOut(k)); }
+  // la hoja "respira" un poco (cámara de mano)
+  const s = 1 + 0.015 * U.inOut(B.k), dx = Math.sin(t * 0.6) * 4, dy = Math.cos(t * 0.5) * 4;
+  document.getElementById('ink').style.transform = `translate(${dx}px,${dy}px) scale(${s})`;
+  document.getElementById('paper').style.transform = `translate(${dx * 0.6}px,${dy * 0.6}px) scale(${1.02 + (s - 1) * 0.6})`;
+};
+</script></body></html>

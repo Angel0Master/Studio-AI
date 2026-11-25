@@ -125,7 +125,7 @@ def _web_styles() -> list[str]:
 
 
 WEB_STYLES = _web_styles()  # plantillas web disponibles (dashboard, …)
-WEB_SUBS = {"dashboard": "clean_line"}
+WEB_SUBS = {"dashboard": "clean_line", "espacio": "clean_line", "noche": "clean_line", "lapiz": "doodle"}
 
 SHOTS = ["", ", close-up detail shot", ", wide establishing shot", ", dramatic low angle", ", top-down view"]
 

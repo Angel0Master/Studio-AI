@@ -32,7 +32,28 @@ def _launch(p):
         raise
 
 
+ICONOS = HERE.parents[2] / "assets" / "doodle_icons"
+
+
+def _with_icons(spec: dict) -> dict:
+    """Mete en datos.iconos el SVG de cada ícono Tabler que pidan las frases (estilo lápiz, etc.)."""
+    names = set()
+    for b in spec.get("beats", []):
+        for o in b.get("iconos", []) or []:
+            names.add(o if isinstance(o, str) else o.get("nombre", ""))
+    import re
+
+    icons = dict(spec.get("datos", {}).get("iconos", {}))
+    for n in names:
+        f = ICONOS / f"{n}.svg"
+        if n and f.exists():
+            body = f.read_text(encoding="utf-8")
+            icons[n] = re.sub(r"^.*?<svg[^>]*>|</svg>\s*$", "", body, flags=re.S).strip()
+    return dict(spec, datos=dict(spec.get("datos", {}), iconos=icons))
+
+
 def _page_html(estilo: str, spec: dict) -> str:
+    spec = _with_icons(spec)
     tpl = (PLANTILLAS / f"{estilo}.html").read_text(encoding="utf-8")
     common = (PLANTILLAS / "_comun.js").read_text(encoding="utf-8")
     fonts = "\n".join(
