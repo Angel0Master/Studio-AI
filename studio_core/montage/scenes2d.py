@@ -285,7 +285,7 @@ def render_scene(escena: str, out_dir: str | Path, momento: str = "dia", objetos
     """Dibuja el escenario (cacheado) y coloca los objetos (emojis) en repisas, mesas y piso."""
     escena = escena if escena in SCENES else guess_scene(escena)
     objetos = objetos or []
-    key = hashlib.md5(f"{escena}|{momento}|{objetos}|v1".encode()).hexdigest()[:12]
+    key = hashlib.md5(f"{escena}|{momento}|{objetos}|v2-fluent".encode()).hexdigest()[:12]
     out = Path(out_dir) / f"scene_{escena}_{key}.png"
     if out.exists():
         return out

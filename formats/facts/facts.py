@@ -25,7 +25,7 @@ def platform_metadata(script: dict, credits: list[str]) -> dict:
     return {
         "youtube": {"titulo": f"{tema.capitalize()} 🤯"[:100],
                     "descripcion": (f"{tema}.\n\nSources:\n{fuentes}\n\n{credits_block(credits)}"
-                                    "Emoji by Google Noto. Made with AI-assisted narration.\n" + " ".join(tags)),
+                                    "Emoji: Microsoft Fluent Emoji (MIT) / Google Noto. Made with AI-assisted narration.\n" + " ".join(tags)),
                     "contenido_sintetico": True},
         "tiktok": {"caption": f"Which one surprised you most? 👇 {' '.join(tags[:4])}"},
         "instagram": {"caption": f"Send this to someone who needs to know this 😳\n\n{' '.join(tags)}"},

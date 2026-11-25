@@ -344,7 +344,7 @@ def platform_metadata(quiz: dict, credits: list[str]) -> dict:
         "youtube": {
             "titulo": f"{cat_tag} Quiz: Can You Get All 3 Right? 🧠",
             "descripcion": (f"3 questions, 3 seconds each. Comment your score!\n\nSources:\n{sources}\n\n"
-                            "Footage/photos:\n" + "\n".join(credits) + "\nEmoji by Google Noto.\n\n"
+                            "Footage/photos:\n" + "\n".join(credits) + "\nEmoji: Microsoft Fluent Emoji (MIT) / Google Noto.\n\n"
                             "Made with AI-assisted narration.\n" + " ".join(tags)),
             "contenido_sintetico": True,
         },

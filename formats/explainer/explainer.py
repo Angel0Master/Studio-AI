@@ -32,7 +32,7 @@ def platform_metadata(script: dict, credits: list[str], afiliado_default: str = 
     desc = (f"{tema}.\n\nSources:\n{fuentes}\n\n" + (f"🔗 {afil}\n\n" if afil else "🔗 [AFFILIATE LINK]\n\n") +
             ("Not financial advice. For education only.\n\n" if cat == "money" else "") +
             ("Footage/photos:\n" + "\n".join(credits) + "\n" if credits else "") +
-            "Emoji by Google Noto. Made with AI-assisted narration.\n" + " ".join(tags))
+            "Emoji: Microsoft Fluent Emoji (MIT) / Google Noto. Made with AI-assisted narration.\n" + " ".join(tags))
     return {
         "youtube": {"titulo": f"{tema} 🤯"[:100], "descripcion": desc, "contenido_sintetico": True},
         "tiktok": {"caption": f"Did you know this? 👇 {' '.join(tags[:4])}"},
