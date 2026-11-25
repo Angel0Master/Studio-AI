@@ -1,0 +1,33 @@
+{
+ "id": "explainer_compound_25_vs_35_dashboard",
+ "tema": "Start investing at 25 vs 35: the math",
+ "categoria": "money",
+ "estilo": "dashboard",
+ "hook": {"tipo": "numero_especifico", "pantalla": "25 vs 35: double the money", "voz": "Start at twenty-five instead of thirty-five, and you could end up with twice the money."},
+ "lines": [
+  {"text": "Start investing at twenty-five instead of thirty-five, and you could end up with *twice* the money.",
+   "web": {"titulo": "$100 a month at 7%", "chip": "Start at 25 vs 35", "kpi": {"label": "Start at 25, by age 65", "valor": 262481, "prefijo": "$"},
+           "serie": [0, 7159, 17308, 31696, 52093, 81007, 121997, 180105, 262481], "serie_x": ["Age 25", "65"]}},
+  {"text": "Here's the math: one hundred dollars a month, a seven percent average yearly return, until sixty-five.",
+   "web": {"kpi": {"label": "You put in (40 years)", "valor": 48000, "prefijo": "$"}, "resaltar": "kpi"}},
+  {"text": "Start at twenty-five, and by sixty-five you'd have about *two hundred sixty thousand* dollars.",
+   "web": {"kpi": {"label": "Start at 25, by age 65", "valor": 262481, "prefijo": "$", "cambio": "+447%"}, "resaltar": "serie"}},
+  {"text": "But here's the crazy part: wait just ten years, and you'd end up with about *one hundred twenty thousand*.",
+   "web": {"titulo": "Start at 35 instead", "chip": "Same $100 a month", "kpi": {"label": "Start at 35, by age 65", "valor": 121997, "prefijo": "$", "cambio": "-54%"},
+           "serie": [0, 7159, 17308, 31696, 52093, 81007, 121997], "serie_x": ["Age 35", "65"]}},
+  {"text": "You'd put in only *twelve thousand* less, but you'd miss out on over one hundred forty thousand dollars.",
+   "web": {"titulo": "Same habit, 10 years later", "chip": "Final balance at 65",
+           "barras": [{"label": "Start at 25", "valor": 262481, "prefijo": "$"}, {"label": "Start at 35", "valor": 121997, "prefijo": "$"}],
+           "kpi": {"label": "The cost of waiting", "valor": 140484, "prefijo": "$"}}},
+  {"text": "That's *compound interest*: your money earns money, and then that money earns money too.",
+   "web": {"titulo": "Compound interest", "chip": "Rule of 72", "kpi": {"label": "Years to double at 7%", "valor": 10.3, "decimales": 1, "sufijo": " yrs"},
+           "serie": [1, 1.07, 1.14, 1.23, 1.31, 1.4, 1.5, 1.61, 1.72, 1.84, 1.97, 2.1], "serie_x": ["Year 0", "11"]}},
+  {"text": "Send this to the friend who keeps saying they'll start next year. Not financial advice, just math.",
+   "web": {"resaltar": "kpi"}}
+ ],
+ "fuentes": ["Future value of a monthly deposit: $100/month, 7% yearly return compounded monthly (own calculation)",
+             "Investor.gov (SEC) — Compound Interest Calculator",
+             "Rule of 72: 72 / 7 ≈ 10.3 years to double"],
+ "disparadores": ["identidad", "curiosidad"],
+ "cta": "share"
+}

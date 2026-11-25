@@ -1,0 +1,171 @@
+<!doctype html><html><head><meta charset="utf-8"><!--HEAD--></head><body><script>
+// Estilo «Data Dashboard»: tarjeta de cristal oscura con KPI que cuenta, gráfica de línea con brillo y barras.
+// Campos por frase (todos opcionales; lo que no cambia se queda):
+//  titulo, chip, kpi {label, valor, prefijo, sufijo, decimales, cambio}, serie [n...], serie_sufijo,
+//  serie_x ["2000","2024"], barras [{label, valor, max, prefijo, sufijo}], resaltar "kpi"|"serie"|"barras"
+const C = { bg0: '#0A1024', bg1: '#04060D', text: '#F4F6FB', muted: '#8E98B3', line: '#8FB0FF',
+            accent: '#FF8A4C', accent2: '#FFB36B', good: '#3DDC97', bad: '#FF5C7A' };
+let ctx, bgCache;
+window.setup = () => {
+  ctx = makeCanvas();
+  // fondo fijo: degradado + rejilla de puntos (precalculado)
+  bgCache = document.createElement('canvas'); bgCache.width = SPEC.w; bgCache.height = SPEC.h;
+  const b = bgCache.getContext('2d');
+  const g = b.createRadialGradient(SPEC.w * 0.5, SPEC.h * 0.38, 50, SPEC.w * 0.5, SPEC.h * 0.45, SPEC.h * 0.8);
+  g.addColorStop(0, C.bg0); g.addColorStop(1, C.bg1); b.fillStyle = g; b.fillRect(0, 0, SPEC.w, SPEC.h);
+  b.fillStyle = 'rgba(255,255,255,0.045)';
+  for (let y = 18; y < SPEC.h; y += 36) for (let x = 18; x < SPEC.w; x += 36) { b.beginPath(); b.arc(x, y, 1.6, 0, 7); b.fill(); }
+};
+
+function background(t) {
+  ctx.drawImage(bgCache, 0, 0);
+  // dos luces suaves que flotan (dan vida sin distraer)
+  for (const [cx, cy, r, col, sp] of [[0.78, 0.28, 520, '255,138,76', 0.23], [0.2, 0.7, 600, '90,120,255', 0.17]]) {
+    const x = SPEC.w * cx + Math.sin(t * sp * 2) * 60, y = SPEC.h * cy + Math.cos(t * sp * 1.6) * 80;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${col},0.16)`); g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, SPEC.w, SPEC.h);
+  }
+}
+
+function layout(st) {
+  // apila las secciones presentes y centra la tarjeta en la zona superior (abajo van los subtítulos)
+  const secs = [['head', st.chip ? 200 : 120]];
+  if (st.kpi) secs.push(['kpi', 230]);
+  if (st.serie) secs.push(['serie', 380]);
+  if (st.barras) secs.push(['barras', 40 + st.barras.length * 104]);
+  const H = secs.reduce((a, s) => a + s[1], 0) + 70;
+  const top = Math.max(150, 860 - H / 2);
+  let y = top + 40; const pos = {};
+  for (const [k, h] of secs) { pos[k] = [y, h]; y += h; }
+  return { x: 60, y: top, w: SPEC.w - 120, h: H, pos };
+}
+
+function card(L, t, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 80; ctx.shadowOffsetY = 30;
+  U.rr(ctx, L.x, L.y, L.w, L.h, 40); ctx.fillStyle = 'rgba(20,28,58,0.72)'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  const g = ctx.createLinearGradient(0, L.y, 0, L.y + L.h);
+  g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(255,255,255,0.01)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.stroke();
+  // destello naranja que recorre el borde
+  const per = 2 * (L.w + L.h);
+  const lg = ctx.createLinearGradient(L.x, L.y, L.x + L.w, L.y + L.h);
+  lg.addColorStop(0, 'rgba(255,138,76,0)'); lg.addColorStop(0.5, C.accent); lg.addColorStop(1, 'rgba(255,179,107,0.2)');
+  ctx.strokeStyle = lg; ctx.lineWidth = 3; ctx.setLineDash([per * 0.28, per]); ctx.lineDashOffset = -(t * 260) % per;
+  ctx.shadowColor = C.accent; ctx.shadowBlur = 18; U.rr(ctx, L.x, L.y, L.w, L.h, 40); ctx.stroke();
+  ctx.restore();
+}
+
+function section(alpha, key, st, fn) {
+  const dim = st.resaltar && st.resaltar !== key && key !== 'head' ? 0.4 : 1;
+  ctx.save(); ctx.globalAlpha = alpha * dim; fn(); ctx.restore();
+}
+
+function head(L, st, a) {
+  const [y] = L.pos.head; const x = L.x + 56;
+  ctx.fillStyle = C.text; ctx.font = '50px MontserratXB'; ctx.textBaseline = 'alphabetic';
+  const lines = U.wrap(ctx, st.titulo || '', L.w - 112).slice(0, 2);
+  const sz = lines.length > 1 ? 44 : 50; ctx.font = `${sz}px MontserratXB`;
+  lines.forEach((ln, i) => ctx.fillText(ln, x, y + 50 + i * (sz + 8)));
+  if (st.chip) {
+    ctx.font = '28px Montserrat'; const w = ctx.measureText(st.chip).width + 40, cy = y + 50 + lines.length * (sz + 8) - 6;
+    U.rr(ctx, x, cy, w, 48, 14); ctx.fillStyle = 'rgba(110,140,255,0.16)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(140,165,255,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#AFC2FF'; ctx.fillText(st.chip, x + 20, cy + 34);
+  }
+}
+
+function kpi(L, st, since, t) {
+  const [y] = L.pos.kpi; const x = L.x + 56, k = st.kpi;
+  const p = U.expo((t - since.kpi - 0.15) / 1.4);
+  const prev = prevKpi(since.kpi);
+  const v = U.lerp(prev, Number(k.valor) || 0, p);
+  ctx.fillStyle = C.muted; ctx.font = '32px Montserrat'; ctx.fillText(k.label || '', x, y + 40);
+  ctx.font = '150px MontserratBlack'; ctx.fillStyle = C.text;
+  const num = (k.prefijo || '') + U.fmt(v, k.decimales || 0);
+  ctx.fillText(num, x, y + 185);
+  let w = ctx.measureText(num).width;
+  if (k.sufijo) { ctx.fillStyle = C.accent; ctx.font = '110px MontserratBlack'; ctx.fillText(k.sufijo, x + w + 10, y + 185); w += ctx.measureText(k.sufijo).width + 10; }
+  if (k.cambio) {  // va a la derecha, en la línea de la etiqueta (no tapa el número)
+    const up = !String(k.cambio).startsWith('-'); const pa = U.out((t - since.kpi - 1.2) / 0.5);
+    ctx.save(); ctx.globalAlpha *= pa; ctx.font = '30px MontserratXB';
+    const txt = (up ? '▲ ' : '▼ ') + String(k.cambio).replace(/^[-+]/, ''); const cw = ctx.measureText(txt).width + 44;
+    const cx = L.x + L.w - 56 - cw, cy = y + 2 - (1 - pa) * 16;
+    U.rr(ctx, cx, cy, cw, 54, 27); ctx.fillStyle = up ? 'rgba(61,220,151,0.15)' : 'rgba(255,92,122,0.15)'; ctx.fill();
+    ctx.fillStyle = up ? C.good : C.bad; ctx.fillText(txt, cx + 22, cy + 38); ctx.restore();
+  }
+}
+function prevKpi(since) {
+  for (let j = SPEC.beats.length - 1; j >= 0; j--) if (SPEC.beats[j].t0 < since && SPEC.beats[j].kpi) return Number(SPEC.beats[j].kpi.valor) || 0;
+  return 0;
+}
+
+function serie(L, st, since, t) {
+  const [y0, hh] = L.pos.serie; const x0 = L.x + 56, x1 = L.x + L.w - 150, y1 = y0 + 30, y2 = y0 + hh - 70;
+  const d = st.serie.map(Number); let mn = Math.min(...d), mx = Math.max(...d); const pad = (mx - mn) * 0.15 || 1; mn -= pad; mx += pad;
+  const X = i => x0 + (x1 - x0) * i / (d.length - 1), Y = v => y2 - (y2 - y1) * (v - mn) / (mx - mn);
+  // rejilla y etiquetas
+  ctx.font = '26px Montserrat'; ctx.textAlign = 'left';
+  for (let g = 0; g < 3; g++) {
+    const v = mn + (mx - mn) * (g + 0.5) / 3, yy = Y(v);
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1 + 20, yy); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,210,235,0.5)'; ctx.fillText(U.fmt(v, Math.abs(mx - mn) < 10 ? 1 : 0) + (st.serie_sufijo || ''), x1 + 34, yy + 9);
+  }
+  if (st.serie_x) { ctx.fillStyle = 'rgba(200,210,235,0.55)'; ctx.fillText(st.serie_x[0], x0, y2 + 52); ctx.textAlign = 'right'; ctx.fillText(st.serie_x[st.serie_x.length - 1], x1, y2 + 52); ctx.textAlign = 'left'; }
+  const p = U.inOut((t - since.serie - 0.2) / 1.6); if (p <= 0) return;
+  const xe = x0 + (x1 - x0) * p;
+  // curva suave (Catmull-Rom)
+  const path = new Path2D(); path.moveTo(X(0), Y(d[0]));
+  for (let i = 0; i < d.length - 1; i++) {
+    const p0 = [X(Math.max(0, i - 1)), Y(d[Math.max(0, i - 1)])], p1 = [X(i), Y(d[i])], p2 = [X(i + 1), Y(d[i + 1])], p3 = [X(Math.min(d.length - 1, i + 2)), Y(d[Math.min(d.length - 1, i + 2)])];
+    path.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 - 10, y1 - 60, xe - x0 + 10, y2 - y1 + 120); ctx.clip();
+  const area = new Path2D(path); area.lineTo(X(d.length - 1), y2); area.lineTo(x0, y2); area.closePath();
+  const ag = ctx.createLinearGradient(0, y1, 0, y2); ag.addColorStop(0, 'rgba(143,176,255,0.28)'); ag.addColorStop(1, 'rgba(143,176,255,0)');
+  ctx.fillStyle = ag; ctx.fill(area);
+  ctx.strokeStyle = C.line; ctx.lineWidth = 6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.shadowColor = C.line; ctx.shadowBlur = 24; ctx.stroke(path);
+  ctx.restore();
+  // punto final que late
+  let i = Math.min(d.length - 2, Math.floor(p * (d.length - 1))); const f = p * (d.length - 1) - i;
+  const ye = Y(U.lerp(d[i], d[i + 1], f));
+  const pulse = (t * 1.2) % 1;
+  ctx.beginPath(); ctx.arc(xe, ye, 14 + pulse * 26, 0, 7); ctx.fillStyle = `rgba(255,255,255,${0.25 * (1 - pulse)})`; ctx.fill();
+  ctx.beginPath(); ctx.arc(xe, ye, 13, 0, 7); ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 20; ctx.fill(); ctx.shadowBlur = 0;
+}
+
+function barras(L, st, since, t) {
+  const [y0] = L.pos.barras; const x0 = L.x + 56, w = L.w - 112;
+  const mx = Math.max(...st.barras.map(b => Number(b.max || b.valor) || 1));
+  st.barras.forEach((b, i) => {
+    const y = y0 + 30 + i * 104, p = U.out((t - since.barras - 0.3 - i * 0.18) / 0.9);
+    ctx.globalAlpha = ctx.globalAlpha; ctx.font = '32px Montserrat'; ctx.fillStyle = '#C9D2EA'; ctx.textAlign = 'left'; ctx.fillText(b.label, x0, y + 34);
+    ctx.font = '34px MontserratXB'; ctx.fillStyle = C.text; ctx.textAlign = 'right';
+    ctx.fillText((b.prefijo || '') + U.fmt(Number(b.valor) * p, String(b.valor).includes('.') ? 1 : 0) + (b.sufijo || ''), x0 + w, y + 34); ctx.textAlign = 'left';
+    U.rr(ctx, x0, y + 54, w, 16, 8); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+    const fw = Math.max(16, w * (Number(b.valor) / (Number(b.max) || mx)) * p);
+    const g = ctx.createLinearGradient(x0, 0, x0 + fw, 0); g.addColorStop(0, C.accent); g.addColorStop(1, C.accent2);
+    U.rr(ctx, x0, y + 54, fw, 16, 8); ctx.fillStyle = g; ctx.shadowColor = C.accent; ctx.shadowBlur = 16; ctx.fill(); ctx.shadowBlur = 0;
+  });
+}
+
+window.renderAt = t => {
+  const B = U.beat(t); const { st, since } = U.merged(B.i);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.textAlign = 'left';
+  background(t);
+  const L = layout(st);
+  // cámara: leve acercamiento por frase + entrada suave cuando cambia el título
+  const fresh = since.titulo === B.b.t0 ? U.out(B.local / 0.55) : 1;
+  const z = 1 + 0.03 * U.inOut(B.k) + (1 - fresh) * 0.04;
+  const cx = SPEC.w / 2, cy = L.y + L.h / 2;
+  ctx.translate(cx, cy + (1 - fresh) * 60); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  card(L, t, fresh);
+  section(fresh, 'head', st, () => head(L, st, fresh));
+  if (st.kpi) section(fresh, 'kpi', st, () => kpi(L, st, since, t));
+  if (st.serie) section(fresh, 'serie', st, () => serie(L, st, since, t));
+  if (st.barras) section(fresh, 'barras', st, () => barras(L, st, since, t));
+};
+</script></body></html>

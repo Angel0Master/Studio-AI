@@ -117,6 +117,16 @@ def _fresh(item, uses: dict) -> bool:
     return n == 0 or (item.kind == "video" and n < 2)
 
 
+def _web_styles() -> list[str]:
+    from pathlib import Path as _P
+
+    return sorted(p.stem for p in (_P(__file__).parent / "montage" / "web" / "plantillas").glob("*.html")
+                  if not p.stem.startswith("_"))
+
+
+WEB_STYLES = _web_styles()  # plantillas web disponibles (dashboard, …)
+WEB_SUBS = {"dashboard": "clean_line"}
+
 SHOTS = ["", ", close-up detail shot", ", wide establishing shot", ", dramatic low angle", ", top-down view"]
 
 
@@ -226,8 +236,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     last_good = None
     uses: dict[str, int] = {}  # cuántas veces se usó cada archivo en este video
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
-        if script.get("estilo") == "iso":
-            continue  # el diorama se anima aparte (una sola escena)
+        if script.get("estilo") == "iso" or script.get("estilo") in WEB_STYLES:
+            continue  # el diorama / la animación web se hacen aparte (una sola escena)
         parts = max(1, math.ceil((e - s) / MAX_SCENE))
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
@@ -376,6 +386,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                      lambda em: emoji_png(em, emoji_dir, _log), v["fps"], v["ancho"], v["alto"],
                                      m3d, logger)
         scenes = [None] * len(lines)
+    elif script.get("estilo") in WEB_STYLES:  # animación HTML/canvas grabada con Playwright (dashboard, etc.)
+        from .montage.web.engine import render_web_video
+
+        beats = [dict(ln.get("web", {}), t0=s_, t1=e_, texto=ln["text"]) for ln, s_, e_ in zip(lines, starts, ends)]
+        video = render_web_video(script["estilo"], beats, total, tmp / "video.mp4", tmp, v["fps"], v["ancho"],
+                                 v["alto"], datos=script.get("web_datos"), logger=logger)
+        scenes = [None] * len(lines)
     elif script.get("estilo") == "iso":  # diorama isométrico: una escena, la cámara viaja entre puntos
         from .montage.iso import render_iso_video
 
@@ -403,6 +420,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
     if script.get("estilo") in ("doodle", "neon", "cartoon", "iso"):
         sub_style = {"doodle": "doodle", "neon": "foco", "cartoon": "cartoon", "iso": "una_palabra"}[script["estilo"]]
+    elif script.get("estilo") in WEB_STYLES:
+        sub_style = WEB_SUBS.get(script["estilo"], "clean_line")  # abajo: no tapa la animación
     builder, cfg = brand_builder(project, sub_style)
     _, _hf = project.font("gancho")
     builder.add_style("Palabra", _hf, 210, "#FFFFFF", outline_color="#1E1B2E", outline=14, shadow=6)

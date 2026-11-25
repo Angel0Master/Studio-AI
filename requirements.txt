@@ -20,3 +20,6 @@ google-auth-oauthlib>=1.2
 manim==0.18.1            # explainer (usa numpy<2 por Chatterbox)
 yt-dlp>=2024.10
 opencv-python-headless>=4.8,<4.11
+
+# Animaciones web (estilos dashboard, etc.): graba HTML/canvas cuadro por cuadro
+playwright>=1.40

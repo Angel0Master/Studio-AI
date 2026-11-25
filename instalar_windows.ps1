@@ -43,6 +43,7 @@ try {
     if (-not (Test-Path "venv")) { py -3.12 -m venv venv }
     & .\venv\Scripts\python.exe -m pip install --upgrade pip
     & .\venv\Scripts\python.exe -m pip install -r requirements.txt
+    & .\venv\Scripts\python.exe -m playwright install chromium   # navegador para los estilos web (dashboard...)
     if ($LASTEXITCODE -ne 0) { throw "No se pudieron instalar las librerias de Python (pip)." }
 
     Paso "Extra: Blender (3D con tu tarjeta grafica, gratis)"
