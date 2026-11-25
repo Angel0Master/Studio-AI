@@ -18,6 +18,8 @@ Cada línea es una escena; si dura más de ~3 s se parte en dos tomas distintas
 """
 from __future__ import annotations
 
+import os
+
 import itertools
 import json
 import math
@@ -377,7 +379,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
-    m3d = b.get("motor_3d", {})
+    m3d = dict(b.get("motor_3d", {}))
+    if os.environ.get("STUDIO_MOTOR3D"):  # ajustes temporales (pruebas), p.ej. '{"resolucion": 40}'
+        m3d.update(json.loads(os.environ["STUDIO_MOTOR3D"]))
     if script.get("estilo") == "iso" and m3d.get("activo"):
         from .montage.blender3d.run import available as _blender_ok
 
@@ -422,6 +426,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         for ln, s0 in zip(lines, starts):
             for j, _et in enumerate(ln.get("iso", {}).get("etiquetas", [])):
                 sfx_events.append(Sfx(sfx["pop"], s0 + 0.6 + j * 0.25, aud["sfx_db"] - 3))
+        if any(o.get("tipo") == "escenario" for o in script.get("mundo", [])):  # 3D de cine: golpe en cada FLASH
+            from .montage.blender3d.run import impact_beat
+
+            for i, (bt, s0) in enumerate(zip(_iso_beats(lines, starts, ends), starts)):
+                if i and impact_beat(i, bt):
+                    sfx_events.append(Sfx(sfx["impact"], max(0.0, s0 - 0.03), aud["sfx_db"] + 1))
+                    sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s0 - 0.25), aud["sfx_db"] - 4))
 
     # 4) Textos: subtítulos karaoke, titulares cinéticos, gancho, marca
     if script.get("estilo") in ("doodle", "neon", "cartoon", "iso"):

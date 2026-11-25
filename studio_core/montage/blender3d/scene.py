@@ -243,8 +243,12 @@ def build(mundo):
                 cube("window", 0, o.get("y", 2), zz, 0.06, 2.6, 2.2, sky, bevel=0)
             else:
                 cube("window", o.get("x", 2), 0, zz, 2.6, 0.06, 2.2, sky, bevel=0)
+        elif t == "animal" and o.get("modelo"):  # animal profesional con esqueleto (Quaternius)
+            build_rigged(o, bpy.context.scene.render.fps, o["modelo"])
         elif t == "animal":
             build_animal(o, bpy.context.scene.render.fps)
+        elif t == "escenario":
+            build_escenario(o)
         elif t == "lampara":
             zz = o.get("z", 4)
             cylinder("cord", x, y, zz, 0.03, 7 - zz, "#2A2438", verts=8)
@@ -439,6 +443,14 @@ def build_animal(spec, fps):
     return root
 
 
+def yaw_at(ruta, t, face=math.pi / 4 + 0.5):
+    """Hacia dónde mira el animal en t: dirección de marcha si camina; si no, de 3/4 a la cámara."""
+    for p0, p1 in zip(ruta, ruta[1:]):
+        if p0[0] <= t <= p1[0] and math.hypot(p1[1] - p0[1], p1[2] - p0[2]) > 0.05:
+            return math.atan2(p1[2] - p0[2], p1[1] - p0[1])
+    return face
+
+
 def ruta_pos(ruta, t):
     """Posición (x, y) del animal en el tiempo t (interpolación lineal de la ruta)."""
     P = [(p[0], p[1], p[2], p[3] if len(p) > 3 else 0) for p in ruta]
@@ -530,6 +542,363 @@ def setup_camera(scene, beats, anchors, fps, rutas=None):
     return cam
 
 
+# ------------------------------------------------------------------ animales profesionales (con esqueleto)
+# Acciones del guion -> animaciones del modelo (Quaternius). Se buscan por prefijo, sin importar mayúsculas.
+ACCIONES = {
+    "idle": ["Idle_"], "quieto": ["Idle_"], "caminar": ["Walk"], "correr": ["Gallop_"], "galopar": ["Gallop_"],
+    "saltar": ["Gallop_Jump", "Jump_ToIdle", "Jump_toIdle"], "comer": ["Eating"], "atacar": ["Attack"],
+    "sorpresa": ["Idle_HitReact1"], "asustarse": ["Idle_HitReact2", "Idle_HitReact1"],
+    "mirar": ["Idle_2_HeadLow", "Idle_Headlow"], "olfatear": ["Idle_2_HeadLow", "Idle_Headlow"],
+    "escuchar": ["Idle_2_"], "sentarse": ["Idle_2_"], "dormir": ["Death"], "echarse": ["Death"], "morir": ["Death"],
+    "golpe": ["Attack_Kick", "Attack"],
+}
+HOLD_END = {"dormir", "echarse", "morir"}  # se quedan en la última pose
+
+
+def _find_action(actions, key):
+    for pref in ACCIONES.get(key, [key]):
+        for a in actions:
+            if a.name.lower().startswith(pref.lower()):
+                return a
+    return None
+
+
+def build_rigged(spec, fps, glb):
+    """Importa un animal .glb con esqueleto, lo escala, lo mueve por su ruta y encadena sus animaciones (NLA)."""
+    import math as _m
+
+    before = set(bpy.data.objects)
+    acts_before = set(bpy.data.actions)
+    bpy.ops.import_scene.gltf(filepath=glb)
+    new = [o for o in bpy.data.objects if o not in before]
+    actions = [a for a in bpy.data.actions if a not in acts_before]
+    arm = next((o for o in new if o.type == "ARMATURE"), None)
+    sueltas = [o for o in new if o is not arm and o.parent is None and o.type == "MESH"]
+    new = [o for o in new if o not in sueltas]
+    for o in sueltas:  # quitar piezas sueltas que no son del animal
+        bpy.data.objects.remove(o, do_unlink=True)
+    if arm is None:
+        return None
+    for o in new:
+        if o.type == "MESH":
+            o.name = f"rig_{spec.get('nombre', 'animal')}_{o.name}"
+            for s in o.material_slots:  # colores más saturados (más llamativos en video corto)
+                if s.material and s.material.use_nodes:
+                    b = s.material.node_tree.nodes.get("Principled BSDF")
+                    if b and "Roughness" in b.inputs:
+                        b.inputs["Roughness"].default_value = 0.85
+    length = max(arm.dimensions) or 5.0
+    root = bpy.data.objects.new(f"animal_{spec.get('nombre', 'x')}", None)
+    bpy.context.scene.collection.objects.link(root)
+    hop = bpy.data.objects.new(f"hop_{spec.get('nombre', 'x')}", None)  # capa para saltos en arco
+    bpy.context.scene.collection.objects.link(hop)
+    hop.parent = root
+    arm.parent = hop
+    arm.rotation_mode = "XYZ"  # el importador usa cuaterniones; sin esto el giro no se aplica
+    arm.rotation_euler = (0, 0, _m.pi / 2)  # el modelo mira a -Y; la ruta usa +X como "adelante"
+    k = float(spec.get("tam", 3.0)) * U / length
+    arm.scale = (k, k, k)
+
+    ruta = spec.get("ruta") or [[0, spec.get("x", 0), spec.get("y", 0)]]
+    face = float(spec.get("mirar", _m.pi / 4 + 0.5))
+
+    def near(a, ref):
+        while a - ref > _m.pi:
+            a -= 2 * _m.pi
+        while ref - a > _m.pi:
+            a += 2 * _m.pi
+        return a
+
+    def key_rot(f, a):
+        root.rotation_euler = (0, 0, a)
+        root.keyframe_insert("rotation_euler", frame=f)
+
+    yaw = face
+    key_rot(1, yaw)
+    moves = []  # (t0, t1, velocidad)
+    for i, pt in enumerate(ruta):
+        t, x, y = pt[:3]
+        f = int(t * fps) + 1
+        root.location = (x * U, y * U, (pt[3] if len(pt) > 3 else spec.get("z", 0)) * U)
+        root.keyframe_insert("location", frame=f)
+        if i + 1 < len(ruta):
+            nt, nx, ny = ruta[i + 1][:3]
+            d = _m.hypot(nx - x, ny - y)
+            if d > 0.05:
+                key_rot(f, yaw)
+                yaw = near(_m.atan2(ny - y, nx - x), yaw)
+                key_rot(f + max(1, int(0.2 * fps)), yaw)
+                key_rot(int(nt * fps) + 1, yaw)
+                yaw = near(face, yaw)
+                key_rot(int((nt + 0.45) * fps) + 1, yaw)
+                moves.append((t, nt, d / max(0.1, nt - t)))
+    for fc in _fcurves(root):  # avanzar a velocidad constante (sin patinar al frenar/arrancar)
+        if fc.data_path == "location":
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+
+    # Línea de tiempo de animaciones: movimientos + acciones del guion; lo demás, "idle"
+    total = bpy.context.scene.frame_end / fps
+    segs = [(t0, t1, "correr" if v > 4.5 else "caminar") for t0, t1, v in moves]
+    for a in spec.get("acciones", []):
+        segs.append((a["t"], a["t"] + a.get("dur", 1.0), a["tipo"]))
+    segs.sort()
+    timeline, cur = [], 0.0
+    for t0, t1, key in segs:
+        if t0 > cur + 0.05:
+            timeline.append((cur, t0, "idle"))
+        t0 = max(t0, cur)
+        if t1 > t0:
+            timeline.append((t0, t1, key))
+            cur = t1
+    if cur < total:
+        last = timeline[-1][2] if timeline and timeline[-1][2] in HOLD_END else "idle"
+        timeline.append((cur, total + 1, last))
+
+    tam = float(spec.get("tam", 3.0))
+    for a in spec.get("acciones", []):  # salto de verdad: arco hacia arriba y hacia adelante
+        if a["tipo"] != "saltar":
+            continue
+        t0, d = a["t"], max(0.5, min(1.0, a.get("dur", 0.8)))
+        x_prev = hop.location.x
+        for k, (u, zz, xx) in enumerate(((0, 0, 0), (0.15, -0.06, 0.05), (0.5, 0.55, 0.5), (0.85, 0.05, 0.95), (1, 0, 1))):
+            hop.location = (x_prev + xx * 0.9 * tam * U, 0, zz * tam * U)
+            hop.keyframe_insert("location", frame=int((t0 + u * d) * fps) + 1)
+    ad = arm.animation_data or arm.animation_data_create()
+    ad.action = None
+    track = ad.nla_tracks.new()
+    track.name = "guion"
+    blend = max(1, int(0.12 * fps))
+    for i, (t0, t1, key) in enumerate(timeline):
+        act = _find_action(actions, key) or _find_action(actions, "idle")
+        if act is None:
+            continue
+        f0, f1 = int(t0 * fps) + 1, max(int(t0 * fps) + 2, int(t1 * fps) + 1)
+        st = track.strips.new(f"{key}_{i}", f0, act)
+        if hasattr(st, "action_slot") and getattr(act, "slots", None):
+            try:
+                st.action_slot = act.slots[0]
+            except Exception:  # noqa: BLE001
+                pass
+        alen = max(1.0, act.frame_range[1] - act.frame_range[0])
+        if key in HOLD_END:  # una vez y se queda en la pose final
+            st.frame_end = f1
+            st.scale = max(1.0, (f1 - f0) / alen) if (f1 - f0) < alen * 1.1 else 1.0
+            st.frame_end = f1
+        elif key in ("saltar", "atacar", "sorpresa", "asustarse", "golpe"):
+            st.scale = max(0.6, min(1.6, (f1 - f0) / alen))
+            st.frame_end = f1
+        else:
+            st.repeat = max(0.1, (f1 - f0) / alen)
+            st.frame_end = f1
+        st.blend_in = st.blend_out = min(blend, (f1 - f0) // 3)
+        st.extrapolation = "HOLD_FORWARD" if i == len(timeline) - 1 else "NOTHING"
+    # efectos de partículas simples al saltar (nieve/polvo): esferitas que salen disparadas
+    return root
+
+
+# ------------------------------------------------------------------ escenarios exteriores low-poly
+ESCENARIOS = {
+    "nieve": {"suelo": "#EEF4FB", "suelo2": "#CFDDEE", "cielo": "#9EC8F0", "arbol": "#2F6B5A", "tronco": "#6B4A35",
+              "roca": "#9AA6B8", "copa_nieve": True, "sol": "#FFF3E0", "energia": 3.2},
+    "bosque": {"suelo": "#7FB069", "suelo2": "#5E8F4C", "cielo": "#8FD3FF", "arbol": "#2E7D4F", "tronco": "#6B4A35",
+               "roca": "#8E8E9A", "sol": "#FFF1D6", "energia": 3.4},
+    "pradera": {"suelo": "#A6D36B", "suelo2": "#86B652", "cielo": "#7EC8FF", "arbol": "#3D8B4F", "tronco": "#7A5236",
+                "roca": "#A0A0AA", "sol": "#FFF4DA", "energia": 3.6, "pocos_arboles": True},
+    "atardecer": {"suelo": "#D9A066", "suelo2": "#B97C45", "cielo": "#FF9E6B", "arbol": "#3B5A40", "tronco": "#5A3A28",
+                  "roca": "#8A6F66", "sol": "#FFB37A", "energia": 3.0},
+    "noche": {"suelo": "#3B4A6B", "suelo2": "#2C3858", "cielo": "#141C3A", "arbol": "#1F3A3A", "tronco": "#3A2A22",
+              "roca": "#4A5570", "sol": "#AFC6FF", "energia": 1.6, "copa_nieve": False},
+}
+
+
+def build_escenario(o):
+    """Terreno ondulado low-poly con árboles, rocas y colores con contraste. Centro libre para la acción."""
+    import random
+
+    import bmesh
+
+    E = dict(ESCENARIOS.get(o.get("estilo", "bosque"), ESCENARIOS["bosque"]))
+    E.update({k: v for k, v in o.items() if k in E})
+    R = random.Random(int(o.get("semilla", 7)))
+    size = float(o.get("tam", 60))
+    # suelo: rejilla con ondulaciones suaves (facetado)
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=28, y_segments=28, size=size * U / 2)
+    for v in bm.verts:
+        d = math.hypot(v.co.x, v.co.y) / (size * U / 2)
+        v.co.z = (R.random() - 0.5) * 0.35 * U + max(0, d - 0.45) ** 2 * 6 * U  # bordes suben = colinas
+    me = bpy.data.meshes.new("terreno")
+    bm.to_mesh(me)
+    bm.free()
+    ground = bpy.data.objects.new("floor_terreno", me)
+    bpy.context.scene.collection.objects.link(ground)
+    ground.data.materials.append(toon(E["suelo"]))
+    ground.data.materials.append(toon(E["suelo2"]))
+    for i, p in enumerate(ground.data.polygons):
+        p.material_index = 1 if R.random() < 0.25 else 0
+    # árboles (pinos de 3 conos) y rocas, fuera del claro central
+    n_trees = int(o.get("arboles", 10 if E.get("pocos_arboles") else 34))
+    clear = float(o.get("claro", 20))  # claro grande: la cámara nunca queda detrás de un árbol
+    placed = 0
+    while placed < n_trees:
+        x, y = (R.random() - 0.5) * size * 0.85, (R.random() - 0.5) * size * 0.85
+        if math.hypot(x, y) < clear:
+            continue
+        s = 0.8 + R.random() * 0.9
+        cylinder(f"tronco{placed}", x, y, 0, 0.25 * s, 1.0 * s, E["tronco"], verts=6)
+        for j in range(3):
+            bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=(1.6 - j * 0.4) * s * U, radius2=0,
+                                            depth=1.7 * s * U, location=(x * U, y * U, (1.4 + j * 0.85) * s * U))
+            c = bpy.context.active_object
+            c.name = f"pino{placed}_{j}"
+            c.rotation_euler = (0, 0, R.random() * 6.28)
+            c.data.materials.append(toon("#F4F8FF" if (E.get("copa_nieve") and j == 2) else E["arbol"]))
+        placed += 1
+    for i in range(int(o.get("rocas", 14))):
+        x, y = (R.random() - 0.5) * size * 0.8, (R.random() - 0.5) * size * 0.8
+        if math.hypot(x, y) < clear * 0.7:
+            continue
+        r = 0.4 + R.random() * 0.9
+        _ico(f"roca{i}", r, (x * U, y * U, r * 0.25 * U), E["roca"], scale=(1.3, 1.0, 0.65), subdiv=1)
+    # cielo y luz del escenario
+    sc = bpy.context.scene
+    world = bpy.data.worlds.new("cielo")
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = hexcol(E["cielo"])
+    bg.inputs[1].default_value = 1.0
+    sc.world = world
+    sun = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
+    sun.data.energy = E["energia"]
+    sun.data.color = hexcol(E["sol"])[:3]
+    sun.data.angle = math.radians(8)  # sombras más definidas = más volumen
+    sun.rotation_euler = (math.radians(52), 0, math.radians(-40))
+    sc.collection.objects.link(sun)
+    rim = bpy.data.objects.new("contraluz", bpy.data.lights.new("contraluz", "SUN"))  # luz de borde (recorta la silueta)
+    rim.data.energy = E["energia"] * 0.45
+    rim.data.color = (0.75, 0.85, 1.0)
+    rim.rotation_euler = (math.radians(70), 0, math.radians(150))
+    sc.collection.objects.link(rim)
+    return E
+
+
+# ------------------------------------------------------------------ cámara de cine (perspectiva, cortes por frase)
+PLANOS = {  # distancia (en "largos de animal"), altura en grados, lente mm, f-stop
+    "general": (2.3, 20, 35, 8.0), "medio": (2.0, 12, 50, 4.0), "primer": (1.7, 6, 85, 2.2),
+    "contrapicado": (1.6, -4, 28, 3.2), "picado": (2.6, 55, 40, 5.6), "detalle": (1.2, 4, 100, 1.8),
+}
+AUTO_PLANOS = ["general", "primer", "medio", "contrapicado", "primer", "medio", "picado"]
+
+
+def setup_camera_cine(scene, beats, anchors, fps, rutas, tams):
+    import math as _m
+
+    cam_data = bpy.data.cameras.new("cam")
+    cam_data.dof.use_dof = True
+    cam = bpy.data.objects.new("cam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    target = bpy.data.objects.new("target", None)
+    scene.collection.objects.link(target)
+    con = cam.constraints.new("TRACK_TO")
+    con.target = target
+    con.track_axis, con.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+    cam_data.dof.focus_object = target
+
+    def tpos(ref, t, plano="medio"):
+        hop = bpy.data.objects.get(f"hop_{ref}") if isinstance(ref, str) else None
+        if hop is not None:  # posición REAL del animal (incluye saltos), evaluada en ese cuadro
+            scene.frame_set(int(t * fps) + 1)
+            w = hop.matrix_world
+            alto = 0.42 if plano in ("primer", "detalle") else 0.3
+            fwd = 0.25 * tams.get(ref, 3) if plano in ("primer", "detalle") else 0
+            return w.translation + w.to_3x3() @ Vector((fwd * U, 0, alto * tams.get(ref, 3) * U))
+        if isinstance(ref, str) and ref in rutas:
+            x, y, z = ruta_pos(rutas[ref], t)
+            alto = 0.42 if plano in ("primer", "detalle") else 0.3  # primer plano: a la cabeza
+            fwd = 0.25 * tams.get(ref, 3) if plano in ("primer", "detalle") else 0
+            a = yaw_at(rutas[ref], t)
+            return Vector(((x + _m.cos(a) * fwd) * U, (y + _m.sin(a) * fwd) * U, (z + alto * tams.get(ref, 3)) * U))
+        x, y, z = cam_target(ref, anchors)
+        return Vector((x * U, y * U, z * U))
+
+    for i, b in enumerate(beats):
+        cm = b.get("camara") or {}
+        plano = cm.get("plano") or AUTO_PLANOS[i % len(AUTO_PLANOS)]
+        dist, elev, lens, fstop = PLANOS.get(plano, PLANOS["medio"])
+        ref = cm.get("ver") or (next(iter(rutas)) if rutas else None)
+        size = tams.get(ref, 3.0) if isinstance(ref, str) else 3.0
+        rel = _m.radians(cm.get("angulo", [40, -35, 60, -50, 20, -60, 35][i % 7]))  # lado distinto en cada corte
+        mid = (b["t0"] + b["t1"]) / 2
+        az = (yaw_at(rutas[ref], mid) if isinstance(ref, str) and ref in rutas else _m.radians(45)) + rel
+        d = dist * size * U * (1.6 if lens <= 40 else 1.0) * (1 + (1 - float(cm.get("zoom", 1))) * 0.6)
+        f0, f1 = int(b["t0"] * fps) + 1, int(b["t1"] * fps)
+        n = max(2, int((b["t1"] - b["t0"]) / 0.25))
+        for k in range(n + 1):  # sigue al objetivo y hace un "dolly in" lento (8%)
+            t = b["t0"] + (b["t1"] - b["t0"]) * k / n
+            f = min(f1, int(t * fps) + 1)
+            p = tpos(ref, t, plano)
+            dd = d * (1 - 0.08 * k / n)
+            off = Vector((_m.cos(az) * _m.cos(_m.radians(elev)), _m.sin(az) * _m.cos(_m.radians(elev)),
+                          _m.sin(_m.radians(elev)))) * dd
+            # la cámara se pone del lado hacia donde mira el animal (se le ve la cara)
+            target.location = p
+            cam.location = p + off + Vector((0, 0, 0.6 * U if elev < 0 else 0))
+            target.keyframe_insert("location", frame=f)
+            cam.keyframe_insert("location", frame=f)
+        cam_data.lens = lens
+        cam_data.keyframe_insert("lens", frame=f0)
+        cam_data.dof.aperture_fstop = fstop
+        cam_data.dof.keyframe_insert("aperture_fstop", frame=f0)
+    for o in (cam, target):  # dentro de cada frase: movimiento continuo
+        for fc in _fcurves(o):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+    for fc in _fcurves_data(cam_data):  # lente y desenfoque cambian de golpe en el corte
+        for kp in fc.keyframe_points:
+            kp.interpolation = "CONSTANT"
+    return cam
+
+
+def _fcurves_data(idb):
+    ad = idb.animation_data
+    if not ad or not ad.action:
+        return []
+    if hasattr(ad.action, "fcurves"):
+        try:
+            return list(ad.action.fcurves)
+        except Exception:  # noqa: BLE001
+            pass
+    out = []
+    try:
+        for layer in ad.action.layers:
+            for strip in layer.strips:
+                cb = strip.channelbag(ad.action_slot) if ad.action_slot else None
+                if cb:
+                    out += list(cb.fcurves)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _cut_jumps(cam, target, beats, fps):
+    """Corte seco: el último cuadro de cada frase conserva su encuadre y el siguiente salta al nuevo."""
+    for b in beats[1:]:
+        f = int(b["t0"] * fps)
+        for o in (cam, target):
+            for fc in _fcurves(o):
+                if fc.data_path != "location":
+                    continue
+                for kp in fc.keyframe_points:
+                    if int(kp.co[0]) == f + 1:
+                        kp.interpolation = "LINEAR"
+                # insertar clave "constante" justo antes del corte
+                v = fc.evaluate(f)
+                kp = fc.keyframe_points.insert(f, v)
+                kp.interpolation = "CONSTANT"
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     job = json.load(open(args[0], encoding="utf-8"))
@@ -551,21 +920,11 @@ def main():
             anchors[o["nombre"]] = (o.get("x", 0) + o.get("w", 2) / 2, o.get("y", 0) + o.get("d", 2) / 2,
                                     o.get("z", 0) + o.get("h", 1))
     build(job["mundo"])
-
-    # Luz: sol suave + cielo claro (sombras suaves, look de caricatura)
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3.0
-    sun.data.angle = math.radians(25)
-    sun.rotation_euler = (math.radians(50), 0, math.radians(35))
-    scene.collection.objects.link(sun)
-    world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = hexcol("#EEF3F8")
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.85
-    scene.world = world
-    scene.view_settings.view_transform = "Standard"  # colores planos, sin "filmic"
-    scene.view_settings.look = "Medium High Contrast" if "Medium High Contrast" in [
-        i.identifier for i in scene.view_settings.bl_rna.properties["look"].enum_items] else "None"
+    exterior = any(o.get("tipo") == "escenario" for o in job["mundo"])
+    if exterior:
+        _post_look(scene, job)
+    else:
+        _room_light(scene)
 
     # Contorno de caricatura: "hull" (tarjeta gráfica, rápido; por defecto) o "freestyle" (procesador, lento)
     if job.get("contorno", "hull") == "freestyle":
@@ -577,8 +936,38 @@ def main():
         hull_outlines(float(job.get("grosor", 0.035)))
 
     rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
-    setup_camera(scene, job["beats"], anchors, fps, rutas)
+    if exterior or job.get("cine"):
+        tams = {o["nombre"]: float(o.get("tam", 3.0)) for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre")}
+        setup_camera_cine(scene, job["beats"], anchors, fps, rutas, tams)
+    else:
+        setup_camera(scene, job["beats"], anchors, fps, rutas)
     _render_setup(scene, job)
+
+
+def _room_light(scene):
+    """Luz del cuarto (estilo diorama): sol suave + cielo claro."""
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 3.0
+    sun.data.angle = math.radians(25)
+    sun.rotation_euler = (math.radians(50), 0, math.radians(35))
+    scene.collection.objects.link(sun)
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = hexcol("#EEF3F8")
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.85
+    scene.world = world
+    _post_look(scene, {})
+
+
+def _post_look(scene, job):
+    scene.view_settings.view_transform = "Standard"  # colores planos, sin "filmic"
+    looks = [i.identifier for i in scene.view_settings.bl_rna.properties["look"].enum_items]
+    want = "High Contrast" if job.get("contraste", True) and "High Contrast" in looks else "Medium High Contrast"
+    scene.view_settings.look = want if want in looks else "None"
+    try:  # brillo suave en EEVEE 4.x (bloom); en 5.x se ignora si no existe
+        scene.eevee.use_bloom = True
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _freestyle(scene, job):
@@ -643,6 +1032,10 @@ def _render_setup(scene, job):
     scene.render.filepath = job["out_dir"].rstrip("/") + "/f_"
     scene.render.image_settings.file_format = "PNG"
     bpy.ops.render.render(animation=True)
+    import os as _os
+
+    sys.stdout.flush()
+    _os._exit(0)  # salir sin la limpieza de Blender (a veces se cae al liberar memoria)
 
 
 if __name__ == "__main__":

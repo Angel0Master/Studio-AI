@@ -71,12 +71,13 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
                 x1, y1 = cmd["ir_a"][:2]
                 z1 = cmd["ir_a"][2] if len(cmd["ir_a"]) > 2 else 0
                 dist = math.hypot(x1 - x0, y1 - y0)
-                dur = min(max(0.6, dist / speed), max(0.6, b["t1"] - t - 0.2))
+                sp = 7.0 if cmd.get("correr") else speed  # correr = galope
+                dur = min(max(0.6, dist / sp), max(0.6, b["t1"] - t - 0.2))
                 o["ruta"].append([t, x0, y0, z0])
                 if abs(z1 - z0) > 0.3:  # subir/bajar de un mueble: se detiene antes y salta en arco
                     k = max(0.0, 1 - 1.4 / max(dist, 1e-6))
                     xa, ya = x0 + (x1 - x0) * k, y0 + (y1 - y0) * k
-                    dur = min(max(0.6, dist * k / speed), max(0.6, b["t1"] - t - 1.0))
+                    dur = min(max(0.6, dist * k / sp), max(0.6, b["t1"] - t - 1.0))
                     o["ruta"].append([t + dur, xa, ya, z0])
                     o["acciones"].append({"t": t + dur, "tipo": "saltar", "dur": 0.7})
                     o["ruta"].append([t + dur + 0.7, x1, y1, z1])
@@ -102,11 +103,54 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
     return mundo
 
 
+IMPACTO = {"saltar", "atacar", "sorpresa", "asustarse", "golpe"}
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def impact_beat(i: int, b: dict) -> bool:
+    """Frases con FLASH + temblor: el gancho, los giros ("but here's..."), y cuando el animal salta/ataca."""
+    return i == 0 or bool(b.get("flash")) or bool(b.get("circulo")) or any(
+        (c.get("accion") in IMPACTO) for c in (b.get("animal") or []))
+
+
+def _fx(arr, ts, f, impact, vign):
+    """Efectos de impacto sobre el cuadro (numpy RGB): golpe de zoom, temblor, glitch de color y FLASH."""
+    import numpy as np
+
+    h, w = arr.shape[:2]
+    if impact and ts < 0.35 or ts < 0.2:  # golpe de zoom en cada corte (más fuerte en los impactos)
+        k = (1 - ts / (0.35 if impact else 0.2)) ** 2
+        z = 1 + (0.12 if impact else 0.035) * k
+        cw, ch = int(w / z), int(h / z)
+        x0, y0 = (w - cw) // 2, (h - ch) // 2
+        arr = np.asarray(Image.fromarray(arr[y0:y0 + ch, x0:x0 + cw]).resize((w, h), Image.BILINEAR))
+    if impact and ts < 0.45:  # temblor de cámara que se apaga
+        a = 16 * (1 - ts / 0.45)
+        arr = np.roll(arr, (int(a * math.sin(f * 2.7)), int(a * math.cos(f * 3.3))), axis=(0, 1))
+    if impact and ts < 0.2:  # glitch: canales de color separados
+        d = int(12 * (1 - ts / 0.2)) + 1
+        arr = arr.copy()
+        arr[..., 0] = np.roll(arr[..., 0], d, axis=1)
+        arr[..., 2] = np.roll(arr[..., 2], -d, axis=1)
+    out = arr.astype(np.float32) * vign
+    if impact and ts < 0.14:  # FLASH blanco
+        a = 0.9 * (1 - ts / 0.14)
+        out = out * (1 - a) + 255 * a
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=30, w=1080, h=1920, cfg=None,
                          logger=None, accent=(255, 214, 10)) -> Path:
     cfg = cfg or {}
     say = logger.info if logger else print
     mundo = resolve_animals(mundo, beats)
+    from .modelos import model_path
+
+    for o in mundo:  # animales profesionales con esqueleto si hay modelo para esa especie
+        if o.get("tipo") == "animal" and not o.get("modelo"):
+            mp = model_path(o.get("especie", ""), ROOT)
+            if mp:
+                o["modelo"] = str(mp)
     out_fps = fps
     fps = int(cfg.get("fps", fps))  # renderizar a menos cuadros (pruebas en CPU) y repetirlos al codificar
     work = Path(work_dir)
@@ -178,7 +222,9 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
                 say(f"  3D: {done}/{n_total} cuadros · {rate:.1f} s por cuadro · faltan ~{rate * (n_total - done) / 60:.0f} min")
                 last = done
         th.join(timeout=5)
-        return p.returncode == 0 and any(frames.glob("f_*.png")), "".join(tail)
+        got = len(list(frames.glob("f_*.png")))
+        # Blender a veces se cae AL CERRAR (después de guardar todo): si están todos los cuadros, es éxito
+        return (p.returncode == 0 and got > 0) or got >= n_total, "".join(tail)
 
     ok, log = _blender(job)
     if not ok and job["engine"] != "CYCLES":  # EEVEE no arrancó (p.ej. sin tarjeta compatible): probar Cycles
@@ -204,6 +250,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     files = sorted(frames.glob("f_*.png"))
     n = len(files)
     bi = 0
+    vign = None
     for f, fp in enumerate(files):
         t = f / fps
         while bi + 1 < len(beats) and t >= beats[bi + 1]["t0"]:
@@ -239,7 +286,11 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         draw_effects(fr, b_fx, ts, lambda ref: S(ref) if ref else None, upx)
         import numpy as np
 
-        arr = np.asarray(fr).copy()
+        if vign is None:
+            yy, xx = np.mgrid[0:h, 0:w]
+            r = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2)
+            vign = (1 - 0.32 * np.clip(r - 0.55, 0, 1) ** 1.5)[..., None].astype(np.float32)
+        arr = _fx(np.asarray(fr), ts, f, impact_beat(bi, b), vign)
         arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
         enc.stdin.write(arr.tobytes())
     enc.stdin.close()

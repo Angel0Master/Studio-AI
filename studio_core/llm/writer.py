@@ -58,7 +58,8 @@ AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"
               "\"neon\" for the human body, space, science, energy, anything 'inside' something; "
               "\"doodle\" for why/how explanations, habits, psychology, history stories, everyday life; "
               "\"graficas\" for money, numbers and comparisons (use 'anim' blocks; broll for other lines); "
-              "\"stock\" for animals, places, nature, top-5 lists of real things (use broll on every line); "
+              "\"stock\" for places, nature, top-5 lists of real things (use broll on every line); \"iso\" with the "
+              "CINEMATIC 3D ANIMAL rules for animal facts when the species has a 3D model; "
               "\"cartoon\" for everyday 'why' questions, what-if stories and life situations told with the channel "
               "mascot Masta (see CARTOON rules); \"iso\" for home, measurements, safety and how-things-work topics "
               "shown in one room (see ISO rules); \"dashboard\" for money, salaries, investing, statistics; "
@@ -81,6 +82,16 @@ CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"escena\"
                  "(thought bubble; \"burbuja\": emoji), saltar (jumps happily), temblar (shakes, scared), dormir "
                  "(Zzz). A character can arrive mid-line with \"entrada\": \"walk\" and \"aparece\": seconds. "
                  "Change expression/pose/action every line to keep it alive.")
+CINE3D_EXTRA = (" CINEMATIC 3D ANIMAL rules (estilo \"iso\" with an outdoor scene; best for animal facts): script-level "
+                "\"mundo\": [{{\"tipo\": \"escenario\", \"estilo\": nieve|bosque|pradera|atardecer|noche}}, {{\"tipo\": "
+                "\"animal\", \"especie\": zorro|lobo|husky|perro|vaca|caballo|venado|ciervo|alpaca|toro|burro, \"nombre\": "
+                "\"a\", \"x\": -6, \"y\": -4, \"tam\": 3}}] (the action happens near 0,0; keep x,y within -8..8). Every line has "
+                "\"iso\": {{\"camara\": {{\"ver\": \"a\", \"plano\": general|medio|primer|contrapicado|picado|detalle}} "
+                "(change the shot EVERY line, start with general or primer), \"animal\": [{{\"nombre\": \"a\", \"ir_a\": "
+                "[x, y], \"correr\": true/false, \"accion\": idle|caminar|correr|saltar|comer|atacar|sorpresa|asustarse|mirar|"
+                "olfatear|escuchar|echarse}}], optional \"etiquetas\" (en: \"a\"), optional \"flash\": true for a big "
+                "moment}}. The animal must ACT out every line (never just stand still two lines in a row).")
+
 ISO_EXTRA = (" ISO rules (estilo \"iso\", an isometric diorama like a cel-shaded 3D explainer): add a script-level "
              "\"mundo\" list with ONE scene: {{\"tipo\": \"cuarto\", \"ancho\": 14, \"fondo\": 14, \"alto\": 7}} plus "
              "objects with x,y in 0-14 (walls are at x=0 and y=0; keep the area you want to show visible, nothing in "
@@ -155,7 +166,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
             "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
-        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format() + WEB_EXTRA.format()
+        extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format() + CINE3D_EXTRA.format() + WEB_EXTRA.format()
     if estilo in ("dashboard", "espacio", "mapa", "noche", "lapiz"):
         if estilo == "lapiz":
             from ..montage.doodle import icon_names

@@ -49,3 +49,6 @@ assets/escenas/
 
 # Clips de prueba generados
 salida/
+
+# Modelos 3D descargados (se bajan solos)
+assets/modelos/
