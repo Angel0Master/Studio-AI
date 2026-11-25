@@ -1042,10 +1042,10 @@ def _render_setup(scene, job):
             row[pid] = (co.x, 1 - co.y)
         proj[f] = row
         for hop in heads:  # cabeza y cuerpo del animal en pantalla (para íconos, ondas, reflector)
-            arm_o = next((c for c in hop.children if c.type == "ARMATURE"), None)
-            pb = arm_o.pose.bones.get("Head") if arm_o else None
-            hw = (arm_o.matrix_world @ pb.head) if pb else hop.matrix_world.translation
-            bw = hop.matrix_world.translation + Vector((0, 0, 0.3 * tams_px.get(hop.name, 3) * U))
+            tam = tams_px.get(hop.name, 3)
+            m3 = hop.matrix_world.to_3x3()  # +X local = hacia donde mira el animal
+            hw = hop.matrix_world.translation + m3 @ Vector((0.38 * tam * U, 0, 0.5 * tam * U))
+            bw = hop.matrix_world.translation + Vector((0, 0, 0.3 * tam * U))
             nm = hop.name[4:]
             for key, co3 in ((f"an_{nm}", hw), (f"ab_{nm}", bw)):
                 co = world_to_camera_view(scene, scene.camera, co3)

@@ -381,7 +381,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         for j, et in enumerate(b.get("etiquetas", [])):
             if S(f"b{bi}l{j}"):
                 lx, ly = S(f"b{bi}l{j}")
-                lx = min(max(lx, w * 0.3), w * 0.7)  # que la etiqueta no se salga por los lados
+                lx = min(max(lx, w * 0.42), w * 0.58)  # que la etiqueta (ancha) no se salga por los lados
                 ly = min(max(ly, h * 0.14), h * 0.8)
                 draw_label(fr, (lx, ly), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
         b_fx = dict(b, efectos=[dict(ef, en=f"b{bi}e{j}") for j, ef in enumerate(b.get("efectos", []))],
