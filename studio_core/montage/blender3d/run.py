@@ -223,6 +223,10 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
             at = S(f"an_{ef.get('en', animal)}")
             if at:
                 fx2d.mark(img, get, (at[0], at[1] - size * 0.25), lt, ef["dur"], size * 1.1)
+    feet = (S(f"ap_{animal}") if animal else None) or (body[0], body[1] + size * 0.45)
+    for tl in b.get("_aterrizajes", []):  # nieve que salpica al aterrizar (desde las patas)
+        if 0 <= t - tl < 0.8:
+            fx2d.puff(img, feet, t - tl, size * 1.6)
     if ambient == "nieve" and animal and S(f"an_{animal}"):  # vaho al respirar en el frío
         hb = S(f"an_{animal}")
         bb = S(f"ab_{animal}") or hb
@@ -235,6 +239,19 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     cfg = cfg or {}
     say = logger.info if logger else print
     mundo = resolve_animals(mundo, beats)
+    for esc in [o for o in mundo if o.get("tipo") == "escenario"]:  # animales de fondo caminando a lo lejos
+        for j, fa in enumerate(esc.get("fauna", [])):
+            for k in range(int(fa.get("n", 1))):
+                R0 = float(fa.get("radio", 20)) + k * 2.5
+                a0 = (j * 2.1 + k * 0.7) % 6.28
+                ruta, tt = [], 0.0
+                while tt <= total + 4:
+                    a = a0 + 0.022 * tt * (1 if (j + k) % 2 == 0 else -1)
+                    ruta.append([tt, R0 * math.cos(a), R0 * math.sin(a)])
+                    tt += 3.0
+                mundo.append({"tipo": "animal", "especie": fa.get("especie", "venado"), "nombre": f"fondo{j}_{k}",
+                              "tam": float(fa.get("tam", 3.4)), "ruta": ruta, "acciones": [], "x": ruta[-1][1] - 1,
+                              "y": ruta[-1][2] - 1})
     from .modelos import model_path
 
     for o in mundo:  # animales profesionales con esqueleto si hay modelo para esa especie
@@ -358,6 +375,11 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     n = len(files)
     bi = 0
     vign = None
+    main_an = next((o for o in mundo if o.get("tipo") == "animal" and o.get("nombre")), None)
+    lands = [a["t"] + max(0.5, min(1.0, a.get("dur", 0.8))) * 0.95 for a in (main_an or {}).get("acciones", [])
+             if a.get("tipo") == "saltar"]
+    for bt in beats:
+        bt["_aterrizajes"] = lands
     cine = any(o.get("tipo") == "escenario" for o in mundo)
     ambient = next((o.get("estilo") for o in mundo if o.get("tipo") == "escenario"), None)
     animal_name = next((o.get("nombre") for o in mundo if o.get("tipo") == "animal" and o.get("nombre")), None)

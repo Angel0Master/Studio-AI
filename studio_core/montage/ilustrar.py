@@ -11,29 +11,23 @@ import re
 # (expresión, efectos) — el orden importa poco; se aplican todos los que coincidan
 REGLAS = [
     (r"\b(cold|freez\w*|frozen|winter|icy|chill\w*|frost\w*|blizzard)\b",
-     [{"tipo": "ventisca"}, {"tipo": "icono", "emoji": "🥶"}, {"tipo": "orbita", "emoji": "❄️"},
-      {"tipo": "temblar"}]),
+     [{"tipo": "ventisca"}, {"tipo": "temblar"}]),
     (r"\b(snow\w*)\b", [{"tipo": "nevada"}]),
     (r"\b(wind\w*|storm\w*|blow\w*|gust\w*)\b", [{"tipo": "ventisca"}]),
     (r"\b(rain\w*|wet|storm)\b", [{"tipo": "lluvia"}]),
-    (r"\b(hot|heat|sun|desert|summer|burn\w*)\b", [{"tipo": "calor"}, {"tipo": "icono", "emoji": "🥵"}]),
+    (r"\b(hot|heat|sun|desert|summer|burn\w*)\b", [{"tipo": "calor"}]),
     (r"\b(listen\w*|hear\w*|sound\w*|ears?|noise\w*|quiet\w*|squeak\w*)\b", [{"tipo": "ondas"}]),
-    (r"\b(see|sees|look\w*|eyes?|watch\w*|spot\w*|sight)\b", [{"tipo": "icono", "emoji": "👀"}]),
     (r"(crazy|surpris\w*|sudden\w*|\bwow\b|insane|shock\w*|unbelievable|actually)",
      [{"tipo": "icono", "emoji": "❗"}]),
-    (r"\b(think\w*|why|scientists?|study|research\w*|guess\w*|wonder\w*)\b",
-     [{"tipo": "icono", "emoji": "🤔"}]),
     (r"\b(sleep\w*|nap\w*|tired|rest\w*)\b", [{"tipo": "icono", "emoji": "💤"}]),
     (r"\b(love\w*|heart\w*|cute)\b", [{"tipo": "icono", "emoji": "❤️"}]),
     (r"\b(angry|fight\w*|attack\w*)\b", [{"tipo": "icono", "emoji": "💢"}]),
-    (r"\b(eat\w*|food|hungry|caught|got it|meal|dinner|snack|yum\w*)\b",
-     [{"tipo": "icono", "emoji": "😋"}, {"tipo": "icono", "emoji": "✨"}]),
     (r"\b(fast|speed\w*|leap\w*|jump\w*|pounc\w*|dives?|diving|sprint\w*|dash\w*)\b", [{"tipo": "velocidad"}]),
     (r"\b(magnet\w*|compass|north\w*|field)\b", [{"tipo": "magnetico"}]),
 ]
 OCULTO = r"\b(under|hidden|tunnels?|beneath|can'?t (even )?see|buried)\b"
 PRESA = r"\b(mouse|mice|rats?|rodents?|prey)\b"
-SFX = {"ventisca": "viento", "nevada": "viento", "lluvia": "lluvia", "icono": "pop", "velocidad": "whoosh", "magnetico": "ding",
+SFX = {"ventisca": "viento", "nevada": "viento", "chillido": "chillido", "lluvia": "lluvia", "icono": "pop", "velocidad": "whoosh", "magnetico": "ding",
        "ondas": "tick", "xray": "ding"}
 
 
@@ -79,8 +73,8 @@ def ilustrar(lines: list[dict], starts: list[float], ends: list[float], words, s
             tw = _word_time(words, s0, s1, PRESA) or (t0 + 0.3)
             if re.search(OCULTO, text, re.I):
                 fx.append({"tipo": "xray", "emoji": "🐭", "t": tw, "dur": max(1.0, t1 - tw)})
-            else:
-                fx.append({"tipo": "icono", "emoji": "🐭", "t": tw, "dur": 1.6})
+            for k in range(3):  # chillidos de ratón durante la frase
+                sfx.append(("chillido", tw + 0.4 + k * 0.9, 0.3))
         quitar = set(ln.get("iso", {}).get("sin_fx") or [])  # efectos automáticos que el guion no quiere
         fx = [ef for ef in fx if ef["tipo"] not in quitar]
         for ef in (ln.get("iso", {}).get("fx") or []):  # los que pide el guion a mano

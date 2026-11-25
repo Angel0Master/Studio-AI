@@ -740,6 +740,56 @@ ESCENARIOS = {
 }
 
 
+def _vida(o, E, R, size):
+    """Lo que hace que el mundo se sienta vivo: pájaros que cruzan el cielo y nubes que se mueven."""
+    sc = bpy.context.scene
+    fps, fend = sc.render.fps, sc.frame_end
+    for g in range(int(o.get("parvadas", 2))):  # parvadas de pájaros en V, aleteando
+        lead = bpy.data.objects.new(f"parvada{g}", None)
+        sc.collection.objects.link(lead)
+        z = (14 + R.random() * 6) * U
+        ang0 = R.random() * 6.28
+        rad = size * (0.25 + R.random() * 0.15)
+        speed = 0.05 + R.random() * 0.03
+        for f in range(1, fend + 2, max(1, fps // 2)):
+            a = ang0 + speed * f / fps * (1 if g % 2 == 0 else -1)
+            lead.location = (math.cos(a) * rad * U, math.sin(a) * rad * U, z + math.sin(f / fps) * 0.4 * U)
+            lead.rotation_euler = (0, 0, a + (math.pi / 2 if g % 2 == 0 else -math.pi / 2))
+            lead.keyframe_insert("location", frame=f)
+            lead.keyframe_insert("rotation_euler", frame=f)
+        for k in range(int(o.get("pajaros", 5))):
+            side = 1 if k % 2 else -1
+            row = (k + 1) // 2
+            bird = bpy.data.objects.new(f"pajaro{g}_{k}", None)
+            sc.collection.objects.link(bird)
+            bird.parent = lead
+            bird.location = (-row * 1.1 * U, side * row * 1.0 * U, 0)
+            _ico(f"pajaro_cuerpo{g}_{k}", 0.16, (0, 0, 0), "#2B2B35", scale=(2.2, 0.8, 0.8)).parent = bird
+            for w_side in (-1, 1):
+                bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.35 * U, radius2=0, depth=0.9 * U)
+                wing = bpy.context.active_object
+                wing.name = f"ala{g}_{k}_{w_side}"
+                wing.data.materials.append(toon("#3A3A48"))
+                wing.parent = bird
+                wing.location = (0, w_side * 0.45 * U, 0)
+                wing.rotation_euler = (w_side * math.pi / 2, 0, 0)
+                wing.scale = (1, 0.25, 1)
+                fc = wing.driver_add("rotation_euler", 0)
+                fc.driver.type = "SCRIPTED"
+                fc.driver.expression = f"{w_side}*(1.5708+sin(frame/2.2+{k:.1f})*0.7)"
+    for i in range(int(o.get("nubes", 6))):  # nubes low-poly que se desplazan
+        x, y = (R.random() - 0.5) * size * 0.9, (R.random() - 0.5) * size * 0.9
+        cl = bpy.data.objects.new(f"nube{i}", None)
+        sc.collection.objects.link(cl)
+        for j in range(3):
+            _ico(f"nube{i}_{j}", 1.4 + R.random(), ((j - 1) * 1.6 * U, 0, R.random() * 0.4 * U), "#FFFFFF",
+                 scale=(1.4, 1.0, 0.6), subdiv=1).parent = cl
+        cl.location = (x * U, y * U, (24 + R.random() * 6) * U)
+        cl.keyframe_insert("location", frame=1)
+        cl.location.x += 6 * U * fend / fps / 30
+        cl.keyframe_insert("location", frame=fend)
+
+
 def build_escenario(o):
     """Terreno ondulado low-poly con árboles, rocas y colores con contraste. Centro libre para la acción."""
     import random
@@ -774,7 +824,12 @@ def build_escenario(o):
         if math.hypot(x, y) < clear:
             continue
         s = 0.8 + R.random() * 0.9
+        base = bpy.data.objects.new(f"arbol{placed}", None)  # pivote en la base: el árbol se mece con el viento
+        bpy.context.scene.collection.objects.link(base)
+        base.location = (x * U, y * U, 0)
         cylinder(f"tronco{placed}", x, y, 0, 0.25 * s, 1.0 * s, E["tronco"], verts=6)
+        tr = bpy.context.active_object
+        parts = [tr] if tr and tr.name.startswith("tronco") else []
         for j in range(3):
             bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=(1.6 - j * 0.4) * s * U, radius2=0,
                                             depth=1.7 * s * U, location=(x * U, y * U, (1.4 + j * 0.85) * s * U))
@@ -782,6 +837,19 @@ def build_escenario(o):
             c.name = f"pino{placed}_{j}"
             c.rotation_euler = (0, 0, R.random() * 6.28)
             c.data.materials.append(toon("#F4F8FF" if (E.get("copa_nieve") and j == 2) else E["arbol"]))
+            parts.append(c)
+        from mathutils import Matrix
+
+        for c in parts:  # misma posición, ahora relativa a la base del árbol
+            loc = c.location.copy()
+            c.parent = base
+            c.matrix_parent_inverse = Matrix.Identity(4)
+            c.location = loc - base.location
+        ph = R.random() * 6.28
+        for axis, amp, sp in ((0, 0.035, 23.0), (1, 0.02, 31.0)):  # vaivén suave (expresión simple: sin Python)
+            fc = base.driver_add("rotation_euler", axis)
+            fc.driver.type = "SCRIPTED"
+            fc.driver.expression = f"sin(frame/{sp + R.random() * 6:.1f}+{ph:.2f})*{amp}"
         placed += 1
     for i in range(int(o.get("rocas", 14))):
         x, y = (R.random() - 0.5) * size * 0.8, (R.random() - 0.5) * size * 0.8
@@ -789,6 +857,7 @@ def build_escenario(o):
             continue
         r = 0.4 + R.random() * 0.9
         _ico(f"roca{i}", r, (x * U, y * U, r * 0.25 * U), E["roca"], scale=(1.3, 1.0, 0.65), subdiv=1)
+    _vida(o, E, R, size)
     # cielo y luz del escenario
     sc = bpy.context.scene
     world = bpy.data.worlds.new("cielo")
@@ -1190,7 +1259,8 @@ def _render_setup(scene, job):
             hw = hop.matrix_world.translation + m3 @ Vector((0.38 * tam * U, 0, 0.5 * tam * U))
             bw = hop.matrix_world.translation + Vector((0, 0, 0.3 * tam * U))
             nm = hop.name[4:]
-            for key, co3 in ((f"an_{nm}", hw), (f"ab_{nm}", bw)):
+            gw = Vector((hop.matrix_world.translation.x, hop.matrix_world.translation.y, 0))
+            for key, co3 in ((f"an_{nm}", hw), (f"ab_{nm}", bw), (f"ap_{nm}", gw)):
                 co = world_to_camera_view(scene, scene.camera, co3)
                 row[key] = (co.x, 1 - co.y)
         if scene.camera.data.type == "ORTHO":

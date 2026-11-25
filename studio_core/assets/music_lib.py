@@ -96,15 +96,66 @@ def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=No
     return None
 
 
-def pick_music(project, formato: str, log_asset_fn=None, logger=None) -> tuple[Path, str | None]:
-    """Elige la música de un video: tu música > biblioteca libre (Openverse) > música generada.
-    Devuelve (ruta, crédito para la descripción o None)."""
+AMBIENTES = ["suspenso", "epica", "alegre", "calma", "misterio"]
+AUDIO = {".mp3", ".wav", ".m4a", ".ogg"}
+# ambiente según el tema del guion (si el guion no dice "musica")
+AMBIENTE_TEMA = [(("animal", "nature", "wild", "hunt", "predator", "ocean"), "suspenso"),
+                 (("space", "universe", "history", "war", "record", "biggest"), "epica"),
+                 (("money", "invest", "tech", "how it works", "explained"), "alegre"),
+                 (("sleep", "calm", "mind", "relax", "health"), "calma"),
+                 (("mystery", "secret", "unsolved", "strange", "weird"), "misterio")]
+
+
+def mood_for(script: dict | None) -> str | None:
+    if not script:
+        return None
+    if script.get("musica") in AMBIENTES:
+        return script["musica"]
+    text = " ".join([script.get("tema", ""), script.get("categoria", "")]).lower()
+    for keys, mood in AMBIENTE_TEMA:
+        if any(k in text for k in keys):
+            return mood
+    return None
+
+
+def _recent(project) -> list[str]:
+    f = project.root / "data" / "musica_propia_usada.json"
+    try:
+        return json.loads(f.read_text())[-6:]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _remember(project, name: str) -> None:
+    f = project.root / "data" / "musica_propia_usada.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps((_recent(project) + [name])[-20:]))
+
+
+def pick_music(project, formato: str, log_asset_fn=None, logger=None, script: dict | None = None) -> tuple[Path, str | None]:
+    """Elige la música: tu música del ambiente correcto (assets/musica/<ambiente>/) > tu música suelta >
+    biblioteca libre (Openverse) > música generada. Sin repetir las últimas. Devuelve (ruta, crédito o None)."""
     from .music_gen import MOOD_BY_FORMAT, ensure_tracks
 
-    real = sorted(p for p in project.music_dir.glob("*")
-                  if p.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"} and not p.name.startswith("gen_"))
-    if real:
-        return random.choice(real), None
+    for m in AMBIENTES:  # carpetas listas para que pongas tus canciones
+        (project.music_dir / m).mkdir(parents=True, exist_ok=True)
+    mood = mood_for(script)
+    pools = []
+    if mood:
+        pools.append(sorted(p for p in (project.music_dir / mood).glob("*") if p.suffix.lower() in AUDIO))
+    pools.append(sorted(p for p in project.music_dir.glob("*") if p.suffix.lower() in AUDIO and not p.name.startswith("gen_")))
+    pools.append(sorted(p for p in project.music_dir.glob("*/*") if p.suffix.lower() in AUDIO))
+    for real in pools:
+        if real:
+            fresh = [p for p in real if p.name not in _recent(project)] or real
+            choice = random.choice(fresh)
+            _remember(project, choice.name)
+            if logger:
+                logger.info("Música: %s (%s)", choice.name, mood or "sin ambiente")
+            return choice, None
+    if logger:
+        logger.warning("No hay música tuya en assets/musica/: uso Openverse (calidad variable). "
+                       "Pon canciones en assets/musica/%s/", mood or "suspenso")
     mood = MOOD_BY_FORMAT.get(formato) or "upbeat"
 
     def _log(t):

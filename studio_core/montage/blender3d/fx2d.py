@@ -286,3 +286,20 @@ def mark(img, emo, xy, t, dur, size):
     if a < 1:
         im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
     img.alpha_composite(im, (int(xy[0] - im.width / 2), int(xy[1] - im.height - (1 - min(1, t / 0.3)) * 60)))
+
+
+def puff(img, xy, t, size):
+    """Nieve que salpica hacia los lados al aterrizar (corona de partículas que se abre y cae)."""
+    if t < 0 or t > 0.8:
+        return
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    r = random.Random(11)
+    for i in range(34):
+        ang = math.pi * (1.05 + 0.9 * r.random())  # hacia arriba y a los lados
+        v = size * (0.6 + r.random() * 0.9)
+        x = xy[0] + math.cos(ang) * v * t * 1.6
+        y = xy[1] + math.sin(ang) * v * t * 1.2 + 900 * t * t * size / 400
+        rad = size * (0.03 + 0.05 * r.random()) * (1 - t * 0.6)
+        d.ellipse((x - rad, y - rad, x + rad, y + rad), fill=(255, 255, 255, int(235 * (1 - t / 0.8))))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(1.0)))

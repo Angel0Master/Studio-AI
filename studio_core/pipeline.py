@@ -191,7 +191,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     if music is None:
         from .assets.music_lib import pick_music
 
-        music, music_credit = pick_music(project, script.get("formato", ""), _log, logger)
+        music, music_credit = pick_music(project, script.get("formato", ""), _log, logger, script=script)
     else:
         music_credit = None
 
@@ -397,6 +397,22 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             from .montage.ilustrar import ilustrar
 
             fx_lines, fx_sfx = ilustrar(lines, starts, ends, nar.words, nar.spans)
+            from .montage.blender3d.run import resolve_animals
+
+            for o in resolve_animals(script.get("mundo", []), [dict(bt, fx=f) for bt, f in zip(beats, fx_lines)]):
+                if o.get("tipo") != "animal" or o.get("nombre") != next(
+                        (a.get("nombre") for a in script["mundo"] if a.get("tipo") == "animal"), None):
+                    continue
+                for p0, p1 in zip(o["ruta"], o["ruta"][1:]):  # pasos crujiendo en la nieve mientras camina
+                    if math.hypot(p1[1] - p0[1], p1[2] - p0[2]) > 0.3:
+                        tt = p0[0]
+                        while tt < p1[0]:
+                            fx_sfx.append(("crunch", tt, 0.15))
+                            tt += 0.27
+                for a in o.get("acciones", []):  # golpe sordo al aterrizar
+                    if a.get("tipo") == "saltar":
+                        fx_sfx.append(("crunch", a["t"] + 0.75, 0.2))
+                        fx_sfx.append(("crunch", a["t"] + 0.8, 0.2))
             for bt, fx in zip(beats, fx_lines):
                 bt["fx"] = fx
             for name, t_, d_ in fx_sfx:
@@ -404,7 +420,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                 if amb:
                     sfx_events.append(Sfx(amb, t_, aud["sfx_db"] - 1))
                 elif name in sfx and name != "pop":
-                    sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - 5))
+                    sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - (9 if name in ("crunch", "chillido") else 5)))
                 elif name == "pop":
                     sfx_events.append(Sfx(sfx["pop"], t_ + 0.05, aud["sfx_db"] - 6))
         video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,

@@ -104,7 +104,28 @@ def impact(d=1.1):
     return np.tanh((boom + noise) * 1.6)
 
 
-SFX = {"whoosh": whoosh, "pop": pop, "tick": tick, "ding": ding, "buzz": buzz, "riser": riser, "impact": impact}
+def crunch(d=0.14):
+    """Paso en la nieve: crujido corto (ruido con granos)."""
+    n = int(SR * d)
+    rng = np.random.default_rng(5)
+    t = np.arange(n) / SR
+    grains = rng.standard_normal(n) * (rng.random(n) < 0.35)
+    x = grains - _lowpass(grains, np.full(n, 0.25))
+    return x * np.exp(-t / 0.045) * np.clip(t / 0.004, 0, 1)
+
+
+def chillido(d=0.22):
+    """Chillido de ratón: dos pitidos agudos que suben."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f = 3200 + 1800 * (t / d) + 300 * np.sin(2 * np.pi * 38 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    env = np.sin(np.pi * np.clip(t / d, 0, 1)) * (0.6 + 0.4 * (np.sin(2 * np.pi * 9 * t) > 0))
+    return np.sin(ph) * env
+
+
+SFX = {"whoosh": whoosh, "pop": pop, "tick": tick, "ding": ding, "buzz": buzz, "riser": riser, "impact": impact,
+       "crunch": crunch, "chillido": chillido}
 
 
 def ensure_sfx_pack(sfx_dir: str | Path, music_dir: str | Path | None = None, log=None) -> dict[str, Path]:

@@ -8,14 +8,23 @@
    "tipo": "escenario",
    "estilo": "nieve",
    "tam": 90,
-   "claro": 27
+   "claro": 27,
+   "fauna": [
+    {
+     "especie": "venado",
+     "n": 2,
+     "radio": 21
+    }
+   ],
+   "parvadas": 2,
+   "nubes": 6
   },
   {
    "tipo": "animal",
    "especie": "zorro",
    "nombre": "fox",
-   "x": -7,
-   "y": -5,
+   "x": -4,
+   "y": -3,
    "tam": 3,
    "rumbo": 45
   },
@@ -75,17 +84,15 @@
    "iso": {
     "camara": {
      "ver": "fox",
-     "plano": "general"
+     "plano": "contrapicado"
     },
     "animal": [
      {
       "nombre": "fox",
-      "ir_a": [
-       0,
-       0
-      ]
+      "accion": "saltar"
      }
-    ]
+    ],
+    "flash": true
    }
   },
   {
@@ -128,6 +135,13 @@
      "plano": "primer"
     },
     "animal": [
+     {
+      "nombre": "fox",
+      "ir_a": [
+       0,
+       0
+      ]
+     },
      {
       "nombre": "fox",
       "accion": "escuchar"
@@ -275,5 +289,6 @@
   "curiosidad",
   "asombro"
  ],
- "cta": "follow + comment"
+ "cta": "follow + comment",
+ "musica": "suspenso"
 }
