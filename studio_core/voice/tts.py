@@ -289,7 +289,7 @@ def synthesize_lines(
         out_wav = Path(out_wav)
         out_wav.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(cache[0], out_wav)
-        d = json.loads(cache[1].read_text())
+        d = json.loads(cache[1].read_text(encoding="utf-8"))
         return Narration(out_wav, d["duration"], [Word(**w) for w in d["words"]],
                          [tuple(x) for x in d["spans"]], d["engine"], d["voice"])
     try:
@@ -301,7 +301,7 @@ def synthesize_lines(
             shutil.copy(nar.wav, cache[0])
             cache[1].write_text(json.dumps({"duration": nar.duration, "engine": nar.engine, "voice": nar.voice,
                                             "spans": nar.spans,
-                                            "words": [w.__dict__ for w in nar.words]}))
+                                            "words": [w.__dict__ for w in nar.words]}), encoding="utf-8")
         return nar
     except Exception as e:  # noqa: BLE001
         if not fallback:

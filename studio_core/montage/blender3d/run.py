@@ -318,7 +318,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
     from collections import deque
 
     def _blender(job):
-        job_f.write_text(json.dumps(job, ensure_ascii=False))
+        job_f.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
         for old in frames.glob("f_*.png"):
             old.unlink()
         import threading
@@ -356,7 +356,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         ok, log = _blender(dict(job, engine="CYCLES"))
     if not ok:
         raise RuntimeError(f"Blender falló: {log[-1500:]}")
-    proj = json.loads((work / "proj3d.json").read_text())
+    proj = json.loads((work / "proj3d.json").read_text(encoding="utf-8"))
 
     # Capas 2D encima (mismo estilo que el diorama 2.5D)
     cache = {}

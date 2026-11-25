@@ -1363,7 +1363,7 @@ def _render_setup(scene, job):
             fov_w = 2 * dist * math.tan(scene.camera.data.angle_x / 2) if scene.camera.data.sensor_fit != "VERTICAL" \
                 else 2 * dist * math.tan(scene.camera.data.angle / 2) * scene.render.resolution_x / scene.render.resolution_y
             proj[f]["_unit_px"] = U / max(fov_w, 1e-3) * scene.render.resolution_x
-    json.dump(proj, open(job["anchors_out"], "w"))
+    json.dump(proj, open(job["anchors_out"], "w", encoding="utf-8"))
 
     scene.render.filepath = job["out_dir"].rstrip("/") + "/f_"
     scene.render.image_settings.file_format = "PNG"

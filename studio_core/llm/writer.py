@@ -152,7 +152,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         from ..montage.doodle import POSES, icon_names
 
         icons_f = root / "data" / "doodle_icons.txt"
-        icons_f.write_text("\n".join(icon_names()))
+        icons_f.write_text("\n".join(icon_names()), encoding="utf-8")
         files.append(icons_f)
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"]))
     if estilo == "auto":
@@ -160,7 +160,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         from ..montage.doodle import POSES, icon_names
 
         icons_f = root / "data" / "doodle_icons.txt"
-        icons_f.write_text("\n".join(icon_names()))
+        icons_f.write_text("\n".join(icon_names()), encoding="utf-8")
         files.append(icons_f)
         pesos = load_yaml(root / "config" / "rotacion.yaml").get("pesos_estilo", {})
         extra += AUTO_EXTRA.format(pesos=", ".join(f"{k}={v}" for k, v in pesos.items()) or "all equal")
@@ -172,7 +172,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
             from ..montage.doodle import icon_names
 
             icons_f = root / "data" / "doodle_icons.txt"
-            icons_f.write_text("\n".join(icon_names()))
+            icons_f.write_text("\n".join(icon_names()), encoding="utf-8")
             files.append(icons_f)
         extra += f" VISUAL STYLE: set \"estilo\": \"{estilo}\"." + WEB_EXTRA.format()
     if estilo == "cartoon":
@@ -181,7 +181,7 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         from ..montage.doodle import POSES, icon_names
 
         icons_f = root / "data" / "doodle_icons.txt"
-        icons_f.write_text("\n".join(icon_names()))
+        icons_f.write_text("\n".join(icon_names()), encoding="utf-8")
         files.append(icons_f)
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])) + NEON_EXTRA.format()
     prompt = PROMPT.format(brand="MastaMind", n=n, fmt=fmt, today=date.today().strftime("%Y%m%d"),

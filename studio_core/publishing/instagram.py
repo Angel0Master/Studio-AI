@@ -22,7 +22,7 @@ def _secrets(project) -> dict:
     f = project.root / "secrets" / "instagram.json"
     if not f.exists():
         raise FileNotFoundError("Falta secrets/instagram.json (ver docs/instagram_api.md).")
-    s = json.loads(f.read_text())
+    s = json.loads(f.read_text(encoding="utf-8"))
     # Los tokens de larga duración duran 60 días: renovar si faltan menos de 10.
     if s.get("app_id") and s.get("expires_at") and time.time() > s["expires_at"] - 10 * 86400:
         r = requests.get(f"{GRAPH}/oauth/access_token", params={
@@ -30,7 +30,7 @@ def _secrets(project) -> dict:
             "fb_exchange_token": s["access_token"]}, timeout=30).json()
         if "access_token" in r:
             s.update(access_token=r["access_token"], expires_at=time.time() + int(r.get("expires_in", 5184000)))
-            f.write_text(json.dumps(s, indent=1))
+            f.write_text(json.dumps(s, indent=1), encoding="utf-8")
     return s
 
 

@@ -44,7 +44,7 @@ class StockLibrary:
         self.cache = Path(cache_dir)
         self.cache.mkdir(parents=True, exist_ok=True)
         self.used_file = Path(used_file)
-        self.used: dict = json.loads(self.used_file.read_text()) if self.used_file.exists() else {}
+        self.used: dict = json.loads(self.used_file.read_text(encoding="utf-8")) if self.used_file.exists() else {}
         self.log_fn, self.logger = log_fn, logger
         self.s = requests.Session()
         self.s.headers["User-Agent"] = UA
@@ -206,7 +206,7 @@ class StockLibrary:
     def _mark(self, item: StockItem, used_in: str) -> None:
         self.used.setdefault(item.item_id, []).append(used_in)
         self.used_file.parent.mkdir(parents=True, exist_ok=True)
-        self.used_file.write_text(json.dumps(self.used, indent=1))
+        self.used_file.write_text(json.dumps(self.used, indent=1), encoding="utf-8")
         if self.log_fn:
             self.log_fn(item, used_in)
 

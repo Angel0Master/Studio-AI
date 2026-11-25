@@ -49,7 +49,7 @@ def load_bank() -> list[dict]:
 def pick_questions(project: Project, n: int = 3, categoria: str | None = None, seed: int | None = None) -> list[dict]:
     """Elige n preguntas no usadas, en dificultad creciente (fácil -> difícil)."""
     used_f = project.root / "data" / "quiz_used.json"
-    used = set(json.loads(used_f.read_text())) if used_f.exists() else set()
+    used = set(json.loads(used_f.read_text(encoding="utf-8"))) if used_f.exists() else set()
     rnd = random.Random(seed)
     bank = [q for q in load_bank() if q["id"] not in used and (not categoria or q["categoria"] == categoria)]
     if len(bank) < n:  # banco agotado: se permite repetir lo más antiguo
@@ -65,8 +65,8 @@ def pick_questions(project: Project, n: int = 3, categoria: str | None = None, s
 
 def mark_used(project: Project, questions: list[dict]) -> None:
     used_f = project.root / "data" / "quiz_used.json"
-    used = json.loads(used_f.read_text()) if used_f.exists() else []
-    used_f.write_text(json.dumps(sorted(set(used) | {q["id"] for q in questions}), indent=1))
+    used = json.loads(used_f.read_text(encoding="utf-8")) if used_f.exists() else []
+    used_f.write_text(json.dumps(sorted(set(used) | {q["id"] for q in questions}), indent=1), encoding="utf-8")
 
 
 def build_quiz(questions: list[dict], hook_index: int = 0, vid_id: str | None = None) -> dict:

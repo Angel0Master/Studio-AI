@@ -124,9 +124,9 @@ def render_doodle(spec: dict, out: str | Path, duration: float, colors: dict, fo
             return None
         import re as _re
 
-        svg = _re.sub(r'<path[^>]*stroke="none"[^>]*/>', "", p.read_text())  # quita el marco invisible
+        svg = _re.sub(r'<path[^>]*stroke="none"[^>]*/>', "", p.read_text(encoding="utf-8"))  # quita el marco invisible
         clean = tmpdir / p.name
-        clean.write_text(svg)
+        clean.write_text(svg, encoding="utf-8")
         m = SVGMobject(str(clean), stroke_color=color, stroke_width=7, fill_opacity=0)
         m.set_stroke(color=color, width=7)
         m.set_fill(opacity=0)

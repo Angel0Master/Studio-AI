@@ -140,7 +140,7 @@ def cmd_clips(args) -> None:
     project = Project.load(ROOT)
     log = get_logger("clips", project.logs_dir)
     done_f = project.root / "data" / "clips_hechos.json"
-    done = set(_json.loads(done_f.read_text())) if done_f.exists() else set()
+    done = set(_json.loads(done_f.read_text(encoding="utf-8"))) if done_f.exists() else set()
     urls = [args.url] if args.url else [u for c in active_campaigns(project) for u in c.get("fuentes", [])
                                         if u not in done]
     if not urls:
@@ -150,7 +150,7 @@ def cmd_clips(args) -> None:
             for meta in produce_clips(project, url, logger=log):
                 _to_review(project, meta, log)
             done.add(url)
-            done_f.write_text(_json.dumps(sorted(done), indent=1))
+            done_f.write_text(_json.dumps(sorted(done), indent=1), encoding="utf-8")
         except NotAuthorized as e:
             log.error("RECHAZADO: %s", e)
 

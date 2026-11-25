@@ -121,7 +121,7 @@ def refill_quiz_bank(project: Project, log, minimum: int = 12) -> None:
     from studio_core.llm.writer import write_quiz_questions
 
     used_f = project.root / "data" / "quiz_used.json"
-    used = set(json.loads(used_f.read_text())) if used_f.exists() else set()
+    used = set(json.loads(used_f.read_text(encoding="utf-8"))) if used_f.exists() else set()
     left = [q for q in load_bank() if q["id"] not in used]
     if len(left) >= minimum:
         return
@@ -188,7 +188,7 @@ def daily_cycle(project: Project, log) -> None:
     from formats.clips.clips import active_campaigns, produce_clips
 
     done_f = project.root / "data" / "clips_hechos.json"
-    done = set(json.loads(done_f.read_text())) if done_f.exists() else set()
+    done = set(json.loads(done_f.read_text(encoding="utf-8"))) if done_f.exists() else set()
     for c in active_campaigns(project):
         for url in c.get("fuentes", []):
             if url in done:
@@ -198,7 +198,7 @@ def daily_cycle(project: Project, log) -> None:
                 _to_review(project, m, log)
             if metas is not None:
                 done.add(url)
-                done_f.write_text(json.dumps(sorted(done), indent=1))
+                done_f.write_text(json.dumps(sorted(done), indent=1), encoding="utf-8")
     # 2) Pedidos /nuevo y "rehacer"
     for req in db.open_requests():
         fmt, tema = req["formato"], req["tema"] or ""

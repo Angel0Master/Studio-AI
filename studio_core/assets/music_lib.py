@@ -56,7 +56,7 @@ def _search(q: str) -> list[dict]:
 def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=None, logger=None) -> Track | None:
     cache_dir, used_file = Path(cache_dir), Path(used_file)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    used = json.loads(used_file.read_text()) if used_file.exists() else {}
+    used = json.loads(used_file.read_text(encoding="utf-8")) if used_file.exists() else {}
     seen = set(used.get(mood, []))
     queries = MOODS.get(mood, MOODS["upbeat"])[:]
     random.shuffle(queries)
@@ -89,7 +89,7 @@ def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=No
                   c.get("foreign_landing_url") or c["url"])
         used.setdefault(mood, []).append(c["id"])
         used[mood] = used[mood][-60:]  # rota entre las últimas 60
-        used_file.write_text(json.dumps(used, indent=1))
+        used_file.write_text(json.dumps(used, indent=1), encoding="utf-8")
         if log_fn:
             log_fn(t)
         return t
@@ -121,7 +121,7 @@ def mood_for(script: dict | None) -> str | None:
 def _recent(project) -> list[str]:
     f = project.root / "data" / "musica_propia_usada.json"
     try:
-        return json.loads(f.read_text())[-6:]
+        return json.loads(f.read_text(encoding="utf-8"))[-6:]
     except Exception:  # noqa: BLE001
         return []
 
@@ -129,7 +129,7 @@ def _recent(project) -> list[str]:
 def _remember(project, name: str) -> None:
     f = project.root / "data" / "musica_propia_usada.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps((_recent(project) + [name])[-20:]))
+    f.write_text(json.dumps((_recent(project) + [name])[-20:]), encoding="utf-8")
 
 
 def pick_music(project, formato: str, log_asset_fn=None, logger=None, script: dict | None = None) -> tuple[Path, str | None]:

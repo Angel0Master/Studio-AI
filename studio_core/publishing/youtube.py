@@ -34,7 +34,7 @@ def _creds(secrets_dir: Path):
             raise FileNotFoundError("Falta secrets/client_secret.json (ver docs/youtube_api.md).")
         flow = InstalledAppFlow.from_client_secrets_file(str(client_f), SCOPES)
         creds = flow.run_local_server(port=0)  # abre el navegador una sola vez
-    token_f.write_text(creds.to_json())
+    token_f.write_text(creds.to_json(), encoding="utf-8")
     return creds
 
 

@@ -30,7 +30,7 @@ def _token(project) -> str:
     f = _secrets(project)
     if not f.exists():
         raise FileNotFoundError("Falta secrets/tiktok.json. Ejecuta: python main.py tiktok-login")
-    s = json.loads(f.read_text())
+    s = json.loads(f.read_text(encoding="utf-8"))
     if time.time() > s.get("expires_at", 0) - 300:  # renovar el token
         r = requests.post(f"{API}/oauth/token/", data={
             "client_key": s["client_key"], "client_secret": s["client_secret"],
@@ -39,7 +39,7 @@ def _token(project) -> str:
             raise RuntimeError(f"TikTok no renovó el token: {r}")
         s.update(access_token=r["access_token"], refresh_token=r.get("refresh_token", s["refresh_token"]),
                  expires_at=time.time() + int(r.get("expires_in", 86400)))
-        f.write_text(json.dumps(s, indent=1))
+        f.write_text(json.dumps(s, indent=1), encoding="utf-8")
     return s["access_token"]
 
 
@@ -58,7 +58,7 @@ def login(project, client_key: str, client_secret: str, redirect_uri: str) -> No
         raise RuntimeError(f"TikTok rechazó el código: {r}")
     _secrets(project).write_text(json.dumps({
         "client_key": client_key, "client_secret": client_secret, "access_token": r["access_token"],
-        "refresh_token": r["refresh_token"], "expires_at": time.time() + int(r.get("expires_in", 86400))}, indent=1))
+        "refresh_token": r["refresh_token"], "expires_at": time.time() + int(r.get("expires_in", 86400))}, indent=1), encoding="utf-8")
 
 
 def upload(project, video_path: str, meta: dict) -> str:
