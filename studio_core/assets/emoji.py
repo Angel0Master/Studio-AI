@@ -74,5 +74,5 @@ def emoji_png(char: str, cache_dir: str | Path, log_fn=None, style: str | None =
         return None
     dest.write_bytes(data)
     if log_fn:
-        log_fn(dest, "emoji", "Google Noto Emoji (fonts.gstatic.com)", "Apache 2.0 / CC BY 4.0 — acreditar: Emoji: Microsoft Fluent Emoji (MIT) / Google Noto")
+        log_fn(dest, "emoji", "Google Noto Emoji (fonts.gstatic.com)", "Apache 2.0 / CC BY 4.0 — acreditar: Emoji by Google Noto")
     return dest
