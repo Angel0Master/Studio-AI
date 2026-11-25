@@ -73,7 +73,7 @@ def hull_outlines(thick=0.035):
     from mathutils import Matrix
 
     for o in list(bpy.data.objects):
-        if o.type != "MESH" or o.name.startswith(("floor", "wall_", "window", "skirting")):
+        if o.type != "MESH" or o.name.startswith(("floor", "wall_", "window", "skirting", "corte", "tunel")):
             continue
         # copia solo para el contorno: hija del original (sigue su animación), caras invertidas, color oscuro
         c = o.copy()
@@ -249,6 +249,10 @@ def build(mundo):
             build_animal(o, bpy.context.scene.render.fps)
         elif t == "escenario":
             build_escenario(o)
+        elif t == "corte_nieve":
+            build_corte_nieve(o, bpy.context.scene.render.fps)
+        elif t == "rosa":
+            build_rosa(o, bpy.context.scene.render.fps)
         elif t == "lampara":
             zz = o.get("z", 4)
             cylinder("cord", x, y, zz, 0.03, 7 - zz, "#2A2438", verts=8)
@@ -272,6 +276,8 @@ ANIMALS = {  # proporciones en unidades del mundo
               "color": "#B5835A", "belly": "#EED9C0"},
     "conejo": {"body": (1.1, 0.8, 0.85), "head": 0.6, "leg": 0.45, "ear": "larga", "tail": 0.25, "snout": 0.0,
                "color": "#F4F1EC", "belly": "#FFFFFF"},
+    "raton": {"body": (0.95, 0.55, 0.5), "head": 0.4, "leg": 0.15, "ear": "redonda", "tail": 1.3, "snout": 0.16,
+              "color": "#A39184", "belly": "#EADFD5"},
 }
 
 
@@ -323,13 +329,21 @@ def build_animal(spec, fps):
         sn.location = (hr * 0.85 * U, 0, -hr * 0.2 * U)
     eyes = []
     for side in (-1, 1):  # ojos grandes con brillo (lectura de caricatura)
-        e = _ico("eye", 0.14, (0, 0, 0), "#1E1B2E", subdiv=2)
+        e = _ico("eye", 0.14 * min(1.0, hr / 0.6), (0, 0, 0), "#1E1B2E", subdiv=2)
         e.parent = head
         e.location = (hr * 0.8 * U, side * hr * 0.4 * U, hr * 0.15 * U)
         eyes.append(e)
-        hl = _ico("eye_hl", 0.05, (0, 0, 0), "#FFFFFF", subdiv=1)
+        hl = _ico("eye_hl", 0.05 * min(1.0, hr / 0.6), (0, 0, 0), "#FFFFFF", subdiv=1)
         hl.parent = e
         hl.location = (0.1 * U, 0.03 * U, 0.06 * U)
+        if sp["ear"] == "redonda":  # orejas de ratón: discos grandes
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=hr * 0.55 * U, depth=0.04 * U)
+            ear = bpy.context.active_object
+            ear.data.materials.append(toon("#E8A7A7"))
+            ear.parent = head
+            ear.location = (-hr * 0.1 * U, side * hr * 0.55 * U, hr * 0.75 * U)
+            ear.rotation_euler = (1.35 * side, 0, 0.3 * side)
+            continue
         bpy.ops.mesh.primitive_cone_add(vertices=4 if sp["ear"] == "punta" else 6, radius1=hr * 0.42 * U,
                                         radius2=0.02 * U, depth=(hr * (1.6 if sp["ear"] == "larga" else 0.8)) * U)
         ear = bpy.context.active_object
@@ -600,7 +614,7 @@ def build_rigged(spec, fps, glb):
     arm.scale = (k, k, k)
 
     ruta = spec.get("ruta") or [[0, spec.get("x", 0), spec.get("y", 0)]]
-    face = float(spec.get("mirar", _m.pi / 4 + 0.5))
+    face = _m.radians(float(spec["rumbo"])) if "rumbo" in spec else float(spec.get("mirar", _m.pi / 4 + 0.5))
 
     def near(a, ref):
         while a - ref > _m.pi:
@@ -713,7 +727,7 @@ def build_rigged(spec, fps, glb):
 
 # ------------------------------------------------------------------ escenarios exteriores low-poly
 ESCENARIOS = {
-    "nieve": {"suelo": "#EEF4FB", "suelo2": "#CFDDEE", "cielo": "#9EC8F0", "arbol": "#2F6B5A", "tronco": "#6B4A35",
+    "nieve": {"suelo": "#EEF4FB", "suelo2": "#CFDDEE", "cielo": "#5E9FE0", "horizonte": "#E8F2FF", "arbol": "#2F6B5A", "tronco": "#6B4A35",
               "roca": "#9AA6B8", "copa_nieve": True, "sol": "#FFF3E0", "energia": 3.2},
     "bosque": {"suelo": "#7FB069", "suelo2": "#5E8F4C", "cielo": "#8FD3FF", "arbol": "#2E7D4F", "tronco": "#6B4A35",
                "roca": "#8E8E9A", "sol": "#FFF1D6", "energia": 3.4},
@@ -779,15 +793,33 @@ def build_escenario(o):
     sc = bpy.context.scene
     world = bpy.data.worlds.new("cielo")
     world.use_nodes = True
-    bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = hexcol(E["cielo"])
+    nt = world.node_tree
+    bg = nt.nodes["Background"]
     bg.inputs[1].default_value = 1.0
+    try:  # degradado: horizonte claro -> cielo intenso arriba
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+        nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = hexcol(E.get("horizonte", "#F4F8FF"))
+        ramp.color_ramp.elements[1].position = 0.45
+        ramp.color_ramp.elements[1].color = hexcol(E["cielo"])
+        nt.links.new(ramp.outputs["Color"], bg.inputs[0])
+    except Exception:  # noqa: BLE001
+        bg.inputs[0].default_value = hexcol(E["cielo"])
     sc.world = world
+    for attr, val in (("use_gtao", True), ("gtao_distance", 1.2), ("use_soft_shadows", True)):  # EEVEE 4.x
+        try:
+            setattr(sc.eevee, attr, val)
+        except Exception:  # noqa: BLE001
+            pass
     sun = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
     sun.data.energy = E["energia"]
     sun.data.color = hexcol(E["sol"])[:3]
     sun.data.angle = math.radians(8)  # sombras más definidas = más volumen
-    sun.rotation_euler = (math.radians(52), 0, math.radians(-40))
+    sun.rotation_euler = (math.radians(58), 0, math.radians(-40))  # sol más bajo: sombras largas, más volumen
     sc.collection.objects.link(sun)
     rim = bpy.data.objects.new("contraluz", bpy.data.lights.new("contraluz", "SUN"))  # luz de borde (recorta la silueta)
     rim.data.energy = E["energia"] * 0.45
@@ -805,8 +837,10 @@ PLANOS = {  # distancia (en "largos de animal"), altura en grados, lente mm, f-s
 AUTO_PLANOS = ["general", "primer", "medio", "contrapicado", "primer", "medio", "picado"]
 
 
-def setup_camera_cine(scene, beats, anchors, fps, rutas, tams):
+def setup_camera_cine(scene, beats, anchors, fps, rutas, tams, face_of=None):
     import math as _m
+
+    face_of = face_of or {}
 
     cam_data = bpy.data.cameras.new("cam")
     cam_data.dof.use_dof = True
@@ -845,8 +879,13 @@ def setup_camera_cine(scene, beats, anchors, fps, rutas, tams):
         size = tams.get(ref, 3.0) if isinstance(ref, str) else 3.0
         rel = _m.radians(cm.get("angulo", [40, -35, 60, -50, 20, -60, 35][i % 7]))  # lado distinto en cada corte
         mid = (b["t0"] + b["t1"]) / 2
-        az = (yaw_at(rutas[ref], mid) if isinstance(ref, str) and ref in rutas else _m.radians(45)) + rel
+        az = (yaw_at(rutas[ref], mid, face_of.get(ref, math.pi / 4 + 0.5)) if isinstance(ref, str) and ref in rutas
+              else _m.radians(45)) + rel
+        if "azimut" in cm:  # ángulo fijo (p.ej. -90 = de frente a un corte de nieve)
+            az = _m.radians(float(cm["azimut"]))
         d = dist * size * U * (1.6 if plano == "general" else 1.0) * (1 + (1 - float(cm.get("zoom", 1))) * 0.6)
+        if "dist" in cm:
+            d = float(cm["dist"]) * U
         f0, f1 = int(b["t0"] * fps) + 1, int(b["t1"] * fps)
         n = max(2, int((b["t1"] - b["t0"]) / 0.25))
         for k in range(n + 1):  # sigue al objetivo y hace un "dolly in" lento (8%)
@@ -913,6 +952,108 @@ def _cut_jumps(cam, target, beats, fps):
                 kp.interpolation = "CONSTANT"
 
 
+# ------------------------------------------------------------------ sets para ilustrar lo que dice la voz
+def build_corte_nieve(o, fps):
+    """Corte transversal de la nieve: se ven los túneles y los ratones corriendo por dentro.
+    La cámara lo mira de frente (desde -Y). {"tipo": "corte_nieve", "x", "y", "ancho": 12, "alto": 4, "ratones": 2}"""
+    x0, y0 = float(o.get("x", 40)), float(o.get("y", 0))
+    W, H, D = float(o.get("ancho", 12)), float(o.get("alto", 4)), float(o.get("fondo", 5))
+    cube("corte_tierra", x0 - W / 2, y0, -1.6, W, D, 1.6, "#6B4A35", bevel=0)
+    cube("corte_nieve", x0 - W / 2, y0, 0, W, D, H, "#F2F7FC", bevel=0)
+    cube("corte_cara", x0 - W / 2, y0 - 0.03, 0, W, 0.04, H, "#CFE2F4", bevel=0)  # cara cortada (azulita)
+    for i in range(5):  # capas de nieve (líneas)
+        cube(f"corte_capa{i}", x0 - W / 2, y0 - 0.05, 0.4 + i * 0.7, W, 0.03, 0.05, "#B9D1EA", bevel=0)
+    tz = float(o.get("tunel_z", 1.1))
+    # túnel: franja oscura con extremos redondeados (como una cueva alargada vista de lado)
+    cube("tunel", x0 - W * 0.42, y0 - 0.07, tz - 0.62, W * 0.84, 0.03, 1.24, "#7E9DBF", bevel=0)
+    for sx in (-1, 1):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.62 * U, depth=0.03 * U,
+                                            location=((x0 + sx * W * 0.42) * U, (y0 - 0.055) * U, tz * U),
+                                            rotation=(math.pi / 2, 0, 0))
+        bpy.context.active_object.name = "tunel_punta"
+        bpy.context.active_object.data.materials.append(toon("#7E9DBF"))
+    total = bpy.context.scene.frame_end / fps
+    for k in range(int(o.get("ratones", 2))):  # ratones que corren de un lado al otro del túnel
+        ruta, t, side = [], 0.0, 1 if k % 2 == 0 else -1
+        xa, xb = x0 - W * 0.38, x0 + W * 0.38
+        pos = xa + (xb - xa) * (0.25 + 0.5 * k)
+        while t < total + 2:
+            ruta.append([t, pos, y0 - 0.45, tz - 0.55])
+            tgt = xb if side > 0 else xa
+            dt = abs(tgt - pos) / (3.2 + k * 0.8)
+            t += dt
+            pos, side = tgt, -side
+            ruta.append([t, pos, y0 - 0.45, tz - 0.55])
+            t += 0.5 + 0.3 * k  # se detiene, olfatea
+        build_animal({"especie": "raton", "ruta": ruta, "mirar_camara": False}, fps)
+
+
+def build_rosa(o, fps):
+    """Rosa de los vientos 3D sobre el suelo: N/E/S/O y la dirección resaltada (p.ej. "NE") brillando.
+    N = +Y del mundo. {"tipo": "rosa", "x", "y", "r": 3, "resaltar": "NE", "aparece": seg}"""
+    x0, y0, r = float(o.get("x", 0)), float(o.get("y", 0)), float(o.get("r", 3))
+    root = bpy.data.objects.new("rosa", None)
+    bpy.context.scene.collection.objects.link(root)
+    root.location = (x0 * U, y0 * U, 0.05 * U)
+
+    def child(obj):
+        obj.parent = root
+        return obj
+
+    bpy.ops.mesh.primitive_torus_add(major_radius=r * U, minor_radius=0.06 * U, major_segments=48,
+                                     location=(0, 0, 0))
+    ring = child(bpy.context.active_object)
+    ring.data.materials.append(toon("#1E2A44"))
+    ang = {"N": 90, "NE": 45, "E": 0, "SE": -45, "S": -90, "SW": -135, "SO": -135, "W": 180, "O": 180,
+           "NW": 135, "NO": 135}
+    hi = str(o.get("resaltar", "")).upper()
+    for name, deg in (("N", 90), ("E", 0), ("S", -90), ("W", 180), ("NE", 45), ("SE", -45), ("SW", -135), ("NW", 135)):
+        main = len(name) == 1
+        L = r * (1.0 if main else 0.65)
+        glow = hi and ang.get(hi) == deg
+        col = "#FFD60A" if glow else ("#C0392B" if name == "N" else "#2C3E66")
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=(0.35 if main else 0.22) * r / 3 * U, radius2=0,
+                                        depth=L * U, location=(0, 0, 0))
+        arr = child(bpy.context.active_object)
+        arr.rotation_euler = (0, math.pi / 2, math.radians(deg))
+        arr.scale = (0.25, 1, 1)
+        arr.location = (math.cos(math.radians(deg)) * L / 2 * U, math.sin(math.radians(deg)) * L / 2 * U, 0)
+        m = toon(col)
+        if glow:  # brillo propio (se ve aunque haya sombra)
+            m = bpy.data.materials.new("brillo_rosa")
+            m.use_nodes = True
+            bsdf = m.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Base Color"].default_value = hexcol(col)
+            for key in ("Emission Color", "Emission"):
+                if key in bsdf.inputs:
+                    bsdf.inputs[key].default_value = hexcol(col)
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 2.5
+        arr.data.materials.append(m)
+        if main or glow:  # letras grandes acostadas en el suelo
+            txt = bpy.data.curves.new(f"letra_{name}", "FONT")
+            txt.body = {"W": "W"}.get(name, name)
+            txt.size = (0.9 if main else 0.6) * r / 3 * U * 1.6
+            txt.align_x, txt.align_y = "CENTER", "CENTER"
+            txt.extrude = 0.04 * U
+            to = bpy.data.objects.new(f"letra_{name}", txt)
+            bpy.context.scene.collection.objects.link(to)
+            child(to)
+            rr = (L + 0.7 * r / 3) * U
+            to.location = (math.cos(math.radians(deg)) * rr, math.sin(math.radians(deg)) * rr, 0.02 * U)
+            to.data.materials.append(toon("#FFD60A" if glow else ("#C0392B" if name == "N" else "#1E2A44")))
+    t_on = o.get("aparece")
+    if t_on is not None:  # aparece con rebote cuando la voz lo menciona
+        f = int(float(t_on) * fps) + 1
+        for ff, sc in ((1, 0.001), (f, 0.001), (f + int(0.25 * fps), 1.15), (f + int(0.4 * fps), 1.0)):
+            root.scale = (sc, sc, sc)
+            root.keyframe_insert("scale", frame=max(1, ff))
+        root.rotation_euler = (0, 0, -0.6)
+        root.keyframe_insert("rotation_euler", frame=max(1, f))
+        root.rotation_euler = (0, 0, 0)
+        root.keyframe_insert("rotation_euler", frame=f + int(0.5 * fps))
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     job = json.load(open(args[0], encoding="utf-8"))
@@ -952,7 +1093,9 @@ def main():
     rutas = {o["nombre"]: o["ruta"] for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre") and o.get("ruta")}
     if exterior or job.get("cine"):
         tams = {o["nombre"]: float(o.get("tam", 3.0)) for o in job["mundo"] if o.get("tipo") == "animal" and o.get("nombre")}
-        setup_camera_cine(scene, job["beats"], anchors, fps, rutas, tams)
+        face_of = {o["nombre"]: math.radians(float(o["rumbo"])) for o in job["mundo"]
+                   if o.get("tipo") == "animal" and o.get("nombre") and "rumbo" in o}
+        setup_camera_cine(scene, job["beats"], anchors, fps, rutas, tams, face_of)
     else:
         setup_camera(scene, job["beats"], anchors, fps, rutas)
     _render_setup(scene, job)

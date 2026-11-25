@@ -54,6 +54,11 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
     """Convierte las órdenes por frase ("animal": [{"nombre", "ir_a": [x, y], "accion"}]) en ruta y acciones
     con tiempos absolutos, sincronizados con la voz. Devuelve un mundo nuevo."""
     mundo = [dict(o) for o in mundo]
+    for b in beats:  # "mostrar": ["rosa"] -> el objeto aparece (con rebote) cuando empieza esa frase
+        for nm in b.get("mostrar", []) or []:
+            for o in mundo:
+                if o.get("nombre") == nm and "aparece" not in o:
+                    o["aparece"] = b["t0"] + 0.15
     byname = {o.get("nombre"): o for o in mundo if o.get("tipo") == "animal" and o.get("nombre")}
     for o in byname.values():
         if not o.get("ruta"):
@@ -214,6 +219,14 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
             fx2d.magnetic(img, lambda px: emo("🧭", max(8, int(px) // 8 * 8)), lt, ef["dur"], size * 1.3)
         elif ef["tipo"] == "xray":
             fx2d.xray(img, get, (body[0] + size * 0.9, body[1] + size * 0.9), lt, ef["dur"], size)
+        elif ef["tipo"] == "marca":  # ✅/❌ sobre un animal concreto
+            at = S(f"an_{ef.get('en', animal)}")
+            if at:
+                fx2d.mark(img, get, (at[0], at[1] - size * 0.25), lt, ef["dur"], size * 1.1)
+    if ambient == "nieve" and animal and S(f"an_{animal}"):  # vaho al respirar en el frío
+        hb = S(f"an_{animal}")
+        bb = S(f"ab_{animal}") or hb
+        fx2d.breath(img, hb, t, facing=1 if hb[0] >= bb[0] else -1)
     return img.convert("RGB")
 
 

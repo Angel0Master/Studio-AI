@@ -81,8 +81,11 @@ def ilustrar(lines: list[dict], starts: list[float], ends: list[float], words, s
                 fx.append({"tipo": "xray", "emoji": "🐭", "t": tw, "dur": max(1.0, t1 - tw)})
             else:
                 fx.append({"tipo": "icono", "emoji": "🐭", "t": tw, "dur": 1.6})
+        quitar = set(ln.get("iso", {}).get("sin_fx") or [])  # efectos automáticos que el guion no quiere
+        fx = [ef for ef in fx if ef["tipo"] not in quitar]
         for ef in (ln.get("iso", {}).get("fx") or []):  # los que pide el guion a mano
-            fx.append(dict({"t": t0 + 0.2, "dur": t1 - t0 - 0.2}, **ef))
+            d0 = float(ef.get("retraso", 0.2))
+            fx.append(dict({"t": t0 + d0, "dur": max(0.5, t1 - t0 - d0)}, **ef))
         # máx. 2 íconos por frase (que no se amontonen)
         n_ic = 0
         clean = []

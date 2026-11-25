@@ -206,7 +206,20 @@ def cmd_voces(args) -> None:
         print(f"{v}: {n.wav} ({n.duration:.1f}s)")
 
 
+def _version() -> str:
+    """Versión del código (commit de git) y aviso si hay una más nueva sin bajar."""
+    import subprocess
+
+    try:
+        h = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%h %cd", "--date=format:%d/%m %H:%M"],
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+        return h or "?"
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
 def main() -> None:
+    print(f"MastaMind — versión del código: {_version()}  (si no coincide con la última, corre: git pull)")
     p = argparse.ArgumentParser(description="MastaMind — fábrica de contenido")
     sub = p.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("demo", help="video de prueba de las herramientas compartidas")

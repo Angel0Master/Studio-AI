@@ -4,32 +4,276 @@
  "categoria": "animals",
  "estilo": "iso",
  "mundo": [
-  {"tipo": "escenario", "estilo": "nieve"},
-  {"tipo": "animal", "especie": "zorro", "nombre": "fox", "x": -7, "y": -5, "tam": 3}
+  {
+   "tipo": "escenario",
+   "estilo": "nieve",
+   "tam": 90,
+   "claro": 27
+  },
+  {
+   "tipo": "animal",
+   "especie": "zorro",
+   "nombre": "fox",
+   "x": -7,
+   "y": -5,
+   "tam": 3,
+   "rumbo": 45
+  },
+  {
+   "tipo": "rosa",
+   "nombre": "rosa",
+   "x": 0,
+   "y": 0,
+   "r": 4,
+   "resaltar": "NE"
+  },
+  {
+   "tipo": "corte_nieve",
+   "nombre": "tunel",
+   "x": 16,
+   "y": -16,
+   "ancho": 8,
+   "alto": 3.6,
+   "ratones": 2
+  },
+  {
+   "tipo": "animal",
+   "especie": "zorro",
+   "nombre": "f2",
+   "x": -19,
+   "y": 12,
+   "tam": 3,
+   "rumbo": 45
+  },
+  {
+   "tipo": "animal",
+   "especie": "zorro",
+   "nombre": "f3",
+   "x": -16,
+   "y": 10,
+   "tam": 3,
+   "rumbo": 225
+  },
+  {
+   "tipo": "animal",
+   "especie": "zorro",
+   "nombre": "f4",
+   "x": -13,
+   "y": 12,
+   "tam": 3,
+   "rumbo": 45
+  }
  ],
- "hook": {"tipo": "brecha_curiosidad", "pantalla": "It can't see the mouse.", "voz": "This fox is about to catch a mouse it can't even see."},
+ "hook": {
+  "tipo": "brecha_curiosidad",
+  "pantalla": "It can't see the mouse.",
+  "voz": "This fox is about to catch a mouse it can't even see."
+ },
  "lines": [
-  {"text": "This fox is about to catch a mouse it *can't even see*.",
-   "iso": {"camara": {"ver": "fox", "plano": "general"}, "animal": [{"nombre": "fox", "ir_a": [0, 0]}]}},
-  {"text": "In winter, mice run through tunnels *under the snow*, completely hidden.",
-   "iso": {"camara": {"ver": "fox", "plano": "primer"}, "animal": [{"nombre": "fox", "accion": "olfatear"}]}},
-  {"text": "So the fox freezes, tilts its head, and just *listens*.",
-   "iso": {"camara": {"ver": "fox", "plano": "medio"}, "animal": [{"nombre": "fox", "accion": "escuchar"}]}},
-  {"text": "But here's the crazy part: foxes pounce better when they face *north-east*.",
-   "iso": {"camara": {"ver": "fox", "plano": "contrapicado"}, "animal": [{"nombre": "fox", "accion": "mirar"}],
-           "etiquetas": [{"texto": "N-E", "sub": "the lucky direction", "en": "fox", "alto": 2.2}]}},
-  {"text": "In one study, about *seventy-three percent* of north-east jumps were a hit. The opposite way? Just eighteen.",
-   "iso": {"camara": {"ver": "fox", "plano": "picado"}, "animal": [{"nombre": "fox", "ir_a": [2, 3]}],
-           "etiquetas": [{"texto": "73% vs 18%", "sub": "N-E vs S-W", "en": "fox", "alto": 2.2}]}},
-  {"text": "Scientists think it may sense *Earth's magnetic field* to judge the distance.",
-   "iso": {"camara": {"ver": "fox", "plano": "primer"}, "animal": [{"nombre": "fox", "accion": "escuchar"}]}},
-  {"text": "Then it leaps high, and dives *head-first* into the snow.",
-   "iso": {"camara": {"ver": "fox", "plano": "medio"}, "animal": [{"nombre": "fox", "accion": "saltar"}], "flash": true}},
-  {"text": "Got it. Follow for more animal superpowers. Did you know foxes do this?",
-   "iso": {"camara": {"ver": "fox", "plano": "primer"}, "animal": [{"nombre": "fox", "accion": "comer"}]}}
+  {
+   "text": "This fox is about to catch a mouse it *can't even see*.",
+   "iso": {
+    "camara": {
+     "ver": "fox",
+     "plano": "general"
+    },
+    "animal": [
+     {
+      "nombre": "fox",
+      "ir_a": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "In winter, mice run through tunnels *under the snow*, completely hidden.",
+   "iso": {
+    "camara": {
+     "ver": [
+      16,
+      -16,
+      1.8
+     ],
+     "azimut": -90,
+     "dist": 21,
+     "plano": "medio"
+    },
+    "sin_fx": [
+     "xray",
+     "temblar",
+     "orbita"
+    ],
+    "etiquetas": [
+     {
+      "texto": "Mouse tunnel",
+      "sub": "under the snow",
+      "en": [
+       16,
+       -16,
+       3.6
+      ],
+      "alto": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "text": "So the fox freezes, tilts its head, and just *listens*.",
+   "iso": {
+    "camara": {
+     "ver": "fox",
+     "plano": "primer"
+    },
+    "animal": [
+     {
+      "nombre": "fox",
+      "accion": "escuchar"
+     }
+    ]
+   }
+  },
+  {
+   "text": "But here's the crazy part: foxes pounce better when they face *north-east*.",
+   "iso": {
+    "camara": {
+     "ver": [
+      0,
+      0,
+      0
+     ],
+     "azimut": -90,
+     "dist": 17,
+     "plano": "picado"
+    },
+    "mostrar": [
+     "rosa"
+    ],
+    "animal": [
+     {
+      "nombre": "fox",
+      "accion": "mirar"
+     }
+    ]
+   }
+  },
+  {
+   "text": "In one study, about *seventy-three percent* of north-east jumps were a hit. The opposite way? Just eighteen.",
+   "iso": {
+    "camara": {
+     "ver": [
+      -16,
+      11,
+      1.0
+     ],
+     "azimut": -90,
+     "dist": 23,
+     "plano": "general"
+    },
+    "animal": [
+     {
+      "nombre": "f2",
+      "accion": "saltar"
+     },
+     {
+      "nombre": "f3",
+      "accion": "saltar"
+     },
+     {
+      "nombre": "f4",
+      "accion": "saltar"
+     }
+    ],
+    "fx": [
+     {
+      "tipo": "marca",
+      "en": "f2",
+      "emoji": "✅",
+      "retraso": 1.4
+     },
+     {
+      "tipo": "marca",
+      "en": "f3",
+      "emoji": "❌",
+      "retraso": 1.6
+     },
+     {
+      "tipo": "marca",
+      "en": "f4",
+      "emoji": "✅",
+      "retraso": 1.8
+     }
+    ],
+    "etiquetas": [
+     {
+      "texto": "73% vs 18%",
+      "sub": "north-east vs south-west",
+      "en": [
+       -16,
+       11,
+       0
+      ],
+      "alto": 8
+     }
+    ]
+   }
+  },
+  {
+   "text": "Scientists think it may sense *Earth's magnetic field* to judge the distance.",
+   "iso": {
+    "camara": {
+     "ver": "fox",
+     "plano": "primer"
+    },
+    "animal": [
+     {
+      "nombre": "fox",
+      "accion": "escuchar"
+     }
+    ]
+   }
+  },
+  {
+   "text": "Then it leaps high, and dives *head-first* into the snow.",
+   "iso": {
+    "camara": {
+     "ver": "fox",
+     "plano": "medio"
+    },
+    "animal": [
+     {
+      "nombre": "fox",
+      "accion": "saltar"
+     }
+    ],
+    "flash": true
+   }
+  },
+  {
+   "text": "Got it. Follow for more animal superpowers. Did you know foxes do this?",
+   "iso": {
+    "camara": {
+     "ver": "fox",
+     "plano": "primer"
+    },
+    "animal": [
+     {
+      "nombre": "fox",
+      "accion": "comer"
+     }
+    ]
+   }
+  }
  ],
- "fuentes": ["Červený J. et al. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357",
-             "National Geographic — Red fox (hearing and 'mousing' in snow)"],
- "disparadores": ["curiosidad", "asombro"],
+ "fuentes": [
+  "Červený J. et al. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357",
+  "National Geographic — Red fox (hearing and 'mousing' in snow)"
+ ],
+ "disparadores": [
+  "curiosidad",
+  "asombro"
+ ],
  "cta": "follow + comment"
 }

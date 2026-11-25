@@ -252,3 +252,37 @@ def spotlight(arr, xy, t, dur, radius):
               fill=(255, 214, 10, int(255 * a)), outline=(30, 27, 46, int(255 * a)))
     img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(0.6)))
     return np.asarray(img.convert("RGB"))
+
+
+def breath(img, xy, t, facing=1, every=2.3):
+    """Vaho de la respiración en el frío: nubecita blanca que sale del hocico y se deshace."""
+    ph = (t % every) / 1.1
+    if ph > 1:
+        return
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    w = img.size[0]
+    for k in range(5):
+        u = ph - k * 0.06
+        if u <= 0:
+            continue
+        r = w * (0.012 + 0.03 * u)
+        x = xy[0] + facing * w * 0.05 * u * (1 + k * 0.15)
+        y = xy[1] - w * 0.03 * u - k * 4
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, int(150 * (1 - u))))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(w * 0.006)))
+
+
+def mark(img, emo, xy, t, dur, size):
+    """Marca grande (✅/❌) que cae y rebota sobre un animal."""
+    a = _fade(t, dur, 0.1, 0.3)
+    if a <= 0:
+        return
+    k = _ease_back(t / 0.4)
+    im = emo(int(max(8, size * k)))
+    if im is None:
+        return
+    im = im.copy()
+    if a < 1:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
+    img.alpha_composite(im, (int(xy[0] - im.width / 2), int(xy[1] - im.height - (1 - min(1, t / 0.3)) * 60)))
