@@ -139,12 +139,105 @@ def lamp(d, x, y, z, color="#E6E9EE"):
     d.ellipse([cx - 40, cy - 30, cx + 40, cy + 30], fill=(255, 140, 90), outline=OUT, width=4)
 
 
-DRAW = {"lavadora": washer, "refri": fridge, "mesa": table}
+def sofa(d, x, y, z=0, color="#2EC4B6"):
+    c = color
+    box(d, x, y, z, 3.6, 1.6, 0.9, c)                       # base
+    box(d, x, y, z + 0.9, 3.6, 0.45, 1.1, _hexs(c, 0.9))     # respaldo
+    box(d, x, y + 0.45, z + 0.9, 0.4, 1.15, 0.55, _hexs(c, 0.95))       # brazo izq
+    box(d, x + 3.2, y + 0.45, z + 0.9, 0.4, 1.15, 0.55, _hexs(c, 0.95))  # brazo der
+    box(d, x + 0.45, y + 0.5, z + 0.9, 1.3, 1.0, 0.25, _hexs(c, 1.12))  # cojines
+    box(d, x + 1.85, y + 0.5, z + 0.9, 1.3, 1.0, 0.25, _hexs(c, 1.12))
+
+
+def bed(d, x, y, z=0, color="#FF8FA3"):
+    box(d, x, y, z, 2.6, 0.25, 1.9, "#8B5E3C")               # cabecera (atrás, se dibuja primero)
+    box(d, x, y + 0.25, z, 2.6, 3.95, 0.6, "#A67C52")         # base de madera
+    box(d, x, y + 0.25, z + 0.6, 2.6, 3.95, 0.45, "#FFFFFF")  # colchón
+    box(d, x + 0.15, y + 1.3, z + 1.05, 2.3, 2.9, 0.18, color)  # cobija
+    box(d, x + 0.35, y + 0.35, z + 1.05, 1.9, 0.8, 0.3, "#F3F6FA")  # almohada
+
+
+def shelf(d, x, y, z=0, color="#A67C52"):
+    box(d, x, y, z, 2.8, 1.0, 4.2, color, wood=True)
+    import random as _r
+
+    rnd = _r.Random(int(x * 10 + y))
+    for k, zz in enumerate((0.4, 1.7, 3.0)):  # libros
+        bx = x + 0.15
+        while bx < x + 2.5:
+            bw = rnd.uniform(0.14, 0.28)
+            col = rnd.choice(["#FF5A5F", "#2EC4B6", "#FFD60A", "#7C6CF2", "#4CB86A", "#F4F6F8"])
+            box(d, bx, y + 1.0, z + zz, bw, 0.12, rnd.uniform(0.7, 1.0), col)
+            bx += bw + 0.02
+
+
+def tv(d, x, y, z=0):
+    box(d, x, y, z, 3.4, 1.2, 1.1, "#5C4033")                # mueble
+    box(d, x + 0.4, y + 0.4, z + 1.1, 2.6, 0.18, 1.7, "#22252F")  # pantalla
+    a = [to_screen(x + 0.5, y + 0.58, z + 1.2), to_screen(x + 2.9, y + 0.58, z + 1.2),
+         to_screen(x + 2.9, y + 0.58, z + 2.7), to_screen(x + 0.5, y + 0.58, z + 2.7)]
+    d.polygon(a, fill=(70, 110, 170))
+
+
+def tub(d, x, y, z=0):
+    box(d, x, y, z, 2.2, 4.0, 1.4, "#F4F6F8", open_top=True, inner="#9ED8FF")
+    box(d, x + 0.9, y - 0.05, z + 1.4, 0.35, 0.35, 0.6, "#B8C4D6")  # grifo
+
+
+def stove(d, x, y, z=0):
+    box(d, x, y, z, 2.2, 2.2, 2.4, "#E8ECF1")
+    for bx, by in ((0.55, 0.55), (1.55, 0.55), (0.55, 1.55), (1.55, 1.55)):
+        cx, cy = to_screen(x + bx, y + by, z + 2.4)
+        d.ellipse([cx - 34, cy - 18, cx + 34, cy + 18], fill=(50, 52, 60), outline=OUT, width=4)
+    a = [to_screen(x + 2.2, y + 0.3, z + 1.6), to_screen(x + 2.2, y + 1.9, z + 1.6),
+         to_screen(x + 2.2, y + 1.9, z + 0.4), to_screen(x + 2.2, y + 0.3, z + 0.4)]
+    _poly(d, a, (40, 44, 56))  # puerta del horno
+
+
+def stairs(d, x, y, z=0, color="#C98B55", steps=6):
+    for k in range(steps):
+        box(d, x + k * 0.6, y, z, 0.6, 2.0, 0.5 * (k + 1), color, wood=False)
+
+
+def door(d, x, y, z=0, color="#A06A3C", pared="fondo"):
+    """Puerta sobre la pared del fondo (y=0) o la izquierda (x=0)."""
+    if pared == "izquierda":
+        pts = [to_screen(0.02, y, 0), to_screen(0.02, y + 2.2, 0), to_screen(0.02, y + 2.2, 4.4), to_screen(0.02, y, 4.4)]
+        k = to_screen(0.02, y + 1.8, 2.2)
+    else:
+        pts = [to_screen(x, 0.02, 0), to_screen(x + 2.2, 0.02, 0), to_screen(x + 2.2, 0.02, 4.4), to_screen(x, 0.02, 4.4)]
+        k = to_screen(x + 1.8, 0.02, 2.2)
+    _poly(d, pts, _hex(color))
+    d.ellipse([k[0] - 12, k[1] - 12, k[0] + 12, k[1] + 12], fill=(255, 214, 10), outline=OUT, width=4)
+
+
+def window(d, x, y, z=2.4, pared="fondo", noche=False):
+    sky = (40, 50, 110) if noche else (158, 216, 255)
+    if pared == "izquierda":
+        P = lambda a, b: to_screen(0.02, y + a, z + b)  # noqa: E731
+    else:
+        P = lambda a, b: to_screen(x + a, 0.02, z + b)  # noqa: E731
+    _poly(d, [P(0, 0), P(2.6, 0), P(2.6, 2.2), P(0, 2.2)], sky)
+    d.line([P(1.3, 0), P(1.3, 2.2)], fill=OUT, width=6)
+    d.line([P(0, 1.1), P(2.6, 1.1)], fill=OUT, width=6)
+    if not noche:
+        cx, cy = P(0.7, 1.6)
+        d.ellipse([cx - 40, cy - 22, cx + 40, cy + 22], fill=(255, 255, 255))
+
+
+def _hexs(c, f):
+    r, g, b = _shade(_hex(c), f)
+    return "#%02X%02X%02X" % (r, g, b)
+
+
+DRAW = {"lavadora": washer, "refri": fridge, "mesa": table, "sofa": sofa, "cama": bed, "librero": shelf, "tv": tv,
+        "tina": tub, "estufa": stove, "escalera": stairs}
+WALL = {"puerta": door, "ventana": window}
 
 
 def build_world(mundo: list[dict], cache_dir: Path, emoji_fn=None) -> tuple[Path, dict]:
     """Dibuja el mundo estático (cacheado). Devuelve (imagen, anclas por nombre)."""
-    key = hashlib.md5(json.dumps([mundo, "v2"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    key = hashlib.md5(json.dumps([mundo, "v3"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     out = Path(cache_dir) / f"iso_{key}.png"
     anchors = {}
     for o in mundo:
@@ -163,7 +256,8 @@ def build_world(mundo: list[dict], cache_dir: Path, emoji_fn=None) -> tuple[Path
         room(d, r.get("ancho", 14), r.get("fondo", 14), r.get("alto", 7), r.get("piso", "#DDE6EE"),
              r.get("pared", "#CFE0EE"))
     others = sorted([o for o in statics if o["tipo"] != "cuarto"],
-                    key=lambda o: (o.get("x", 0) + o.get("y", 0), o.get("z", 0)))
+                    key=lambda o: (0 if o["tipo"] in ("puerta", "ventana") else 1, o.get("x", 0) + o.get("y", 0),
+                                   o.get("z", 0)))
     for o in others:
         t = o["tipo"]
         if t == "caja":
@@ -172,7 +266,13 @@ def build_world(mundo: list[dict], cache_dir: Path, emoji_fn=None) -> tuple[Path
         elif t == "lampara":
             lamp(d, o["x"], o["y"], o.get("z", 3.5))
         elif t in DRAW:
-            DRAW[t](d, o["x"], o["y"], o.get("z", 0))
+            kw = {"color": o["color"]} if o.get("color") and t in ("sofa", "cama", "librero", "mesa", "escalera") else {}
+            DRAW[t](d, o["x"], o["y"], o.get("z", 0), **kw)
+        elif t in WALL:
+            kw = {"pared": o.get("pared", "fondo")}
+            if t == "ventana":
+                kw["noche"] = bool(o.get("noche"))
+            WALL[t](d, o.get("x", 2), o.get("y", 2), **({"z": o["z"]} if "z" in o else {}), **kw)
     img.save(out)
     return out, anchors
 

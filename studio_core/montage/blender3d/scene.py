@@ -127,6 +127,68 @@ def build(mundo):
             for lx, ly in ((x + 0.2, y + 0.2), (x + 2.55, y + 0.2), (x + 0.2, y + 1.55), (x + 2.55, y + 1.55)):
                 cube("leg", lx, ly, z, 0.25, 0.25, 2.2, _darken(col, 0.85), bevel=0.02)
             cube("tabletop", x, y, z + 2.2, 3.0, 2.0, 0.25, col, bevel=0.04)
+        elif t == "sofa":
+            c = o.get("color", "#2EC4B6")
+            cube("sofa_base", x, y, z, 3.6, 1.6, 0.9, c, bevel=0.06)
+            cube("sofa_back", x, y, z + 0.9, 3.6, 0.45, 1.1, _darken(c, 0.9), bevel=0.06)
+            cube("sofa_arm_l", x, y + 0.45, z + 0.9, 0.4, 1.15, 0.55, _darken(c, 0.95), bevel=0.06)
+            cube("sofa_arm_r", x + 3.2, y + 0.45, z + 0.9, 0.4, 1.15, 0.55, _darken(c, 0.95), bevel=0.06)
+            cube("cushion1", x + 0.45, y + 0.5, z + 0.9, 1.3, 1.0, 0.25, c, bevel=0.08)
+            cube("cushion2", x + 1.85, y + 0.5, z + 0.9, 1.3, 1.0, 0.25, c, bevel=0.08)
+        elif t == "cama":
+            cube("headboard", x, y, z, 2.6, 0.25, 1.9, "#8B5E3C", bevel=0.04)
+            cube("bed_base", x, y + 0.25, z, 2.6, 3.95, 0.6, "#A67C52", bevel=0.04)
+            cube("mattress", x, y + 0.25, z + 0.6, 2.6, 3.95, 0.45, "#FFFFFF", bevel=0.08)
+            cube("blanket", x + 0.15, y + 1.3, z + 1.05, 2.3, 2.9, 0.18, o.get("color", "#FF8FA3"), bevel=0.06)
+            cube("pillow", x + 0.35, y + 0.35, z + 1.05, 1.9, 0.8, 0.3, "#F3F6FA", bevel=0.12)
+        elif t == "librero":
+            c = o.get("color", "#A67C52")
+            cube("shelf_back", x, y, z, 2.8, 0.2, 4.2, c, bevel=0.02)
+            for k, zz in enumerate((0, 1.3, 2.6, 3.9)):
+                cube(f"shelf_{k}", x, y, z + zz, 2.8, 1.0, 0.15, c, bevel=0.02)
+            for sx in (x, x + 2.65):
+                cube("shelf_side", sx, y, z, 0.15, 1.0, 4.2, _darken(c, 0.9), bevel=0.02)
+            import random as _r
+
+            rnd = _r.Random(int(x * 10 + y))
+            for zz in (0.15, 1.45, 2.75):
+                bx = x + 0.2
+                while bx < x + 2.5:
+                    bw = rnd.uniform(0.14, 0.28)
+                    cube("book", bx, y + 0.3, z + zz, bw, 0.6, rnd.uniform(0.7, 1.0),
+                         rnd.choice(["#FF5A5F", "#2EC4B6", "#FFD60A", "#7C6CF2", "#4CB86A", "#F4F6F8"]), bevel=0.01)
+                    bx += bw + 0.02
+        elif t == "tv":
+            cube("tv_stand", x, y, z, 3.4, 1.2, 1.1, "#5C4033", bevel=0.04)
+            cube("tv_screen", x + 0.4, y + 0.4, z + 1.1, 2.6, 0.18, 1.7, "#22252F", bevel=0.03)
+            cube("tv_glass", x + 0.5, y + 0.58, z + 1.2, 2.4, 0.01, 1.5, "#4670AA", bevel=0)
+        elif t == "tina":
+            th = 0.2
+            cube("tub_floor", x, y, z, 2.2, 4.0, 0.3, "#F4F6F8", bevel=0.05)
+            cube("tub_water", x + th, y + th, z + 0.3, 2.2 - 2 * th, 4.0 - 2 * th, 0.8, "#9ED8FF", bevel=0)
+            for nm, a in (("tw1", (x, y, z, 2.2, th, 1.4)), ("tw2", (x, y + 4.0 - th, z, 2.2, th, 1.4)),
+                          ("tw3", (x, y, z, th, 4.0, 1.4)), ("tw4", (x + 2.2 - th, y, z, th, 4.0, 1.4))):
+                cube(nm, *a, "#F4F6F8", bevel=0.05)
+        elif t == "estufa":
+            cube("stove", x, y, z, 2.2, 2.2, 2.4, "#E8ECF1", bevel=0.06)
+            for bx, by in ((0.55, 0.55), (1.55, 0.55), (0.55, 1.55), (1.55, 1.55)):
+                cylinder("burner", x + bx, y + by, z + 2.4, 0.32, 0.05, "#32343C")
+            cube("oven_door", x + 2.2, y + 0.3, z + 0.4, 0.04, 1.6, 1.2, "#282C38", bevel=0)
+        elif t == "escalera":
+            for k in range(6):
+                cube(f"step{k}", x + k * 0.6, y, z, 0.6, 2.0, 0.5 * (k + 1), o.get("color", "#C98B55"), bevel=0.02)
+        elif t == "puerta":
+            if o.get("pared") == "izquierda":
+                cube("door", 0, o.get("y", 2), 0, 0.08, 2.2, 4.4, "#A06A3C", bevel=0.02)
+            else:
+                cube("door", o.get("x", 2), 0, 0, 2.2, 0.08, 4.4, "#A06A3C", bevel=0.02)
+        elif t == "ventana":
+            zz = o.get("z", 2.4)
+            sky = "#28326E" if o.get("noche") else "#9ED8FF"
+            if o.get("pared") == "izquierda":
+                cube("window", 0, o.get("y", 2), zz, 0.06, 2.6, 2.2, sky, bevel=0)
+            else:
+                cube("window", o.get("x", 2), 0, zz, 2.6, 0.06, 2.2, sky, bevel=0)
         elif t == "lampara":
             zz = o.get("z", 4)
             cylinder("cord", x, y, zz, 0.03, 7 - zz, "#2A2438", verts=8)
@@ -169,7 +231,7 @@ def setup_camera(scene, beats, anchors, fps):
         tx, ty, tz = cam_target((b.get("camara") or {}).get("ver"), anchors)
         zoom = float((b.get("camara") or {}).get("zoom", 0.8))
         pos = Vector((tx * U, ty * U, tz * U))
-        scale = 9.0 / max(zoom, 0.2)  # ortho: más zoom = encuadre más chico
+        scale = 6.0 / max(zoom, 0.2)  # ortho: más zoom = encuadre más chico (calibrado con el 2.5D)
         for f, (p, s) in ((int(b["t0"] * fps) + 1, (prev or (pos, scale * 1.15))),
                           (int(b["t0"] * fps) + int(0.9 * fps) + 1, (pos, scale)),
                           (int(b["t1"] * fps), (pos, scale * 0.97))):
