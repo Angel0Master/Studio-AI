@@ -25,7 +25,7 @@ REGLAS = [
 ]
 OCULTO = r"\b(under|hidden|tunnels?|beneath|can'?t (even )?see|buried)\b"
 PRESA = r"\b(mouse|mice|rats?|rodents?|prey)\b"
-SFX = {"ventisca": "viento", "nevada": "viento", "chillido": "chillido", "lluvia": "lluvia", "icono": "pop", "velocidad": "whoosh", "magnetico": "ding",
+SFX = {"ventisca": "viento", "nevada": "viento", "chillido": "raton", "lluvia": "lluvia", "icono": "pop", "velocidad": "whoosh", "magnetico": "ding",
        "ondas": "tick", "xray": "ding"}
 
 
@@ -71,8 +71,9 @@ def ilustrar(lines: list[dict], starts: list[float], ends: list[float], words, s
             tw = _word_time(words, s0, s1, PRESA) or (t0 + 0.3)
             if re.search(OCULTO, text, re.I):
                 fx.append({"tipo": "xray", "emoji": "🐭", "t": tw, "dur": max(1.0, t1 - tw)})
-            for k in range(3):  # chillidos de ratón durante la frase
-                sfx.append(("chillido", tw + 0.4 + k * 0.9, 0.3))
+            if "sin_fx" in ln.get("iso", {}) or re.search(OCULTO, text, re.I):  # solo cuando se ven los ratones
+                for k in range(2):  # dos chillidos cortos
+                    sfx.append(("raton", tw + 0.5 + k * 1.3, 0.1))
         quitar = set(ln.get("iso", {}).get("sin_fx") or [])  # efectos automáticos que el guion no quiere
         fx = [ef for ef in fx if ef["tipo"] not in quitar]
         for ef in (ln.get("iso", {}).get("fx") or []):  # los que pide el guion a mano

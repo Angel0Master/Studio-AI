@@ -118,7 +118,7 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
     kept, last = [], {}
     for sx in sorted(mix.sfx, key=lambda x: x.at):
         key = Path(sx.path).name
-        if any(k in key for k in ("tick", "crunch", "chillido", "viento", "lluvia")) or sx.at - last.get(key, -99) >= 5.0:
+        if any(k in key for k in ("tick", "crunch", "raton", "viento", "lluvia")) or sx.at - last.get(key, -99) >= 5.0:
             kept.append(sx)
             last[key] = sx.at
     for s in kept:

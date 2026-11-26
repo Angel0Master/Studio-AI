@@ -420,7 +420,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                 if amb:
                     sfx_events.append(Sfx(amb, t_, aud["sfx_db"] - 1))
                 elif name in sfx and name != "pop":
-                    sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - (9 if name in ("crunch", "chillido") else 5)))
+                    sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - (9 if name == "crunch" else 14 if name == "raton" else 5)))
                 elif name == "pop":
                     sfx_events.append(Sfx(sfx["pop"], t_ + 0.05, aud["sfx_db"] - 6))
         video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,

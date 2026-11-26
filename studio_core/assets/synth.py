@@ -114,18 +114,17 @@ def crunch(d=0.14):
     return x * np.exp(-t / 0.045) * np.clip(t / 0.004, 0, 1)
 
 
-def chillido(d=0.22):
-    """Chillido de ratón: dos pitidos agudos que suben."""
+def chillido(d=0.07):
+    """Chillido de ratón: un "squeak" muy corto y agudo (no un tono largo que suene a voz)."""
     n = int(SR * d)
     t = np.arange(n) / SR
-    f = 3200 + 1800 * (t / d) + 300 * np.sin(2 * np.pi * 38 * t)
+    f = 5200 + 1500 * (t / d)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    env = np.sin(np.pi * np.clip(t / d, 0, 1)) * (0.6 + 0.4 * (np.sin(2 * np.pi * 9 * t) > 0))
-    return np.sin(ph) * env
+    return np.sin(ph) * np.sin(np.pi * np.clip(t / d, 0, 1)) ** 2
 
 
 SFX = {"whoosh": whoosh, "pop": pop, "tick": tick, "ding": ding, "buzz": buzz, "riser": riser, "impact": impact,
-       "crunch": crunch, "chillido": chillido}
+       "crunch": crunch, "raton": chillido}
 
 
 def ensure_sfx_pack(sfx_dir: str | Path, music_dir: str | Path | None = None, log=None) -> dict[str, Path]:
@@ -168,10 +167,9 @@ def viento(d=4.0):
     rng = np.random.default_rng(7)
     t = np.arange(n) / SR
     gust = 0.55 + 0.45 * np.sin(2 * np.pi * 0.35 * t + 1.3) * np.sin(2 * np.pi * 0.13 * t)
-    x = _lowpass(rng.standard_normal(n), 0.004 + 0.03 * gust)
-    whistle = 0.25 * np.sin(2 * np.pi * (520 + 140 * gust) * t) * gust ** 3  # silbido suave en las ráfagas
+    x = _lowpass(rng.standard_normal(n), 0.004 + 0.03 * gust)  # solo ruido: sin tonos (un tono suena a voz)
     fade = np.clip(t / 0.6, 0, 1) * np.clip((d - t) / 0.8, 0, 1)
-    return (x / (np.max(np.abs(x)) or 1) * gust + whistle * 0.15) * fade
+    return x / (np.max(np.abs(x)) or 1) * gust * fade
 
 
 def lluvia(d=4.0):
@@ -194,7 +192,7 @@ def ambience(kind: str, dur: float, sfx_dir: str | Path) -> Path | None:
     if not fn:
         return None
     d = round(max(1.0, min(12.0, dur)), 1)
-    p = Path(sfx_dir) / f"gen_{kind}_{d:.1f}.wav"
+    p = Path(sfx_dir) / f"gen_{kind}_v2_{d:.1f}.wav"  # v2: viento sin tonos
     if not p.exists():
         Path(sfx_dir).mkdir(parents=True, exist_ok=True)
         _save(p, fn(d))
