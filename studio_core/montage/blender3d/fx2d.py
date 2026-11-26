@@ -303,3 +303,35 @@ def puff(img, xy, t, size):
         rad = size * (0.03 + 0.05 * r.random()) * (1 - t * 0.6)
         d.ellipse((x - rad, y - rad, x + rad, y + rad), fill=(255, 255, 255, int(235 * (1 - t / 0.8))))
     img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(1.0)))
+
+
+def bokeh(img, t, n=7, seed=21):
+    """Copos grandes y desenfocados muy cerca de la cámara: dan profundidad y movimiento al cuadro."""
+    w, h = img.size
+    r = random.Random(seed)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for i in range(n):
+        x0, sp, sz, ph = r.random(), 0.05 + r.random() * 0.06, w * (0.025 + r.random() * 0.04), r.random()
+        y = ((ph + t * sp) % 1.2 - 0.1) * h
+        x = (x0 + 0.03 * math.sin(t * 0.8 + i)) * w
+        d.ellipse((x - sz, y - sz, x + sz, y + sz), fill=(255, 255, 255, 70))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(w * 0.012)))
+
+
+def sparkles(img, t, n=26, seed=5):
+    """Destellos que titilan sobre la nieve (mitad de abajo del cuadro)."""
+    w, h = img.size
+    r = random.Random(seed)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for i in range(n):
+        x, y = r.random() * w, h * (0.55 + 0.4 * r.random())
+        k = max(0.0, math.sin(t * (2.5 + r.random() * 3) + r.random() * 6.28)) ** 6
+        if k < 0.05:
+            continue
+        L = w * 0.012 * k
+        a = int(255 * k)
+        d.line((x - L, y, x + L, y), fill=(255, 255, 255, a), width=2)
+        d.line((x, y - L, x, y + L), fill=(255, 255, 255, a), width=2)
+    img.alpha_composite(layer)

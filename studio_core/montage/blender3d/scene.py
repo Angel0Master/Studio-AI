@@ -568,7 +568,7 @@ def setup_camera(scene, beats, anchors, fps, rutas=None):
 # ------------------------------------------------------------------ animales profesionales (con esqueleto)
 # Acciones del guion -> animaciones del modelo (Quaternius). Se buscan por prefijo, sin importar mayúsculas.
 ACCIONES = {
-    "idle": ["Idle_"], "quieto": ["Idle_"], "caminar": ["Walk"], "correr": ["Gallop_"], "galopar": ["Gallop_"],
+    "idle": ["Idle_A", "Idle_"], "idle2": ["Idle_2_A", "Idle_2"], "quieto": ["Idle_"], "caminar": ["Walk"], "correr": ["Gallop_"], "galopar": ["Gallop_"],
     "saltar": ["Gallop_Jump", "Jump_ToIdle", "Jump_toIdle"], "comer": ["Eating"], "atacar": ["Attack"],
     "sorpresa": ["Idle_HitReact1"], "asustarse": ["Idle_HitReact2", "Idle_HitReact1"],
     "mirar": ["Idle_2_HeadLow", "Idle_Headlow"], "olfatear": ["Idle_2_HeadLow", "Idle_Headlow"],
@@ -677,6 +677,18 @@ def build_rigged(spec, fps, glb):
     if cur < total:
         last = timeline[-1][2] if timeline and timeline[-1][2] in HOLD_END else "idle"
         timeline.append((cur, total + 1, last))
+    vari = ["idle", "olfatear", "idle2", "escuchar"]  # quieto mucho rato = aburrido: alternar gestos
+    nt, k = [], 0
+    for t0, t1, key in timeline:
+        if key == "idle" and t1 - t0 > 2.4:
+            tt = t0
+            while tt < t1 - 0.3:
+                te = min(t1, tt + 1.8 + (k % 2) * 0.7)
+                nt.append((tt, te, vari[k % len(vari)]))
+                tt, k = te, k + 1
+        else:
+            nt.append((t0, t1, key))
+    timeline = nt
 
     tam = float(spec.get("tam", 3.0))
     for a in spec.get("acciones", []):  # salto de verdad: arco hacia arriba y hacia adelante
@@ -780,7 +792,7 @@ def _personalidad(arm, spec, fps, timeline):
         moving = key in ("caminar", "correr")
         # cola: meneo continuo (más rápido y amplio si está contento)
         for i, n in enumerate(tails):
-            amp = (0.32 if happy else 0.16) * (1 + i * 0.25)
+            amp = (0.42 if happy else 0.26) * (1 + i * 0.25)
             ang = amp * _m.sin(t * (9.0 if happy else 4.2) - i * 0.6)
             pbs[n].rotation_quaternion = Quaternion((0, 0, 1), ang)
             pbs[n].keyframe_insert("rotation_quaternion", frame=f, group="personalidad")
@@ -790,7 +802,7 @@ def _personalidad(arm, spec, fps, timeline):
             k = min(1.0, (t - s0) / 0.35, (s1 - t) / 0.35)
             tilt = 0.65 * max(0.0, k) * (1 if R.random() > -1 else -1)
         elif key == "idle":
-            yaw = 0.28 * _m.sin(t * 0.9 + 1.3) * (0.5 + 0.5 * _m.sin(t * 0.37))
+            yaw = 0.42 * _m.sin(t * 0.9 + 1.3) * (0.5 + 0.5 * _m.sin(t * 0.37))
         pbs["Head"].rotation_quaternion = Quaternion((0, 1, 0), tilt) @ Quaternion((0, 0, 1), yaw)
         pbs["Head"].keyframe_insert("rotation_quaternion", frame=f, group="personalidad")
         # orejas: tirón rápido de vez en cuando (y ambas atentas al escuchar)
@@ -838,9 +850,9 @@ def _vida(o, E, R, size):
     for g in range(int(o.get("parvadas", 2))):  # parvadas de pájaros en V, aleteando
         lead = bpy.data.objects.new(f"parvada{g}", None)
         sc.collection.objects.link(lead)
-        z = (14 + R.random() * 6) * U
+        z = (7 + R.random() * 4) * U  # bajitos: que se vean en los planos
         ang0 = R.random() * 6.28
-        rad = size * (0.25 + R.random() * 0.15)
+        rad = size * (0.12 + R.random() * 0.1)
         speed = 0.05 + R.random() * 0.03
         for f in range(1, fend + 2, max(1, fps // 2)):
             a = ang0 + speed * f / fps * (1 if g % 2 == 0 else -1)
@@ -881,6 +893,18 @@ def _vida(o, E, R, size):
         cl.keyframe_insert("location", frame=fend)
 
 
+TERRAIN = {"size": None}
+
+
+def terrain_h(x, y):
+    """Altura aproximada del terreno en (x, y) (unidades del mundo): colinas en las orillas."""
+    size = TERRAIN["size"]
+    if not size:
+        return 0.0
+    d = math.hypot(x, y) / (size / 2)
+    return 0.2 + max(0, d - 0.45) ** 2 * 6
+
+
 def build_escenario(o):
     """Terreno ondulado low-poly con árboles, rocas y colores con contraste. Centro libre para la acción."""
     import random
@@ -891,6 +915,7 @@ def build_escenario(o):
     E.update({k: v for k, v in o.items() if k in E})
     R = random.Random(int(o.get("semilla", 7)))
     size = float(o.get("tam", 60))
+    TERRAIN["size"] = size
     # suelo: rejilla con ondulaciones suaves (facetado)
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=28, y_segments=28, size=size * U / 2)
@@ -907,7 +932,7 @@ def build_escenario(o):
     for i, p in enumerate(ground.data.polygons):
         p.material_index = 1 if R.random() < 0.25 else 0
     # árboles (pinos de 3 conos) y rocas, fuera del claro central
-    n_trees = int(o.get("arboles", 10 if E.get("pocos_arboles") else 34))
+    n_trees = int(o.get("arboles", 10 if E.get("pocos_arboles") else min(120, 34 * (size / 60) ** 2)))  # densidad pareja
     clear = float(o.get("claro", 20))  # claro grande: la cámara nunca queda detrás de un árbol
     placed = 0
     while placed < n_trees:
@@ -937,7 +962,7 @@ def build_escenario(o):
             c.matrix_parent_inverse = Matrix.Identity(4)
             c.location = loc - base.location
         ph = R.random() * 6.28
-        for axis, amp, sp in ((0, 0.035, 23.0), (1, 0.02, 31.0)):  # vaivén suave (expresión simple: sin Python)
+        for axis, amp, sp in ((0, 0.06, 19.0), (1, 0.035, 27.0)):  # vaivén suave (expresión simple: sin Python)
             fc = base.driver_add("rotation_euler", axis)
             fc.driver.type = "SCRIPTED"
             fc.driver.expression = f"sin(frame/{sp + R.random() * 6:.1f}+{ph:.2f})*{amp}"
@@ -991,8 +1016,8 @@ def build_escenario(o):
 
 # ------------------------------------------------------------------ cámara de cine (perspectiva, cortes por frase)
 PLANOS = {  # distancia (en "largos de animal"), altura en grados, lente mm, f-stop
-    "general": (2.3, 20, 35, 8.0), "medio": (2.0, 12, 50, 4.0), "primer": (1.7, 6, 85, 2.2),
-    "contrapicado": (1.6, -4, 28, 3.2), "picado": (2.6, 55, 40, 5.6), "detalle": (1.2, 4, 100, 1.8),
+    "general": (2.3, 20, 35, 11.0), "medio": (2.0, 12, 50, 5.6), "primer": (1.7, 7, 85, 4.0),
+    "contrapicado": (1.6, -4, 28, 5.6), "picado": (2.6, 40, 40, 8.0), "detalle": (1.2, 5, 100, 3.2),
 }
 AUTO_PLANOS = ["general", "primer", "medio", "contrapicado", "primer", "medio", "picado"]
 
@@ -1058,6 +1083,9 @@ def setup_camera_cine(scene, beats, anchors, fps, rutas, tams, face_of=None):
             # la cámara se pone del lado hacia donde mira el animal (se le ve la cara)
             target.location = p
             cam.location = p + off + Vector((0, 0, 0.6 * U if elev < 0 else 0))
+            gz = terrain_h(cam.location.x / U, cam.location.y / U) * U + 0.7 * U  # nunca bajo el suelo
+            if cam.location.z < gz:
+                cam.location.z = gz
             target.keyframe_insert("location", frame=f)
             cam.keyframe_insert("location", frame=f)
         cam_data.lens = lens

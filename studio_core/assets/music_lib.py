@@ -53,6 +53,40 @@ def _search(q: str) -> list[dict]:
     return out
 
 
+def has_voice(path: str | Path, logger=None) -> bool:
+    """¿La canción tiene voz (canto o alguien hablando, en cualquier idioma)? Escucha 3 trozos con
+    faster-whisper; si reconoce palabras con confianza, se descarta."""
+    try:
+        import numpy as np
+        from faster_whisper import WhisperModel
+
+        from ..subtitles.align import load_16k
+
+        global _VAD
+        try:
+            _VAD
+        except NameError:
+            _VAD = WhisperModel("base", device="cpu", compute_type="int8")
+        a = load_16k(path)
+        n = len(a)
+        words = 0
+        for k in (0.15, 0.45, 0.75):  # inicio, medio y final (20 s cada uno)
+            seg = a[int(n * k): int(n * k) + 16000 * 20]
+            if len(seg) < 16000 * 3:
+                continue
+            segs, _ = _VAD.transcribe(np.ascontiguousarray(seg), vad_filter=True)
+            for sg in segs:
+                if sg.no_speech_prob < 0.5 and len(sg.text.strip()) > 3:
+                    words += len(sg.text.split())
+        if words >= 4 and logger:
+            logger.info("Canción descartada (tiene voz): %s", Path(path).name)
+        return words >= 4
+    except Exception as e:  # noqa: BLE001
+        if logger:
+            logger.warning("No pude revisar si la canción tiene voz: %s", e)
+        return False
+
+
 def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=None, logger=None) -> Track | None:
     cache_dir, used_file = Path(cache_dir), Path(used_file)
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -85,6 +119,10 @@ def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=No
                 dest.unlink(missing_ok=True)
                 time.sleep(1)
                 continue
+        if has_voice(dest, logger):  # canciones con voz/canto/habla: no sirven de fondo (tapan la narración)
+            used.setdefault(mood, []).append(c["id"])
+            dest.unlink(missing_ok=True)
+            continue
         t = Track(dest, c.get("title", ""), c.get("creator", ""), c.get("license", "by"),
                   c.get("foreign_landing_url") or c["url"])
         used.setdefault(mood, []).append(c["id"])

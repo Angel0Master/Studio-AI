@@ -7,16 +7,16 @@
   {
    "tipo": "escenario",
    "estilo": "nieve",
-   "tam": 90,
+   "tam": 140,
    "claro": 27,
    "fauna": [
     {
      "especie": "venado",
      "n": 2,
-     "radio": 21
+     "radio": 11
     }
    ],
-   "parvadas": 2,
+   "parvadas": 3,
    "nubes": 6
   },
   {
@@ -39,8 +39,8 @@
   {
    "tipo": "corte_nieve",
    "nombre": "tunel",
-   "x": 16,
-   "y": -16,
+   "x": 40,
+   "y": -36,
    "ancho": 8,
    "alto": 3.6,
    "ratones": 2
@@ -49,8 +49,8 @@
    "tipo": "animal",
    "especie": "zorro",
    "nombre": "f2",
-   "x": -19,
-   "y": 12,
+   "x": -41,
+   "y": 32,
    "tam": 3,
    "rumbo": 45
   },
@@ -58,8 +58,8 @@
    "tipo": "animal",
    "especie": "zorro",
    "nombre": "f3",
-   "x": -16,
-   "y": 10,
+   "x": -38,
+   "y": 30,
    "tam": 3,
    "rumbo": 225
   },
@@ -67,8 +67,8 @@
    "tipo": "animal",
    "especie": "zorro",
    "nombre": "f4",
-   "x": -13,
-   "y": 12,
+   "x": -35,
+   "y": 32,
    "tam": 3,
    "rumbo": 45
   }
@@ -100,8 +100,8 @@
    "iso": {
     "camara": {
      "ver": [
-      16,
-      -16,
+      40,
+      -36,
       1.8
      ],
      "azimut": -90,
@@ -118,8 +118,8 @@
       "texto": "Mouse tunnel",
       "sub": "under the snow",
       "en": [
-       16,
-       -16,
+       40,
+       -36,
        3.6
       ],
       "alto": 0.6
@@ -178,8 +178,8 @@
    "iso": {
     "camara": {
      "ver": [
-      -16,
-      11,
+      -38,
+      31,
       1.0
      ],
      "azimut": -90,
@@ -225,8 +225,8 @@
       "texto": "73% vs 18%",
       "sub": "north-east vs south-west",
       "en": [
-       -16,
-       11,
+       -38,
+       31,
        0
       ],
       "alto": 8

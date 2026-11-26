@@ -227,6 +227,9 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
     for tl in b.get("_aterrizajes", []):  # nieve que salpica al aterrizar (desde las patas)
         if 0 <= t - tl < 0.8:
             fx2d.puff(img, feet, t - tl, size * 1.6)
+    if ambient == "nieve":  # vida: destellos en la nieve y copos grandes frente a la cámara
+        fx2d.sparkles(img, t)
+        fx2d.bokeh(img, t)
     if ambient == "nieve" and animal and S(f"an_{animal}"):  # vaho al respirar en el frío
         hb = S(f"an_{animal}")
         bb = S(f"ab_{animal}") or hb
