@@ -331,8 +331,18 @@ def draw_label(img, xy, text, sub=None, appear=1.0):
     d = ImageDraw.Draw(img)
     s = max(0.2, appear)
     f1, f2 = _font(int(118 * s)), _font(int(64 * s))
+    W = img.size[0] * 0.9  # que nunca se salga: si no cabe, se achica
+    k = min(1.0, W / max(1, d.textlength(text, font=f1)), W / max(1, d.textlength(sub or "", font=f2) or 1))
+    if k < 1:
+        s *= k
+        f1, f2 = _font(int(118 * s)), _font(int(64 * s))
     x, y = xy
+    x = min(max(x, img.size[0] / 2 - (img.size[0] - W) * 4), img.size[0] / 2 + (img.size[0] - W) * 4)
     tw = d.textlength(text, font=f1)
+    x = min(max(x, tw / 2 + img.size[0] * 0.05), img.size[0] * 0.95 - tw / 2)
+    if sub:
+        sw0 = d.textlength(sub, font=f2)
+        x = min(max(x, sw0 / 2 + img.size[0] * 0.05), img.size[0] * 0.95 - sw0 / 2)
     d.text((x - tw / 2, y - 120 * s), text, font=f1, fill=(255, 214, 10), stroke_width=int(10 * s),
            stroke_fill=OUT)
     if sub:
