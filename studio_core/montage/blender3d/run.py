@@ -57,8 +57,9 @@ def resolve_animals(mundo: list[dict], beats: list[dict], speed: float = 2.6) ->
     for b in beats:  # "mostrar": ["rosa"] -> el objeto aparece (con rebote) cuando empieza esa frase
         for nm in b.get("mostrar", []) or []:
             for o in mundo:
-                if o.get("nombre") == nm and "aparece" not in o:
-                    o["aparece"] = b["t0"] + 0.15
+                if o.get("nombre") == nm:
+                    o.setdefault("aparece", b["t0"] + 0.15)
+                    o["desaparece"] = b["t1"]  # la última frase que lo muestra
     byname = {o.get("nombre"): o for o in mundo if o.get("tipo") == "animal" and o.get("nombre")}
     for o in byname.values():
         if not o.get("ruta"):

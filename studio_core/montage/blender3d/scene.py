@@ -1154,12 +1154,6 @@ def build_corte_nieve(o, fps):
     tz = float(o.get("tunel_z", 1.1))
     # túnel: franja oscura con extremos redondeados (como una cueva alargada vista de lado)
     cube("tunel", x0 - W * 0.42, y0 - 0.07, tz - 0.62, W * 0.84, 0.03, 1.24, "#7E9DBF", bevel=0)
-    for sx in (-1, 1):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.62 * U, depth=0.03 * U,
-                                            location=((x0 + sx * W * 0.42) * U, (y0 - 0.055) * U, tz * U),
-                                            rotation=(math.pi / 2, 0, 0))
-        bpy.context.active_object.name = "tunel_punta"
-        bpy.context.active_object.data.materials.append(toon("#7E9DBF"))
     total = bpy.context.scene.frame_end / fps
     for k in range(int(o.get("ratones", 2))):  # ratones que corren de un lado al otro del túnel
         ruta, t, side = [], 0.0, 1 if k % 2 == 0 else -1
@@ -1240,6 +1234,12 @@ def build_rosa(o, fps):
         root.keyframe_insert("rotation_euler", frame=max(1, f))
         root.rotation_euler = (0, 0, 0)
         root.keyframe_insert("rotation_euler", frame=f + int(0.5 * fps))
+    t_off = o.get("desaparece")
+    if t_off is not None:  # se va al terminar su frase (si no, estorba en los planos siguientes)
+        f = int(float(t_off) * fps) + 1
+        for ff, sc in ((f, 1.0), (f + int(0.3 * fps), 0.001)):
+            root.scale = (sc, sc, sc)
+            root.keyframe_insert("scale", frame=ff)
 
 
 def main():
