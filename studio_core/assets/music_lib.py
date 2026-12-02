@@ -19,8 +19,9 @@ import requests
 API = "https://api.openverse.org/v1/audio/"
 UA = "StudioMusicFetcher/0.1 (automated, low-volume)"
 MOODS = {
-    "upbeat": ["upbeat instrumental", "energetic instrumental", "happy instrumental", "electronic instrumental",
-               "corporate upbeat", "funk instrumental"],
+    # fondo para narración: suave y limpio (nada de funk/electrónica chillona que pelea con la voz)
+    "upbeat": ["light positive background", "documentary background music", "soft piano background",
+               "acoustic background instrumental", "inspiring ambient instrumental"],
     "mystery": ["mystery instrumental", "cinematic instrumental", "suspense", "dark ambient", "epic cinematic"],
     "chill": ["piano instrumental", "acoustic instrumental", "calm instrumental", "lofi chill"],
 }
@@ -125,6 +126,8 @@ def get_track(mood: str, cache_dir: str | Path, used_file: str | Path, log_fn=No
             continue
         t = Track(dest, c.get("title", ""), c.get("creator", ""), c.get("license", "by"),
                   c.get("foreign_landing_url") or c["url"])
+        # crédito junto al archivo: así se puede reusar la canción sin internet (CC BY exige crédito)
+        dest.with_suffix(".json").write_text(json.dumps(t.__dict__ | {"path": dest.name, "mood": mood}), encoding="utf-8")
         used.setdefault(mood, []).append(c["id"])
         used[mood] = used[mood][-60:]  # rota entre las últimas 60
         used_file.write_text(json.dumps(used, indent=1), encoding="utf-8")
@@ -173,7 +176,7 @@ def _remember(project, name: str) -> None:
 def pick_music(project, formato: str, log_asset_fn=None, logger=None, script: dict | None = None) -> tuple[Path, str | None]:
     """Elige la música: tu música del ambiente correcto (assets/musica/<ambiente>/) > tu música suelta >
     biblioteca libre (Openverse) > música generada. Sin repetir las últimas. Devuelve (ruta, crédito o None)."""
-    from .music_gen import MOOD_BY_FORMAT, ensure_tracks
+    from .music_gen import MOOD_BY_FORMAT
 
     for m in AMBIENTES:  # carpetas listas para que pongas tus canciones
         (project.music_dir / m).mkdir(parents=True, exist_ok=True)
@@ -204,4 +207,15 @@ def pick_music(project, formato: str, log_asset_fn=None, logger=None, script: di
                   log_fn=_log, logger=logger)
     if t:
         return t.path, t.credit()
-    return ensure_tracks(project.music_dir)[mood], None
+    # sin internet / límite de Openverse: reusar una canción libre ya bajada (con su crédito guardado)
+    cache = project.root / "assets" / "musica_libre"
+    cached = [json.loads(j.read_text(encoding="utf-8")) for j in sorted(cache.glob("*.json"))]
+    cached = [c for c in cached if (cache / c["path"]).exists()]
+    if cached:
+        c = random.choice([c for c in cached if c.get("mood") == mood] or cached)
+        t = Track(cache / c["path"], c["title"], c["artist"], c["license"], c["url"])
+        return t.path, t.credit()
+    # la música sintetizada sonaba fea: mejor sin música que con ella
+    if logger:
+        logger.warning("SIN MÚSICA: no hay canciones tuyas ni libres. Pon .mp3 en assets/musica/<ambiente>/")
+    return None, None

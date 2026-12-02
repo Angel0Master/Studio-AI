@@ -587,12 +587,12 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     ass = builder.write(tmp / "subs.ass")
 
     # 5) Audio + render final
-    audio = mix_audio(AudioMix(nar.wav, total, music, aud["musica_db"], aud["voz_db"], sfx_events), tmp / "mix.wav")
+    audio = mix_audio(AudioMix(nar.wav, total, music, float(aud.get("musica_bajo_voz", 20)), aud["voz_db"], sfx_events), tmp / "mix.wav")
     say("Render final…")
     final = compose(video, audio, ass, project.fonts_dir, work / f"{vid_id}.mp4", total, v["fps"])
     meta = {
         "id": vid_id, "archivo": str(final), "duracion": round(total, 2), "escenas": len(scenes),
-        "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
+        "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name if music else None,
         "hook": hook, "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
         "tomas": [Path(sc.bg).name if sc and sc.bg else "animado" for sc in scenes],
         "cortes": [round(c, 3) for c in cortes], "cta_pantalla": cta_txt,

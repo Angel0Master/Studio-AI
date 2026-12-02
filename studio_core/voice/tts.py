@@ -135,11 +135,14 @@ def reference_voice(voice: str, cache_dir: str | Path) -> Path:
     voz de Kokoro (p. ej. am_echo), genera ~10 s de muestra una sola vez y la guarda."""
     if str(voice).lower().endswith((".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac", ".opus")):
         src = Path(voice)
-        ref = Path(cache_dir) / f"ref_{src.stem}.wav"
+        ref = Path(cache_dir) / f"ref2_{src.stem}.wav"
         if not ref.exists():  # grabación propia: mono 24 kHz, sin silencios, máx. 20 s, volumen normalizado
             ref.parent.mkdir(parents=True, exist_ok=True)
+            # limpiar antes de clonar (el clon copia el timbre): celular muy cerca = graves de más y voz opaca
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-af",
-                            "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=70,loudnorm=I=-18",
+                            "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=100,afftdn=nf=-30,"
+                            "equalizer=f=250:t=q:w=1:g=-5,equalizer=f=3500:t=q:w=1.2:g=5,"
+                            "equalizer=f=7000:t=q:w=1.5:g=2,loudnorm=I=-18",
                             "-ac", "1", "-ar", str(SR), "-t", "20", str(ref)], check=True)
         return ref
     ref = Path(cache_dir) / f"ref_{voice}.wav"
@@ -316,7 +319,7 @@ def _cache_paths(lines, engine, voice, speed, gap, opts):
     if not opts.get("ref_dir"):
         return None
     key = hashlib.md5(json.dumps([lines, engine, voice, speed, gap, opts.get("energias"), opts.get("cfg"),
-                                  opts.get("exageracion"), opts.get("voces"), "v3-pausas"], sort_keys=True).encode()).hexdigest()[:16]
+                                  opts.get("exageracion"), opts.get("voces"), "v4-ref-limpia"], sort_keys=True).encode()).hexdigest()[:16]
     d = Path(opts["ref_dir"]) / "cache"
     return d / f"{key}.wav", d / f"{key}.json"
 

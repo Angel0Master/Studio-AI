@@ -107,7 +107,7 @@ def _add_question_layers(builder, project: Project, tpl: dict, q: dict, qi: int,
     ev = builder.events
 
     builder.add_text(f"QUESTION {qi + 1}/{n}", t_q, t_end, "Badge", 0.5, 0.145, layer=16)  # dentro de la zona segura (250 px)
-    rows = _rows(q["pregunta"], 17)
+    rows = _rows(q["pregunta"], 19)  # Anton 96: 19-20 letras ≈ 840 px (ancho útil con márgenes de 120)
     # entre la etiqueta (0.145) y la cuenta regresiva (0.345): si son muchas filas, se encogen
     step = min(0.06, (0.288 - 0.168) / len(rows))
     sc = int(100 * step / 0.06)
@@ -225,7 +225,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                        log_fn=_log_stock, logger=logger)
     emoji_dir = project.root / "assets" / "emoji"
     trans = itertools.cycle(tpl.get("transiciones", ["whip", "flash"]))
-    dim = float(tpl.get("oscurecer_fondo", 0.35))
+    dim = float(tpl.get("oscurecer_fondo", 0.2))  # más oscuro = se ve turbio
     scenes, credits, sfx_events, ticks = [], [], [], []
     span = dict(enumerate(nar.spans))
     ends = [nar.spans[i + 1][0] if i + 1 < len(lines) else total for i in range(len(lines))]
@@ -269,9 +269,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
         else:  # gancho / cierre: su propio fondo (no el de la primera pregunta)
             q0 = quiz["questions"][0]  # gancho: otra imagen del tema de la 1.ª pregunta (adelanta lo que viene)
             topic = "golden trophy" if ln["kind"] == "outro" else q0.get("broll", q0["categoria"])
-            sticker = emoji_png("🏆" if ln["kind"] == "outro" else "🧠", emoji_dir, _log)
-            add(s, e, fondo(topic, 900 + i), "cut" if i == 0 else next(trans), sticker=str(sticker) if sticker else None,
-                sticker_side="center", sticker_y=0.47, sticker_size=320, dim=dim * 0.6)
+            # sin emoji encima: tapaba al protagonista de la foto
+            add(s, e, fondo(topic, 900 + i), "cut" if i == 0 else next(trans), dim=dim * 0.5)
     for sc in scenes[1:]:
         if sc.transition == "whip":
             sfx_events.append(Sfx(sfx["whoosh"], max(0.0, sc.start - 0.12), aud["sfx_db"] - 6))
@@ -286,7 +285,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     builder, cfg = brand_builder(project, tpl.get("subtitulos", "bold_pop"))
     _, hook_fam = project.font("gancho")
     _, sub_fam = project.font("subtitulos")
-    builder.add_style("Q", hook_fam, 112, project.color("texto"), outline=7, shadow=4)
+    builder.add_style("Q", hook_fam, 96, project.color("texto"), outline=7, shadow=4)
     builder.add_style("Box", "Arial", 20, "#FFFFFF", outline=0, shadow=0)
     builder.add_style("Opt", sub_fam, 64, project.color("texto"), outline=0, shadow=0)
     builder.add_style("OptL", hook_fam, 74, project.color("acento"), outline=0, shadow=0)
@@ -321,7 +320,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     ass = builder.write(tmp / "subs.ass")
 
     # 4) Audio + render final
-    audio = mix_audio(AudioMix(nar.wav, total, music, aud["musica_db"], aud["voz_db"], sfx_events), tmp / "mix.wav")
+    audio = mix_audio(AudioMix(nar.wav, total, music, float(aud.get("musica_bajo_voz", 20)), aud["voz_db"], sfx_events), tmp / "mix.wav")
     say("Render final…")
     final = compose(video, audio, ass, project.fonts_dir, work / f"{vid_id}.mp4", total, v["fps"])
     mark_used(project, quiz["questions"])
@@ -330,7 +329,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
         "id": vid_id, "formato": "quiz", "archivo": str(final), "duracion": round(total, 2),
         "plantilla": plantilla, "estilo": "quiz", "gancho_tipo": quiz["hook"]["tipo"], "gancho": quiz["hook"]["pantalla"],
         "disparador": "participacion", "cta": "comment_score + share",
-        "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
+        "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name if music else None,
         "preguntas": [q["id"] for q in quiz["questions"]],
         "hook": quiz["hook"]["pantalla"], "cortes": [round(c, 3) for c in cortes],
         "gancho_reescrito": quiz.get("gancho_reescrito"),

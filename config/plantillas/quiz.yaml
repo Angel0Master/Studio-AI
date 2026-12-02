@@ -10,7 +10,7 @@ classic:
   color_letra: acento
   cuenta_regresiva: numero    # número gigante que rebota
   segundos_cuenta: 3
-  oscurecer_fondo: 0.35
+  oscurecer_fondo: 0.2
   transiciones: [whip, flash]
 
 neon:
@@ -21,7 +21,7 @@ neon:
   color_letra: fondo
   cuenta_regresiva: barra     # barra que se vacía
   segundos_cuenta: 3
-  oscurecer_fondo: 0.45
+  oscurecer_fondo: 0.25
   transiciones: [zoom, flash]
 
 bold:
@@ -32,6 +32,6 @@ bold:
   color_letra: secundario
   cuenta_regresiva: numero
   segundos_cuenta: 3
-  oscurecer_fondo: 0.3
+  oscurecer_fondo: 0.18
   inclinado: true             # barras ligeramente inclinadas, más energía
   transiciones: [whip, zoom]

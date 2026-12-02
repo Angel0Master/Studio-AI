@@ -17,12 +17,13 @@ def enhance_voice(wav_in: str | Path, wav_out: str | Path) -> Path:
 
     audio, sr = sf.read(str(wav_in), dtype="float32", always_2d=True)
     board = Pedalboard([
-        HighpassFilter(cutoff_frequency_hz=85),                 # quita retumbes graves
+        HighpassFilter(cutoff_frequency_hz=95),                 # quita retumbes graves
         NoiseGate(threshold_db=-48, ratio=2.0, release_ms=120),  # silencios limpios
-        LowShelfFilter(cutoff_frequency_hz=180, gain_db=1.5),   # calidez
-        PeakFilter(cutoff_frequency_hz=350, gain_db=-2.0, q=1.0),  # quita "caja"/opacidad
-        PeakFilter(cutoff_frequency_hz=3200, gain_db=3.0, q=0.9),  # presencia (se entiende mejor)
-        HighShelfFilter(cutoff_frequency_hz=9000, gain_db=2.0),  # aire/brillo
+        LowShelfFilter(cutoff_frequency_hz=160, gain_db=-1.5),  # menos "boca pegada al micrófono"
+        PeakFilter(cutoff_frequency_hz=280, gain_db=-4.0, q=1.0),  # quita lodo/opacidad
+        PeakFilter(cutoff_frequency_hz=3200, gain_db=4.5, q=0.9),  # presencia (se entiende mejor)
+        PeakFilter(cutoff_frequency_hz=6500, gain_db=-2.5, q=3.0),  # "s" sin silbar (de-esser suave)
+        HighShelfFilter(cutoff_frequency_hz=9000, gain_db=2.5),  # aire/brillo
         Compressor(threshold_db=-20, ratio=3.2, attack_ms=6, release_ms=90),  # voz pareja y "de radio"
         Limiter(threshold_db=-2.0, release_ms=80),
         Gain(gain_db=-2.0),  # el limitador sube a 0 dB: se devuelve el margen

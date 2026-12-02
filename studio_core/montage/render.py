@@ -83,9 +83,25 @@ class AudioMix:
     voice: Path
     duration: float
     music: Path | None = None
-    music_db: float = -24.0
+    music_below_voice: float = 20.0  # LU que la música queda por debajo de la voz (antes de agacharse)
     voice_db: float = 0.0
     sfx: list[Sfx] = field(default_factory=list)
+
+
+def _lufs(path: str | Path, seconds: float = 90.0) -> float:
+    """Volumen percibido (LUFS integrado) de los primeros `seconds` s."""
+    import numpy as np
+    import pyloudnorm as pyln
+    import soundfile as sf
+
+    try:
+        a, sr = sf.read(str(path), dtype="float32", always_2d=True, frames=int(seconds * 48000))
+    except Exception:  # noqa: BLE001  mp3/m4a: decodificar con ffmpeg
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-t", str(seconds), "-ac", "2", "-ar", "48000",
+                            "-f", "f32le", "-"], capture_output=True, check=True)
+        a, sr = np.frombuffer(r.stdout, np.float32).reshape(-1, 2), 48000
+    v = pyln.Meter(sr).integrated_loudness(a)
+    return float(v) if np.isfinite(v) else -30.0
 
 
 def mix_audio(mix: AudioMix, out: str | Path) -> Path:
@@ -105,11 +121,14 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
     parts = []
     idx = 1
     if mix.music:
+        # Cada canción viene a un volumen distinto: se mide y se deja N LU bajo la voz (no un dB fijo)
+        gain = (_lufs(voice_path) - mix.music_below_voice) - _lufs(mix.music)
         args += ["-stream_loop", "-1", "-i", str(mix.music)]
         f.append("[vo]asplit=2[vmain][vkey]")
-        f.append(f"[{idx}:a]aresample=48000,atrim=0:{d},volume={mix.music_db}dB,"
-                 f"afade=t=out:st={max(d - 1.0, 0)}:d=1[mraw]")
-        f.append("[mraw][vkey]sidechaincompress=threshold=0.06:ratio=2.5:attack=30:release=400[mus]")
+        f.append(f"[{idx}:a]aresample=48000,atrim=0:{d},highpass=f=45,equalizer=f=2800:t=q:w=1.3:g=-5,"
+                 f"lowpass=f=15000,volume={gain:.1f}dB,afade=t=in:d=0.4,afade=t=out:st={max(d - 1.0, 0)}:d=1[mraw]")
+        # hueco en 2-4 kHz para la voz + se agacha ~6 dB cuando hay narración
+        f.append("[mraw][vkey]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[mus]")
         parts += ["[vmain]", "[mus]"]
         idx += 1
     else:

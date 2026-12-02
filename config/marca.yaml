@@ -34,8 +34,8 @@ voz:
   motor: chatterbox        # chatterbox (expresiva) | kokoro (rápida) | edge (en línea)
   narrador: assets/voz/narrador.wav  # referencia de voz propia (Chatterbox); si no existe se usa voz_actual
   voz_actual: am_echo      # voz de antes (Kokoro): respaldo si la referencia no está o no carga
-  exageracion: 0.65        # 0.3 = calmado · 0.5 = normal · 0.8 = muy enérgico
-  cfg: 0.3                 # más bajo = habla más rápido y suelto
+  exageracion: 0.55        # 0.3 = calmado · 0.5 = normal · 0.8 = muy enérgico (más alto = menos nítido)
+  cfg: 0.45                # más bajo = más rápido pero se arrastra; 0.45 = pronuncia claro (el tempo acelera)
   tempo: 1.12              # acelera la voz final sin cambiar el tono (ritmo viral ~3 palabras/seg)
   velocidad: 1.12          # (solo Kokoro) ritmo de Shorts
   respaldo:
@@ -50,7 +50,7 @@ video:
 
 audio:
   voz_db: 0
-  musica_db: -17           # música presente pero debajo de la voz (baja un poco cuando hablan)
+  musica_bajo_voz: 20      # LU que la música queda debajo de la voz (se mide cada canción) y se agacha al hablar
   sfx_db: -20              # efectos debajo de la voz (la narración siempre manda)
 
 etiqueta_ia: true          # marcar como contenido sintético donde se pida
