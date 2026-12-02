@@ -40,11 +40,14 @@ assert not loop_conecta("This fox is about to catch a mouse.", "Did you know?")
 
 def tiene_cifra(t: str) -> bool:
     """¿La frase da un dato numérico? ("Question three", "part two"... son numeración, no datos.)"""
-    t = re.sub(r"\b(question|number|part|step|round|level)\s+\w+", "", t.replace("*", ""), flags=re.I)
+    t = re.sub(r"\b(question|number|part|step|round|level)\s+\w+|\ball\s+\w+|\b\w+\s+(questions?|seconds?)\b",
+               "", t.replace("*", ""), flags=re.I)  # numeración y reglas del juego, no datos
     return bool(NUM.search(t))
 
 
 assert tiene_cifra("about seventy-three percent were a hit") and not tiene_cifra("Question three is the tricky one")
+assert not tiene_cifra("Bet you can't get all three right. Three seconds each. Go!")
+assert tiene_cifra("Cheetahs reach 120 km/h")
 
 
 def _probe(path: Path) -> dict:
