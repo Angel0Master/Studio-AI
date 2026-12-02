@@ -38,6 +38,15 @@ assert loop_conecta("This fox is about to catch a mouse it can't even see.", "Th
 assert not loop_conecta("This fox is about to catch a mouse.", "Did you know?")
 
 
+def tiene_cifra(t: str) -> bool:
+    """¿La frase da un dato numérico? ("Question three", "part two"... son numeración, no datos.)"""
+    t = re.sub(r"\b(question|number|part|step|round|level)\s+\w+", "", t.replace("*", ""), flags=re.I)
+    return bool(NUM.search(t))
+
+
+assert tiene_cifra("about seventy-three percent were a hit") and not tiene_cifra("Question three is the tricky one")
+
+
 def _probe(path: Path) -> dict:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
                        capture_output=True, text=True)
@@ -122,7 +131,7 @@ def verificar(project: Project, meta: dict, script: dict, formato: str = "") -> 
     # Datos con fuente
     afs = script.get("afirmaciones", [])
     cubiertas = {a.get("frase") for a in afs if a.get("estado") in ("verificado", "reformulado")}
-    sin = [i + 1 for i, t in enumerate(lines) if NUM.search(t.replace("*", "")) and i + 1 not in cubiertas]
+    sin = [i + 1 for i, t in enumerate(lines) if tiene_cifra(t) and i + 1 not in cubiertas]
     check("Cada cifra tiene fuente (campo afirmaciones)", not sin,
           f"{len(afs)} afirmaciones" + (f"; frases con cifras sin fuente: {sin}" if sin else ""))
     # Audio

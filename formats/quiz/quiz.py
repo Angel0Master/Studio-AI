@@ -295,7 +295,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     narrated = [w for w in nar.words]  # subtítulos solo fuera de las preguntas (la pregunta ya está en pantalla)
     q_spans = [nar.spans[i] for i, ln in enumerate(lines) if ln["kind"] == "q"]
     sub_words = [w for w in narrated if not any(a - 0.01 <= w.start <= z for a, z in q_spans)]
-    cfg = dict(cfg, posicion_y=0.845)
+    # quiz: las opciones ocupan el tercio medio; subtítulos debajo de ellas y dentro de la zona segura (250 px)
+    cfg = dict(cfg, posicion_y=0.80)
     emph = set()
     for i, ln in enumerate(lines):
         targets = [re.sub(r"[^a-z0-9%]", "", t.lower()) for ph in EMPH.findall(ln["text"]) for t in ph.split()]
