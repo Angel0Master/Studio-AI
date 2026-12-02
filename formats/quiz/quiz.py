@@ -226,52 +226,48 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     scenes, credits, sfx_events, ticks = [], [], [], []
     span = dict(enumerate(nar.spans))
     ends = [nar.spans[i + 1][0] if i + 1 < len(lines) else total for i in range(len(lines))]
-    last_good = None
+    seen: set[str] = set()
+
+    def fondo(topic: str, n: int, kind: str = "video"):
+        """Imagen NUEVA para cada toma: stock del tema (video o foto) y, si no hay, foto IA del objeto solo.
+        Nunca repite un archivo dentro del video ni toma prestado el fondo de otra pregunta."""
+        item = lib.get_any(topic, kind, used_in=vid_id)
+        if item is None or item.path in seen:
+            item = _ai_fallback(project, f"{topic}, the subject alone, natural real-world setting, no people, no faces",
+                                n, _log, variant=n)
+        if item is not None and item.path not in seen:
+            seen.add(item.path)
+            credits.append(credit_line(item))
+            return item
+        return None
+
+    def add(a, z, item, tr, **kw):
+        scenes.append(MotionScene(a, z, item.path if item else None, item.kind if item else None,
+                                  transition=tr, dim=kw.pop("dim", dim), **kw))
+
     for i, ln in enumerate(lines):
         s, e = (0.0 if i == 0 else span[i][0]), ends[i]
-        if ln["kind"] == "q":
-            q = quiz["questions"][ln["qi"]]
-            item = lib.get_any(q.get("broll", q["categoria"]), "video", used_in=vid_id) or last_good
-            if item and item is not last_good:
-                credits.append(credit_line(item))
-            last_good = item or last_good
-            t_cd = e - countdown
-            for (a, z, tr) in ((s, t_cd, next(trans)), (t_cd, e, "zoom")):
-                scenes.append(MotionScene(a, z, item.path if item else None, item.kind if item else None,
-                                          transition=tr, dim=dim))
-        elif ln["kind"] == "rev":
+        if ln["kind"] in ("q", "rev"):
             q = quiz["questions"][ln["qi"]]
             topic = q.get("broll", q["categoria"])
-            photo = lib.get(topic, "photo", used_in=vid_id) or _ai_fallback(project, topic, 500 + ln["qi"] * 10, _log)
-            if photo:
-                credits.append(credit_line(photo))
-            item = photo or last_good
+            base = 500 + ln["qi"] * 10 + (0 if ln["kind"] == "q" else 5)
+        if ln["kind"] == "q":  # pregunta: un clip; cuenta regresiva: otra imagen del mismo tema
+            t_cd = e - countdown
+            add(s, t_cd, fondo(topic, base), next(trans))
+            add(t_cd, e, fondo(topic, base + 1, "photo"), "zoom")
+        elif ln["kind"] == "rev":
             sticker = emoji_png(q["emoji"], emoji_dir, _log) if q.get("emoji") else None
             mid = s + (e - s) * 0.5 if e - s > 3.6 else e
-            scenes.append(MotionScene(s, mid, item.path if item else None, item.kind if item else None,
-                                      str(sticker) if sticker else None, "center", "flash", sticker_y=0.205,
-                                      sticker_at=0.25, sticker_size=260, dim=dim))
-            if mid < e:  # segunda toma de la revelación: otro encuadre (nunca la misma imagen)
-                alt = _ai_fallback(project, topic, 501 + ln["qi"] * 10, _log, variant=2) or last_good
-                scenes.append(MotionScene(mid, e, alt.path if alt else None, alt.kind if alt else None,
-                                          transition="whip", dim=dim))
+            add(s, mid, fondo(topic, base, "photo"), "flash", sticker=str(sticker) if sticker else None,
+                sticker_side="center", sticker_y=0.205, sticker_at=0.25, sticker_size=260)
+            if mid < e:  # segunda toma de la revelación: otra imagen
+                add(mid, e, fondo(topic, base + 1, "photo"), "whip")
             sfx_events.append(Sfx(sfx["ding"], s, aud["sfx_db"] + 2))
-        else:  # gancho / cierre
-            item = None
-            if ln["kind"] == "outro":
-                item = lib.get_any("celebration confetti", "video", used_in=vid_id) or \
-                    _ai_fallback(project, "golden trophy with confetti celebration", 900, _log)
-            if ln["kind"] == "hook":
-                q0 = quiz["questions"][0]
-                item = lib.get_any(q0.get("broll", q0["categoria"]), "video", used_in=vid_id)
-                if item:
-                    credits.append(credit_line(item))
-                    last_good = item
+        else:  # gancho / cierre: su propio fondo (no el de la primera pregunta)
+            topic = "celebration confetti" if ln["kind"] == "outro" else "question mark puzzle"
             sticker = emoji_png("🏆" if ln["kind"] == "outro" else "🧠", emoji_dir, _log)
-            scenes.append(MotionScene(s, e, item.path if item else None, item.kind if item else None,
-                                      str(sticker) if sticker else None, "center",
-                                      "cut" if i == 0 else next(trans), sticker_y=0.47, sticker_size=320,
-                                      dim=dim * 0.6))
+            add(s, e, fondo(topic, 900 + i), "cut" if i == 0 else next(trans), sticker=str(sticker) if sticker else None,
+                sticker_side="center", sticker_y=0.47, sticker_size=320, dim=dim * 0.6)
     for sc in scenes[1:]:
         if sc.transition == "whip":
             sfx_events.append(Sfx(sfx["whoosh"], max(0.0, sc.start - 0.12), aud["sfx_db"] - 6))
