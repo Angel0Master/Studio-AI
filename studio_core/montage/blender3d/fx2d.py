@@ -187,7 +187,7 @@ def magnetic(img, emo, t, dur, size):
         yb = h * (0.18 + i * 0.1)
         pts = []
         for k in range(40):
-            x = w * k / 39
+            x = 120 + (w - 240) * k / 39  # dentro de los márgenes laterales (zona segura)
             pts.append((x, yb + 60 * math.sin(k * 0.25 + i * 0.7) - 40 * math.cos((x / w) * math.pi)))
         ph = (t * 2 + i * 0.3) % 1.0
         for k in range(0, 39, 2):  # trazos discontinuos que avanzan (sensación de flujo)
@@ -200,7 +200,8 @@ def magnetic(img, emo, t, dur, size):
         im = im.rotate(ang, resample=Image.BICUBIC, expand=True)
         if a < 1:
             im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
-        img.alpha_composite(im, (int(w * 0.78 - im.width / 2), int(h * 0.2 - im.height / 2)))
+        # abajo a la derecha, entre los subtítulos y la zona segura: arriba van etiquetas y marca de agua
+        img.alpha_composite(im, (int(w * 0.76 - im.width / 2), int(h * 0.71 - im.height / 2)))
 
 
 def xray(img, emo, xy, t, dur, size, label=None):

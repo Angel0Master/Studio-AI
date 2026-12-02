@@ -39,7 +39,8 @@ def master(wav_in: str | Path, wav_out: str | Path, target_lufs: float = -14.0, 
     audio, sr = sf.read(str(wav_in), dtype="float32", always_2d=True)
     meter = pyln.Meter(sr)
     # El limitador de Pedalboard sube el nivel hasta 0 dB; se compensa con Gain y se ajusta en 3 pasadas.
-    lim = Pedalboard([Limiter(threshold_db=peak_db, release_ms=60), Gain(gain_db=peak_db)])
+    # 1.5 dB extra bajo el techo: el pico verdadero (entre muestras) y el códec AAC suben ~1 dB el pico medido
+    lim = Pedalboard([Limiter(threshold_db=peak_db, release_ms=60), Gain(gain_db=peak_db - 1.5)])
     loud0 = meter.integrated_loudness(audio)
     g = (target_lufs - loud0) if np.isfinite(loud0) else 0.0
     out = audio

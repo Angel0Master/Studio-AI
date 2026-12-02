@@ -217,7 +217,7 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
         elif ef["tipo"] == "velocidad":
             fx2d.speed_lines(img, lt, ef["dur"], center=body)
         elif ef["tipo"] == "magnetico":
-            fx2d.magnetic(img, lambda px: emo("🧭", max(8, int(px) // 8 * 8)), lt, ef["dur"], size * 1.3)
+            fx2d.magnetic(img, lambda px: emo("🧭", max(8, int(px) // 8 * 8)), lt, ef["dur"], size)
         elif ef["tipo"] == "xray":
             fx2d.xray(img, get, (body[0] + size * 0.9, body[1] + size * 0.9), lt, ef["dur"], size)
         elif ef["tipo"] == "marca":  # ✅/❌ sobre un animal concreto

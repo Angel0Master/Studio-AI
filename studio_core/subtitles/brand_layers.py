@@ -95,7 +95,8 @@ def add_brand_layers(builder: AssBuilder, project: Project, duration: float, hoo
         # Dentro de la zona segura: ~25 px bajo la franja de 250 px y a ≥120 px del borde (franja libre sobre el gancho)
         x, y = {"arriba_derecha": (0.76, 0.1432), "arriba_izquierda": (0.24, 0.1432),
                 "abajo_derecha": (0.76, 0.8568)}.get(wm.get("posicion", "arriba_derecha"), (0.76, 0.1432))
-        builder.add_text(wm["texto"], 0.0, duration, "Mark", x, y, fx=f"\\alpha&H{alpha:02X}&", layer=1)
+        t_wm = hook_end if hook_text else 0.0  # mientras está el gancho no hay marca: no se cruzan
+        builder.add_text(wm["texto"], t_wm, duration, "Mark", x, y, fx=f"\\alpha&H{alpha:02X}&", layer=1)
     flash = float(b.get("cierre_loop", {}).get("destello_logo_seg", 0))
     if flash > 0 and wm:
         # Pantalla de color de fondo que tapa la escena, y encima el logo.
