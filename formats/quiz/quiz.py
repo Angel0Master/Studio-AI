@@ -108,10 +108,13 @@ def _add_question_layers(builder, project: Project, tpl: dict, q: dict, qi: int,
 
     builder.add_text(f"QUESTION {qi + 1}/{n}", t_q, t_end, "Badge", 0.5, 0.145, layer=16)  # dentro de la zona segura (250 px)
     rows = _rows(q["pregunta"], 17)
-    y_c = 0.245 - (len(rows) - 1) * 0.03
+    # entre la etiqueta (0.145) y la cuenta regresiva (0.345): si son muchas filas, se encogen
+    step = min(0.06, (0.288 - 0.168) / len(rows))
+    sc = int(100 * step / 0.06)
     for k, row in enumerate(rows):
-        builder.add_text(row, t_q + k * 0.08, t_rev + 0.25, "Q", 0.5, y_c + k * 0.06,
-                         fx="\\fscx40\\fscy40\\t(0,120,\\fscx108\\fscy108)\\t(120,200,\\fscx100\\fscy100)\\fad(0,200)",
+        builder.add_text(row, t_q + k * 0.08, t_rev + 0.25, "Q", 0.5, 0.168 + step * (k + 0.5),
+                         fx=f"\\fscx40\\fscy40\\t(0,120,\\fscx{int(sc * 1.08)}\\fscy{int(sc * 1.08)})"
+                            f"\\t(120,200,\\fscx{sc}\\fscy{sc})\\fad(0,200)",
                          layer=16)
 
     boxes = _option_boxes(tpl["disposicion"], W, H)
@@ -264,7 +267,8 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
                 add(mid, e, fondo(topic, base + 1, "photo"), "whip")
             sfx_events.append(Sfx(sfx["ding"], s, aud["sfx_db"] + 2))
         else:  # gancho / cierre: su propio fondo (no el de la primera pregunta)
-            topic = "celebration confetti" if ln["kind"] == "outro" else "question mark puzzle"
+            q0 = quiz["questions"][0]  # gancho: otra imagen del tema de la 1.ª pregunta (adelanta lo que viene)
+            topic = "golden trophy" if ln["kind"] == "outro" else q0.get("broll", q0["categoria"])
             sticker = emoji_png("🏆" if ln["kind"] == "outro" else "🧠", emoji_dir, _log)
             add(s, e, fondo(topic, 900 + i), "cut" if i == 0 else next(trans), sticker=str(sticker) if sticker else None,
                 sticker_side="center", sticker_y=0.47, sticker_size=320, dim=dim * 0.6)
