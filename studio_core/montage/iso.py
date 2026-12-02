@@ -328,12 +328,14 @@ LADOS = 120  # px libres a cada lado (zona segura)
 LABEL_UP, LABEL_DOWN = 125, 85  # alto de la etiqueta por encima / por debajo de su punto (texto + subtítulo)
 
 
-def label_y(y: float, top: float, bottom: float, bandas: list[tuple[float, float]]) -> float:
-    """Altura para una etiqueta que no se salga de [top, bottom] ni se cruce con ninguna banda ocupada
-    (subtítulos, gancho, llamada a la acción). Elige la posición libre más cercana a la pedida."""
-    lo, hi = top + LABEL_UP, bottom - LABEL_DOWN
-    libre = lambda c: lo <= c <= hi and all(c + LABEL_DOWN <= b0 or c - LABEL_UP >= b1 for b0, b1 in bandas)  # noqa: E731
-    cands = [min(max(y, lo), hi)] + [b0 - LABEL_DOWN for b0, _ in bandas] + [b1 + LABEL_UP for _, b1 in bandas]
+def label_y(y: float, top: float, bottom: float, bandas: list[tuple[float, float]],
+            up: float = LABEL_UP, down: float = LABEL_DOWN) -> float:
+    """Altura para una etiqueta o ícono (alto `up` por encima y `down` por debajo de su punto) que no se salga
+    de [top, bottom] ni se cruce con ninguna banda ocupada (subtítulos, gancho, llamada a la acción).
+    Elige la posición libre más cercana a la pedida."""
+    lo, hi = top + up, bottom - down
+    libre = lambda c: lo <= c <= hi and all(c + down <= b0 or c - up >= b1 for b0, b1 in bandas)  # noqa: E731
+    cands = [min(max(y, lo), hi)] + [b0 - down for b0, _ in bandas] + [b1 + up for _, b1 in bandas]
     ok = [c for c in cands if libre(c)]
     return min(ok, key=lambda c: abs(c - y)) if ok else min(max(y, lo), hi)
 

@@ -47,7 +47,31 @@ def rewrite_with_claude(script: dict, report: ScoreReport, playbook_path: Path, 
         Path(tmp).unlink(missing_ok=True)
     if not isinstance(new, dict) or "lines" not in new:
         raise ValueError("La reescritura no devolvió un guion válido.")
-    return new
+    return protect_facts(script, new)
+
+
+def _cifras(text: str) -> list[str]:
+    from ..verificar import NUM
+
+    return sorted(m.group(0).lower() for m in NUM.finditer(text.replace("*", "")))
+
+
+def protect_facts(old: dict, new: dict) -> dict:
+    """La reescritura no toca datos: mismas frases (las fuentes van por número de frase) y,
+    en cada frase, las mismas cifras. Si una frase cambió sus cifras, se queda la original."""
+    if len(new["lines"]) != len(old["lines"]):
+        raise ValueError("La reescritura cambió el número de frases (las fuentes van por frase).")
+    lines = []
+    for a, b in zip(old["lines"], new["lines"]):
+        lines.append(dict(a, text=b.get("text", a["text"])) if _cifras(a["text"]) == _cifras(b.get("text", ""))
+                     else a)
+    return dict(new, lines=lines)
+
+
+assert protect_facts({"lines": [{"text": "about *73 percent* hit"}]},
+                     {"lines": [{"text": "nearly 80 percent hit"}]})["lines"][0]["text"] == "about *73 percent* hit"
+assert protect_facts({"lines": [{"text": "It listens."}]},
+                     {"lines": [{"text": "It just listens."}]})["lines"][0]["text"] == "It just listens."
 
 
 def improve(script: dict, root: str | Path, max_rounds: int = 2, logger=None) -> tuple[dict, ScoreReport, list[dict]]:

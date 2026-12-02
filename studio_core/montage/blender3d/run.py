@@ -161,7 +161,7 @@ def _fx(arr, ts, f, impact, vign, punch=0.0, t=0.0, handheld=False):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
+def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal, zonas=None):
     """Dibuja los efectos que ilustran la frase (ver studio_core/montage/ilustrar.py)."""
     import numpy as np
 
@@ -174,6 +174,13 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
     head = head or (w / 2, h * 0.42)
     body = body or (w / 2, h * 0.5)
     size = w * 0.15
+    zs = zonas or {}
+    bandas = [(b0, b1) for b0, b1, t0, t1 in zs.get("bandas", []) if t0 <= t <= t1]
+
+    def libre(p, half):  # íconos sobre el animal: fuera de subtítulos, gancho, CTA y márgenes
+        x = min(max(p[0], 120 + half), w - 120 - half)
+        return x, label_y(p[1], zs.get("arriba", 250), h - zs.get("abajo", 250), bandas, half, half)
+
     fx = b.get("fx", [])
     act = [ef for ef in fx if ef["t"] <= t <= ef["t"] + ef["dur"]]
     tipos = {ef["tipo"] for ef in act}
@@ -207,11 +214,11 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
         e = ef.get("emoji")
         get = (lambda px, _e=e: emo(_e, max(8, int(px) // 8 * 8))) if e else None
         if ef["tipo"] == "icono":
-            fx2d.icon_pop(img, get, (head[0], head[1] - size * 0.35), lt, ef["dur"], size, k=ic - 0.5 * (len(
+            fx2d.icon_pop(img, get, libre((head[0], head[1] - size * 0.35), size * 0.6), lt, ef["dur"], size, k=ic - 0.5 * (len(
                 [x for x in act if x["tipo"] == "icono"]) - 1))
             ic += 1
         elif ef["tipo"] == "orbita":
-            fx2d.orbit_icons(img, get, head, lt, ef["dur"], size * 0.8)
+            fx2d.orbit_icons(img, get, libre(head, size * 1.1), lt, ef["dur"], size * 0.8)
         elif ef["tipo"] == "ondas":
             fx2d.sound_waves(img, head, lt, ef["dur"], size * 0.9)
         elif ef["tipo"] == "velocidad":
@@ -219,11 +226,11 @@ def _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal):
         elif ef["tipo"] == "magnetico":
             fx2d.magnetic(img, lambda px: emo("🧭", max(8, int(px) // 8 * 8)), lt, ef["dur"], size)
         elif ef["tipo"] == "xray":
-            fx2d.xray(img, get, (body[0] + size * 0.9, body[1] + size * 0.9), lt, ef["dur"], size)
+            fx2d.xray(img, get, libre((body[0] + size * 0.9, body[1] + size * 0.9), size), lt, ef["dur"], size)
         elif ef["tipo"] == "marca":  # ✅/❌ sobre un animal concreto
             at = S(f"an_{ef.get('en', animal)}")
             if at:
-                fx2d.mark(img, get, (at[0], at[1] - size * 0.25), lt, ef["dur"], size * 1.1)
+                fx2d.mark(img, get, libre((at[0], at[1] - size * 0.25), size * 0.6), lt, ef["dur"], size * 1.1)
     feet = (S(f"ap_{animal}") if animal else None) or (body[0], body[1] + size * 0.45)
     for tl in b.get("_aterrizajes", []):  # nieve que salpica al aterrizar (desde las patas)
         if 0 <= t - tl < 0.8:
@@ -431,7 +438,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
         import numpy as np
 
         if cine:  # ilustraciones del 3D de cine (clima, íconos, ondas, reflector...)
-            fr = _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal_name)
+            fr = _ilustraciones(fr, b, bi, t, f, S, emo, weather, ambient, animal_name, cfg.get("zonas"))
 
         if vign is None:
             yy, xx = np.mgrid[0:h, 0:w]

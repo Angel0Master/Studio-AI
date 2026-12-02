@@ -278,6 +278,9 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
 
     say("Animando escenas del quiz…")
     video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"], logger)
+    from studio_core.pipeline import punch_in, rango_cortes
+
+    video, cortes = punch_in(video, [sc.start for sc in scenes], total, rango_cortes(project), tmp / "video_cortes.mp4")
 
     # 3) Textos
     builder, cfg = brand_builder(project, tpl.get("subtitulos", "bold_pop"))
@@ -328,9 +331,21 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
         "disparador": "participacion", "cta": "comment_score + share",
         "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "preguntas": [q["id"] for q in quiz["questions"]],
+        "hook": quiz["hook"]["pantalla"], "cortes": [round(c, 3) for c in cortes],
+        "gancho_reescrito": quiz.get("gancho_reescrito"),
         "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
         "plataformas": platform_metadata(quiz, sorted(set(credits)) + ([music_credit] if music_credit else [])),
     }
+    from studio_core.verificar import verificar
+
+    # Cada pregunta y su revelación llevan la fuente del banco; "verificado": true en el banco cuando la revises
+    afs = [{"frase": i + 1, "afirmacion": quiz["questions"][ln["qi"]]["pregunta"],
+            "fuente": quiz["questions"][ln["qi"]].get("fuente", ""),
+            "estado": "verificado" if quiz["questions"][ln["qi"]].get("verificado") else "pendiente"}
+           for i, ln in enumerate(quiz["lines"]) if "qi" in ln]
+    meta["afirmaciones"] = afs
+    meta["verificacion"] = verificar(project, meta, {"hook": quiz["hook"], "lines": quiz["lines"],
+                                                     "afirmaciones": afs}, "quiz")
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
 
@@ -407,8 +422,9 @@ def plan_quiz(project: Project, categoria: str | None = None, seed: int | None =
         if len(new_lines) == len(quiz["lines"]):
             for ln, nl in zip(quiz["lines"], new_lines):
                 ln["text"] = nl["text"]
-        if isinstance(view.get("hook"), dict) and view["hook"].get("pantalla"):
-            quiz["hook"] = view["hook"]
+        if isinstance(view.get("hook"), dict) and view["hook"].get("pantalla") != quiz["hook"].get("pantalla"):
+            # el frame 1 lleva el gancho original; el reescrito solo queda registrado
+            quiz["gancho_reescrito"] = {"original": quiz["hook"], "reescrito": view["hook"], "usado": "original"}
     report = {"puntaje": rep.total, "aprobado": rep.aprobado, "partes": rep.partes, "problemas": rep.problemas,
               "variantes": [{"gancho": HOOKS[s[1]]["tipo"], "puntaje": s[0].total} for s in scored]}
     if logger:
