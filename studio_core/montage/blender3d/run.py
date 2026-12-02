@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ..iso import _back, _ease, draw_effects, draw_label, draw_ruler
+from ..iso import _back, _ease, draw_effects, draw_label, draw_ruler, label_y
 
 SCENE_PY = Path(__file__).resolve().parent / "scene.py"
 WIN_PATHS = [r"C:\Program Files\Blender Foundation\Blender*\blender.exe",
@@ -421,7 +421,9 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
             if S(f"b{bi}l{j}"):
                 lx, ly = S(f"b{bi}l{j}")
                 lx = min(max(lx, w * 0.42), w * 0.58)  # que la etiqueta (ancha) no se salga por los lados
-                ly = min(max(ly, h * 0.14), h * 0.8)
+                zs = cfg.get("zonas") or {}  # zona segura y bandas ocupadas por textos en este momento
+                ly = label_y(ly, zs.get("arriba", h * 0.14), h - zs.get("abajo", h * 0.2),
+                             [(b0, b1) for b0, b1, t0, t1 in zs.get("bandas", []) if t0 <= t <= t1])
                 draw_label(fr, (lx, ly), et["texto"], et.get("sub"), _back((ts - 0.6 - j * 0.25) / 0.35))
         b_fx = dict(b, efectos=[dict(ef, en=f"b{bi}e{j}") for j, ef in enumerate(b.get("efectos", []))],
                     circulo=dict(b["circulo"], en=f"b{bi}c") if b.get("circulo") and not cine else None)
@@ -437,7 +439,7 @@ def render_blender_video(mundo, beats, total, out, work_dir, emoji_fn=None, fps=
             vign = (1 - 0.32 * np.clip(r - 0.55, 0, 1) ** 1.5)[..., None].astype(np.float32)
         pk = max([(1 - (t - p) / 0.22) ** 2 for p in (punches or []) if 0 <= t - p < 0.22] or [0.0])
         arr = _fx(np.asarray(fr), ts, f, impact_beat(bi, b), vign, pk, t, handheld=cine)
-        arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
+        arr[h - 264:h - 250, 120:120 + int((w - 240) * f / max(n - 1, 1))] = accent  # barra de avance dentro de la zona segura
         enc.stdin.write(arr.tobytes())
     enc.stdin.close()
     enc.wait()

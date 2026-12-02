@@ -324,6 +324,24 @@ def _font(size):
     return ImageFont.truetype(str(f), size)
 
 
+LADOS = 120  # px libres a cada lado (zona segura)
+LABEL_UP, LABEL_DOWN = 125, 85  # alto de la etiqueta por encima / por debajo de su punto (texto + subtítulo)
+
+
+def label_y(y: float, top: float, bottom: float, bandas: list[tuple[float, float]]) -> float:
+    """Altura para una etiqueta que no se salga de [top, bottom] ni se cruce con ninguna banda ocupada
+    (subtítulos, gancho, llamada a la acción). Elige la posición libre más cercana a la pedida."""
+    lo, hi = top + LABEL_UP, bottom - LABEL_DOWN
+    libre = lambda c: lo <= c <= hi and all(c + LABEL_DOWN <= b0 or c - LABEL_UP >= b1 for b0, b1 in bandas)  # noqa: E731
+    cands = [min(max(y, lo), hi)] + [b0 - LABEL_DOWN for b0, _ in bandas] + [b1 + LABEL_UP for _, b1 in bandas]
+    ok = [c for c in cands if libre(c)]
+    return min(ok, key=lambda c: abs(c - y)) if ok else min(max(y, lo), hi)
+
+
+assert label_y(1150, 250, 1650, [(1040, 1260)]) == 1040 - LABEL_DOWN
+assert label_y(500, 250, 1650, []) == 500
+
+
 def draw_label(img, xy, text, sub=None, appear=1.0):
     """Etiqueta grande amarilla con contorno (ej. '85 °F' y debajo '29 °C')."""
     if appear <= 0.02:
@@ -331,7 +349,7 @@ def draw_label(img, xy, text, sub=None, appear=1.0):
     d = ImageDraw.Draw(img)
     s = max(0.2, appear)
     f1, f2 = _font(int(118 * s)), _font(int(64 * s))
-    W = img.size[0] * 0.9  # que nunca se salga: si no cabe, se achica
+    W = img.size[0] - 2 * LADOS  # que nunca se salga de la zona segura: si no cabe, se achica
     k = min(1.0, W / max(1, d.textlength(text, font=f1)), W / max(1, d.textlength(sub or "", font=f2) or 1))
     if k < 1:
         s *= k
@@ -339,10 +357,10 @@ def draw_label(img, xy, text, sub=None, appear=1.0):
     x, y = xy
     x = min(max(x, img.size[0] / 2 - (img.size[0] - W) * 4), img.size[0] / 2 + (img.size[0] - W) * 4)
     tw = d.textlength(text, font=f1)
-    x = min(max(x, tw / 2 + img.size[0] * 0.05), img.size[0] * 0.95 - tw / 2)
+    x = min(max(x, tw / 2 + LADOS), img.size[0] - LADOS - tw / 2)
     if sub:
         sw0 = d.textlength(sub, font=f2)
-        x = min(max(x, sw0 / 2 + img.size[0] * 0.05), img.size[0] * 0.95 - sw0 / 2)
+        x = min(max(x, sw0 / 2 + LADOS), img.size[0] - LADOS - sw0 / 2)
     d.text((x - tw / 2, y - 120 * s), text, font=f1, fill=(255, 214, 10), stroke_width=int(10 * s),
            stroke_fill=OUT)
     if sub:
@@ -435,7 +453,7 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
         if b.get("dividir"):
             fr = _split_frame(b["dividir"], ts, cam, big, alt_big, anchors, w, h)
             arr = np.asarray(fr).copy()
-            arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
+            arr[h - 264:h - 250, 120:120 + int((w - 240) * f / max(n - 1, 1))] = accent  # barra de avance dentro de la zona segura
             enc.stdin.write(arr.tobytes())
             continue
         fr = cam.frame(big, center, zoom)
@@ -471,7 +489,7 @@ def render_iso_video(mundo: list[dict], beats: list[dict], total: float, out: st
                      U * zf * 0.5)
         draw_dust(fr, t, w, h)
         arr = np.asarray(fr).copy()
-        arr[h - 14:h, :int(w * f / max(n - 1, 1))] = accent
+        arr[h - 264:h - 250, 120:120 + int((w - 240) * f / max(n - 1, 1))] = accent  # barra de avance dentro de la zona segura
         enc.stdin.write(arr.tobytes())
     enc.stdin.close()
     enc.wait()

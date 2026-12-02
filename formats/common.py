@@ -41,9 +41,14 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
         rep_, sim, pid = similar_to_history(text, hist_f)
         if rep_ and pid != script["id"]:
             raise ValueError(f"El guion se parece {sim:.0f}% a {pid}. Escribe otro tema.")
+    hook0 = script.get("hook")
     script, rep, hist = improve(engine_view(script), project.root, logger=logger)
     if logger:
         logger.info("Viral engine: %s", rep.resumen())
+    gancho_cambio = None
+    if hook0 and script.get("hook") != hook0:  # el frame 1 lleva EXACTAMENTE el gancho del guion: se usa el original
+        gancho_cambio = {"original": hook0, "reescrito": script.get("hook"), "usado": "original"}
+        script = dict(script, hook=hook0)
     styles = styles or SUB_STYLES
     n_prev = len(list(project.output_dir.glob(f"{formato}_*")))
     style = sub_style or styles[n_prev % len(styles)]
@@ -57,8 +62,15 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
                                           "ilustracion" if any(ln.get("imagen_ia") for ln in script["lines"]) else
                                           "stock"),
         "viral_engine": {"puntaje": rep.total, "aprobado": rep.aprobado, "problemas": rep.problemas, "rondas": hist},
+        "gancho_reescrito": gancho_cambio,
+        "afirmaciones": script.get("afirmaciones", []),
     })
     meta["plataformas"] = meta_fn(script, meta.get("creditos", []))
+    from studio_core.verificar import verificar
+
+    meta["verificacion"] = verificar(project, meta, script, formato)
+    if logger:
+        logger.info("Verificación: %s", "OK" if meta["verificacion"]["ok"] else "CON FALLAS (ver verificacion.md)")
     (Path(meta["archivo"]).parent / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
                                                             encoding="utf-8")
     add_to_history(script["id"], text, hist_f, {"formato": formato})

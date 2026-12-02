@@ -93,7 +93,7 @@ class AssBuilder:
 
         size0 = self.styles[style_name].size
         cw0 = size0 * (0.70 if upper else 0.58)
-        limit = self.w - 150
+        limit = self.w - 240  # 120 px libres a cada lado (zona segura)
         peak0 = (scale + 34) / 100
 
         def _width(ws):  # ancho del bloque contando que UNA palabra (la más larga) se agranda
@@ -125,7 +125,7 @@ class AssBuilder:
             peak = (scale + (34 if has_emph else 12)) / 100
             est = sum(len(t) for t in texts) * cw + (len(texts) - 1) * size * 0.3
             worst = est + max(len(t) for t in texts) * cw * (peak - 1)
-            fit = min(1.0, (self.w - 150) / max(worst, 1))
+            fit = min(1.0, (self.w - 240) / max(worst, 1))
             F = int(round(fit * 100))
             reset = f"{{\\r\\fscx{F}\\fscy{F}}}"
             for i, w in enumerate(chunk):

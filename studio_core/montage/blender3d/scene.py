@@ -1056,8 +1056,11 @@ def setup_camera_cine(scene, beats, anchors, fps, rutas, tams, face_of=None):
         x, y, z = cam_target(ref, anchors)
         return Vector((x * U, y * U, z * U))
 
-    for i, b in enumerate(beats):
-        cm = b.get("camara") or {}
+    # Cada frase puede venir partida en sub-tomas (≤3 s) con otra cámara: "tomas": [{"t0", "t1", "plano", "angulo", "zoom"}]
+    takes = [(i, dict(b, t0=tk["t0"], t1=tk["t1"]), tk) for i, b in enumerate(beats)
+             for tk in (b.get("tomas") or [{"t0": b["t0"], "t1": b["t1"]}])]
+    for i, b, tk in takes:
+        cm = dict(b.get("camara") or {}, **{k: tk[k] for k in ("plano", "angulo", "zoom", "dist") if k in tk})
         plano = cm.get("plano") or AUTO_PLANOS[i % len(AUTO_PLANOS)]
         dist, elev, lens, fstop = PLANOS.get(plano, PLANOS["medio"])
         ref = cm.get("ver") or (next(iter(rutas)) if rutas else None)

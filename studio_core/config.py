@@ -31,7 +31,16 @@ class Project:
         root = Path(root).resolve()
         if load_dotenv:
             load_dotenv(root / ".env")
-        return cls(root=root, brand=load_yaml(root / brand_file))
+        brand = load_yaml(root / brand_file)
+        voz = brand.get("voz", {})
+        nar = str(voz.get("narrador", ""))
+        if "/" in nar or "\\" in nar:  # referencia de voz propia (archivo): ruta desde la raíz del proyecto
+            if (root / nar).exists():
+                voz["narrador"] = str(root / nar)
+            else:
+                voz["narrador"] = voz.get("voz_actual", "am_echo")
+                print(f"AVISO: no encontré la voz de referencia {nar}; uso la voz actual ({voz['narrador']}).")
+        return cls(root=root, brand=brand)
 
     # --- rutas -----------------------------------------------------------
     @property

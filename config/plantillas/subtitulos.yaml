@@ -1,4 +1,5 @@
 # Estilos de subtítulos. Cada plantilla de formato elige uno; el sistema los rota.
+# Regla general: 1-2 palabras por bloque, centradas en el tercio medio (posicion_y entre 0.40 y 0.62).
 # Colores en formato "#RRGGBB" o nombres de marca.yaml (acento, positivo, ...).
 
 bold_pop:
@@ -9,9 +10,9 @@ bold_pop:
   contorno: 7
   sombra: 3
   mayusculas: true
-  palabras_por_bloque: 3
+  palabras_por_bloque: 2
   escala_activa: 118      # % de tamaño de la palabra activa
-  posicion_y: 0.66        # fracción de la altura
+  posicion_y: 0.60        # fracción de la altura
 
 clean_line:
   fuente: enfasis
@@ -21,9 +22,9 @@ clean_line:
   contorno: 5
   sombra: 0
   mayusculas: false
-  palabras_por_bloque: 4
+  palabras_por_bloque: 2
   escala_activa: 100
-  posicion_y: 0.72
+  posicion_y: 0.60
 
 neon_single:
   fuente: gancho
@@ -35,7 +36,7 @@ neon_single:
   mayusculas: true
   palabras_por_bloque: 1   # una palabra a la vez, estilo rápido
   escala_activa: 110
-  posicion_y: 0.62
+  posicion_y: 0.58
 
 viral_center:             # estilo de los Shorts virales: 1-2 palabras gigantes al centro
   fuente: subtitulos
@@ -47,7 +48,7 @@ viral_center:             # estilo de los Shorts virales: 1-2 palabras gigantes 
   mayusculas: true
   palabras_por_bloque: 2
   escala_activa: 112
-  posicion_y: 0.60
+  posicion_y: 0.56
 
 doodle:                   # estilo pizarra: letra manuscrita en tinta sobre papel
   fuente: mano
@@ -60,7 +61,7 @@ doodle:                   # estilo pizarra: letra manuscrita en tinta sobre pape
   mayusculas: false
   palabras_por_bloque: 2
   escala_activa: 115
-  posicion_y: 0.83
+  posicion_y: 0.60
 
 foco:                     # estilo neón (tipo DatosZip): limpio, la palabra activa brilla y las demás quedan tenues
   fuente: enfasis
@@ -72,9 +73,9 @@ foco:                     # estilo neón (tipo DatosZip): limpio, la palabra act
   sombra: 3
   mayusculas: false
   atenuar: true
-  palabras_por_bloque: 3
+  palabras_por_bloque: 2
   escala_activa: 108
-  posicion_y: 0.80
+  posicion_y: 0.60
 
 cartoon:                  # estilo caricatura con mascota: frase corta al centro (la mascota va abajo)
   fuente: subtitulos
@@ -84,7 +85,7 @@ cartoon:                  # estilo caricatura con mascota: frase corta al centro
   contorno: 9
   sombra: 4
   mayusculas: false
-  palabras_por_bloque: 3
+  palabras_por_bloque: 2
   escala_activa: 112
   posicion_y: 0.42
 
@@ -99,9 +100,9 @@ una_palabra:              # estilo diorama (tipo bru3D): UNA palabra blanca gran
   mayusculas: false
   palabras_por_bloque: 1
   escala_activa: 100
-  posicion_y: 0.64
+  posicion_y: 0.60
 
-clean_bajo:               # estilos web (dashboard, espacio...): limpio y abajo, no tapa la animación
+clean_bajo:               # estilos web (dashboard, espacio...): limpio, parte baja del tercio medio
   fuente: enfasis
   tamano: 80
   color: texto
@@ -109,6 +110,6 @@ clean_bajo:               # estilos web (dashboard, espacio...): limpio y abajo,
   contorno: 5
   sombra: 0
   mayusculas: false
-  palabras_por_bloque: 4
+  palabras_por_bloque: 2
   escala_activa: 100
-  posicion_y: 0.86
+  posicion_y: 0.62

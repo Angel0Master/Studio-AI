@@ -41,9 +41,11 @@
    "nombre": "tunel",
    "x": 40,
    "y": -36,
-   "ancho": 8,
-   "alto": 3.6,
-   "ratones": 2
+   "ancho": 14,
+   "alto": 5,
+   "ratones": 3,
+   "fondo": 7,
+   "tunel_z": 2.0
   },
   {
    "tipo": "animal",
@@ -61,7 +63,7 @@
    "x": -38,
    "y": 30,
    "tam": 3,
-   "rumbo": 225
+   "rumbo": 315
   },
   {
    "tipo": "animal",
@@ -102,10 +104,10 @@
      "ver": [
       40,
       -36,
-      1.8
+      2.2
      ],
-     "azimut": -90,
-     "dist": 21,
+     "azimut": -65,
+     "dist": 15,
      "plano": "medio"
     },
     "sin_fx": [
@@ -120,7 +122,7 @@
       "en": [
        40,
        -36,
-       3.6
+       5.0
       ],
       "alto": 0.6
      }
@@ -174,7 +176,7 @@
    }
   },
   {
-   "text": "In one study, about *seventy-three percent* of north-east jumps were a hit. The opposite way? Just eighteen.",
+   "text": "In one study, *seventy-three percent* of north-east jumps were a hit. Facing south-west: sixty. Any other direction? Just *eighteen*.",
    "iso": {
     "camara": {
      "ver": [
@@ -222,8 +224,8 @@
     ],
     "etiquetas": [
      {
-      "texto": "73% vs 18%",
-      "sub": "north-east vs south-west",
+      "texto": "NE 73% · SW 60%",
+      "sub": "other directions: 18%",
       "en": [
        -38,
        31,
@@ -239,7 +241,7 @@
    "iso": {
     "camara": {
      "ver": "fox",
-     "plano": "primer"
+     "plano": "picado"
     },
     "animal": [
      {
@@ -266,11 +268,11 @@
    }
   },
   {
-   "text": "Got it. Follow for more animal superpowers. Did you know foxes do this?",
+   "text": "Got it. That's how a fox catches a mouse it *can't even see*.",
    "iso": {
     "camara": {
      "ver": "fox",
-     "plano": "primer"
+     "plano": "general"
     },
     "animal": [
      {
@@ -282,13 +284,71 @@
   }
  ],
  "fuentes": [
-  "Červený J. et al. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357",
-  "National Geographic — Red fox (hearing and 'mousing' in snow)"
+  "Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145",
+  "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo"
  ],
  "disparadores": [
   "curiosidad",
   "asombro"
  ],
  "cta": "follow + comment",
- "musica": "suspenso"
+ "musica": "suspenso",
+ "afirmaciones": [
+  {
+   "frase": 1,
+   "afirmacion": "El zorro atrapa ratones que no ve (bajo la nieve)",
+   "fuente": "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo; Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 2,
+   "afirmacion": "En invierno los ratones se mueven por túneles bajo la nieve",
+   "fuente": "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 3,
+   "afirmacion": "El zorro se queda quieto y escucha antes de saltar",
+   "fuente": "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 4,
+   "afirmacion": "Los saltos hacia el nordeste aciertan más",
+   "fuente": "Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 5,
+   "afirmacion": "73 % de acierto al nordeste, 60 % al suroeste, 18 % en el resto de direcciones",
+   "fuente": "Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145; National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo",
+   "estado": "reformulado",
+   "nota": "Antes decía 'la dirección opuesta: 18 %' (falso: el suroeste fue 60 %). Cifras corregidas según el encargo; falta cotejarlas con el paper original."
+  },
+  {
+   "frase": 6,
+   "afirmacion": "Podría usar el campo magnético para calcular la distancia (hipótesis, no hecho)",
+   "fuente": "Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145",
+   "estado": "reformulado",
+   "nota": "Dicho como hipótesis ('scientists think it may'). pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 7,
+   "afirmacion": "Salta alto y entra de cabeza en la nieve",
+   "fuente": "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  },
+  {
+   "frase": 8,
+   "afirmacion": "Cierre: atrapa un ratón que no ve (repite la frase 1)",
+   "fuente": "National Geographic — nota sobre el estudio de los zorros y el campo magnético (2011) y ficha del zorro rojo; Červený J., Begall S., Koubek P., Nováková P., Burda H. (2011) Directional preference may enhance hunting accuracy in foraging foxes. Biology Letters 7(3): 355-357. doi:10.1098/rsbl.2010.1145",
+   "estado": "pendiente",
+   "nota": "pendiente: el paper no se pudo abrir desde el entorno de producción (red bloqueada); confirmar"
+  }
+ ]
 }

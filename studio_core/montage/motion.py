@@ -454,9 +454,9 @@ def render_motion(scenes: list[MotionScene], out: str | Path, total: float, colo
 
             arr = np.asarray(img).astype(np.int16)
             arr = np.clip(arr + grains[fidx % 4], 0, 255).astype(np.uint8)
-            # Barra de progreso (abajo, discreta)
-            bw = int(w * (f0 + k) / max(n_total - 1, 1))
-            arr[h - 14:h, :bw] = acc
+            # Barra de progreso (abajo, discreta, dentro de la zona segura: 250 px abajo, 120 px a los lados)
+            bw = int((w - 240) * (f0 + k) / max(n_total - 1, 1))
+            arr[h - 264:h - 250, 120:120 + bw] = acc
             enc.stdin.write(arr.tobytes())
             if k == n - 1:
                 prev_frame = arr

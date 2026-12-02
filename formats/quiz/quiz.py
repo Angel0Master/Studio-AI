@@ -106,9 +106,9 @@ def _add_question_layers(builder, project: Project, tpl: dict, q: dict, qi: int,
     col = project.color
     ev = builder.events
 
-    builder.add_text(f"QUESTION {qi + 1}/{n}", t_q, t_end, "Badge", 0.5, 0.105, layer=16)
+    builder.add_text(f"QUESTION {qi + 1}/{n}", t_q, t_end, "Badge", 0.5, 0.145, layer=16)  # dentro de la zona segura (250 px)
     rows = _rows(q["pregunta"], 17)
-    y_c = 0.215 - (len(rows) - 1) * 0.03
+    y_c = 0.245 - (len(rows) - 1) * 0.03
     for k, row in enumerate(rows):
         builder.add_text(row, t_q + k * 0.08, t_rev + 0.25, "Q", 0.5, y_c + k * 0.06,
                          fx="\\fscx40\\fscy40\\t(0,120,\\fscx108\\fscy108)\\t(120,200,\\fscx100\\fscy100)\\fad(0,200)",
@@ -311,7 +311,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
             ticks += _add_question_layers(builder, project, tpl, quiz["questions"][qi], qi, n,
                                           span[i][0], t_rev, t_end, countdown)
         if ln["kind"] == "outro":
-            add_headline(builder, "Comment your score", span[i][0] + 0.1, total, 1, y_center=0.27)
+            add_headline(builder, "Comment your score", span[i][0] + 0.1, total, 1)
     add_brand_layers(builder, project, total, quiz["hook"]["pantalla"], ends[0])
     sfx_events += [Sfx(sfx["tick"], t, aud["sfx_db"] + 1) for t in ticks]
     ass = builder.write(tmp / "subs.ass")

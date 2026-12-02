@@ -32,7 +32,8 @@ cierre_loop:
 
 voz:
   motor: chatterbox        # chatterbox (expresiva) | kokoro (rápida) | edge (en línea)
-  narrador: am_echo        # voz elegida (Kokoro); Chatterbox la usa como referencia y la hace más expresiva
+  narrador: assets/voz/narrador.wav  # referencia de voz propia (Chatterbox); si no existe se usa voz_actual
+  voz_actual: am_echo      # voz de antes (Kokoro): respaldo si la referencia no está o no carga
   exageracion: 0.65        # 0.3 = calmado · 0.5 = normal · 0.8 = muy enérgico
   cfg: 0.3                 # más bajo = habla más rápido y suelto
   tempo: 1.12              # acelera la voz final sin cambiar el tono (ritmo viral ~3 palabras/seg)
@@ -45,6 +46,7 @@ video:
   ancho: 1080
   alto: 1920
   fps: 30
+  zona_segura: {arriba: 250, abajo: 250, lados: 120}   # px libres de textos, gráficos y marca (interfaz de las apps)
 
 audio:
   voz_db: 0

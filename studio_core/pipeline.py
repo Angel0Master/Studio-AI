@@ -13,7 +13,7 @@ Formato del guion (dict):
          "sfx": "ding"},                      # efecto extra (opcional)
       ]
     }
-Cada línea es una escena; si dura más de ~3 s se parte en dos tomas distintas
+Cada línea es una escena; si dura más de 3 s se parte en sub-tomas con otra cámara o imagen
 (cambio visual cada 1.5-3 s, regla del motor de viralidad).
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from .assets.stock import StockLibrary, credit_line
 from .config import Project
 from .montage import AudioMix, Sfx, compose, mix_audio
 from .montage.motion import MotionScene, render_motion
-from .subtitles.brand_layers import add_brand_layers, add_headline, brand_builder
+from .subtitles.brand_layers import add_brand_layers, add_cta, add_headline, brand_builder
 from .voice import change_tempo, synthesize_lines
 
 TRANSITIONS = ["whip", "flash", "whip", "zoom"]
@@ -128,6 +128,78 @@ def _web_styles() -> list[str]:
 
 WEB_STYLES = _web_styles()  # plantillas web disponibles (dashboard, …)
 WEB_SUBS = {"dashboard": "clean_bajo", "espacio": "clean_bajo", "noche": "clean_bajo", "mapa": "clean_bajo", "lapiz": "doodle"}
+
+def rango_cortes(project: Project) -> tuple[float, float]:
+    """Cambio visual cada X-Y s (playbook.yaml: retencion.cambio_visual_cada_seg)."""
+    from .config import load_yaml
+
+    lo, hi = load_yaml(project.root / "config" / "playbook.yaml")["retencion"]["cambio_visual_cada_seg"]
+    return float(lo), float(hi)
+
+
+def subtomas(t0: float, t1: float, rango: tuple[float, float] = (1.5, 3.0)) -> list[tuple[float, float]]:
+    """Parte [t0, t1] en tomas iguales de rango[0]-rango[1] s (apunta al centro del rango; nunca más de rango[1])."""
+    lo, hi = rango
+    d = t1 - t0
+    n = max(1, min(round(d / ((lo + hi) / 2)), int(d // lo)))
+    n = max(n, math.ceil(d / hi - 1e-9))
+    return [(t0 + d * k / n, t0 + d * (k + 1) / n) for k in range(n)]
+
+
+assert all(b - a <= 3.0 + 1e-6 for d in (0.8, 2.9, 3.1, 4.6, 7.3, 12.0) for a, b in subtomas(0, d))
+assert len(subtomas(0, 2.9)) == 1 and len(subtomas(0, 7.3)) == 3
+
+# Plano alterno para la sub-toma siguiente (nunca el mismo plano dos veces seguidas)
+ALT_PLANO = {"general": "primer", "primer": "medio", "medio": "contrapicado", "contrapicado": "primer",
+             "picado": "medio", "detalle": "medio"}
+AUTO_PLANOS = ["general", "primer", "medio", "contrapicado", "primer", "medio", "picado"]  # igual que blender3d/scene.py
+ANGULOS = [40, -35, 60, -50, 20, -60, 35]
+
+
+def plan_tomas_3d(beats: list[dict], rango: tuple[float, float]) -> None:
+    """Parte cada frase del 3D en sub-tomas ≤ rango[1] s; cada sub-toma cambia solo la cámara
+    (plano, lado o distancia), nunca la acción. Dos tomas seguidas nunca repiten encuadre."""
+    prev, n = None, 0
+    for i, b in enumerate(beats):
+        cm = b.get("camara") or {}
+        plano = cm.get("plano") or AUTO_PLANOS[i % len(AUTO_PLANOS)]
+        b["tomas"] = []
+        for k, (t0, t1) in enumerate(subtomas(b["t0"], b["t1"], rango)):
+            tk = {"t0": t0, "t1": t1}
+            if "dist" in cm:  # encuadre fijo (p. ej. de frente a un corte): alternar distancia
+                tk["dist"] = float(cm["dist"]) * (0.68 if k % 2 else 1.0)
+                tk["plano"] = plano
+            else:
+                if k > 0 or (prev and prev[0] == cm.get("ver") and prev[1] == plano):
+                    plano = ALT_PLANO.get(plano, "medio")
+                tk["plano"] = plano
+                tk["angulo"] = cm.get("angulo", ANGULOS[n % len(ANGULOS)]) if k == 0 else ANGULOS[n % len(ANGULOS)]
+            b["tomas"].append(tk)
+            prev = (cm.get("ver"), tk["plano"], tk.get("dist"))
+            n += 1
+
+
+def punch_in(video: Path, cortes: list[float], total: float, rango: tuple[float, float], out: Path) -> tuple[Path, list[float]]:
+    """Si una toma dura más de rango[1] s (motores de una sola toma: web, 2.5D, Manim, pizarra),
+    la parte con cortes de cámara: acercamiento alterno de la misma imagen (punch-in)."""
+    import subprocess
+
+    bounds = sorted(set(round(c, 3) for c in cortes if c < total)) + [total]
+    nuevos, zoom = [], []
+    for a, b_ in zip(bounds, bounds[1:]):
+        for k, (t0, t1) in enumerate(subtomas(a, b_, rango)[1:], 1):
+            nuevos.append(t0)
+            if k % 2:
+                zoom.append((t0, t1))
+    if not nuevos:
+        return video, bounds[:-1]
+    en = "+".join(f"between(t,{a:.3f},{b_:.3f})" for a, b_ in zoom)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-filter_complex",
+                    f"[0:v]split[a][b];[b]crop=iw/1.18:ih/1.18,scale=iw*1.18:ih*1.18[z];"
+                    f"[a][z]overlay=enable='{en}'", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                    "-pix_fmt", "yuv420p", str(out)], check=True)
+    return out, sorted(bounds[:-1] + nuevos)
+
 
 SHOTS = ["", ", close-up detail shot", ", wide establishing shot", ", dramatic low angle", ", top-down view"]
 
@@ -233,6 +305,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     starts = [0.0] + [nar.spans[i + 1][0] - 0.05 for i in range(len(nar.spans) - 1)]
     ends = starts[1:] + [total]
     trans = itertools.cycle(TRANSITIONS)
+    rango = rango_cortes(project)
     scenes, credits, sfx_events = [], [], []
     side = itertools.cycle(["right", "left"])
     last_good = None
@@ -253,7 +326,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                    ln.get("objetos", []), lambda em: emoji_png(em, emoji_dir, _log))
             else:  # respaldo: fondo IA con filtro de caricatura
                 img = _cartoon_bg(project, ln.get("fondo") or esc, _log)
-            nparts = 2 if (e - s) > 4.2 else 1
+            nparts = len(subtomas(s, e, rango))
             raw = ln.get("mascota") or {"expresion": "neutral", "pose": "explain"}
             chars = [dict(c) for c in (raw if isinstance(raw, list) else [raw])]
             habla = ln.get("habla", 0)  # índice del personaje que habla (None = narrador fuera de cuadro)
@@ -276,7 +349,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             for k in range(nparts):
                 t0, t1 = s + (e - s) * k / nparts, s + (e - s) * (k + 1) / nparts
                 take = [dict(c) for c in chars]
-                if k == 1:  # segunda toma: otra pose para que haya movimiento
+                if k % 2 == 1:  # toma par: otra pose para que haya movimiento
                     take[0]["pose"] = {"idle": "explain", "explain": "point", "point": "explain"}.get(
                         take[0].get("pose"), "idle")
                     for c in take:
@@ -317,7 +390,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                cache_dir=project.root / "assets" / "anim_cache")
             tr = "cut" if i == 0 else next(trans)
             scenes.append(MotionScene(s, e, str(clip), "video", str(sticker) if sticker else None,
-                                      next(side), tr, mask=False, sticker_y=0.86, sticker_size=200))
+                                      next(side), tr, mask=False, sticker_size=200))
             if tr == "whip":
                 sfx_events.append(Sfx(sfx["whoosh"], max(0.0, s - 0.12), aud["sfx_db"] - 6))
             continue
@@ -379,6 +452,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
 
     # 3) Video animado
     say("Animando escenas…")
+    cortes = None  # inicio de cada toma (para partir las largas y para la verificación)
     m3d = dict(b.get("motor_3d", {}))
     if os.environ.get("STUDIO_MOTOR3D"):  # ajustes temporales (pruebas), p.ej. '{"resolucion": 40}'
         m3d.update(json.loads(os.environ["STUDIO_MOTOR3D"]))
@@ -392,6 +466,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         from .montage.blender3d.run import render_blender_video
 
         beats = _iso_beats(lines, starts, ends)
+        plan_tomas_3d(beats, rango)
         if any(o.get("tipo") == "escenario" for o in script.get("mundo", [])):  # ilustrar lo que dice la voz
             from .assets.synth import ambience
             from .montage.ilustrar import ilustrar
@@ -423,10 +498,19 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                     sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] - (9 if name == "crunch" else 14 if name == "raton" else 5)))
                 elif name == "pop":
                     sfx_events.append(Sfx(sfx["pop"], t_ + 0.05, aud["sfx_db"] - 6))
+        zs = v.get("zona_segura", {"arriba": 250, "abajo": 250, "lados": 120})
+        sub_y = float(project.template("subtitulos")["una_palabra"]["posicion_y"]) * v["alto"]
+        from .subtitles.brand_layers import BAND_END, CTA_Y
+
+        m3d["zonas"] = {"arriba": zs["arriba"] + 60, "abajo": zs["abajo"] + 20,  # 60: marca de agua; 20: barra de avance
+                        "bandas": [(sub_y - 110, sub_y + 110, 0, total),  # subtítulos
+                                   (0, v["alto"] * BAND_END, 0, ends[0]),  # gancho (primera frase)
+                                   (CTA_Y * v["alto"] - 50, CTA_Y * v["alto"] + 50, total - 3.0, total)]}  # CTA
         video = render_blender_video(script.get("mundo", []), beats, total, tmp / "video.mp4", tmp,
                                      lambda em: emoji_png(em, emoji_dir, _log), v["fps"], v["ancho"], v["alto"],
                                      m3d, logger, punches=punches)
         scenes = [None] * len(lines)
+        cortes = [tk["t0"] for bt in beats for tk in bt["tomas"]]
     elif script.get("estilo") in WEB_STYLES:  # animación HTML/canvas grabada con Playwright (dashboard, etc.)
         from .montage.web.engine import render_web_video
 
@@ -446,6 +530,10 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         env = _voice_envelope(nar.wav, total, v["fps"]) if any(sc.mascot for sc in scenes) else None
         video = render_motion(scenes, tmp / "video.mp4", total, b["colores"], v["ancho"], v["alto"], v["fps"],
                               logger, punches=punches, voice_env=env)
+        cortes = [sc.start for sc in scenes]
+    if cortes is None:  # motores de una sola toma por frase
+        cortes = list(starts)
+    video, cortes = punch_in(video, cortes, total, rango, tmp / "video_cortes.mp4")
 
     # Enganches de sonido: golpe en el frame 1, "riser" antes de cada giro, pop al aparecer etiquetas
     REHOOK = ("but here's", "wait for it", "crazy part", "that's not even", "it gets", "here's the thing")
@@ -485,7 +573,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         if i == 0 and hook:
             continue  # en la primera escena manda el gancho
         if ln.get("palabra"):  # palabra clave gigante arriba (estilo ArkoExplica)
-            builder.add_text(ln["palabra"].upper(), s + 0.05, e, "Palabra", 0.5, 0.13,
+            builder.add_text(ln["palabra"].upper(), s + 0.05, e, "Palabra", 0.5, 0.20,
                              fx="\\fscx40\\fscy40\\t(0,120,\\fscx110\\fscy110)\\t(120,200,\\fscx100\\fscy100)",
                              layer=15)
         if ln.get("card") and not ln.get("anim") and not ln.get("doodle"):
@@ -493,6 +581,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         if ln.get("sfx") in sfx:
             sfx_events.append(Sfx(sfx[ln["sfx"]], nar.spans[i][0], aud["sfx_db"]))
     add_brand_layers(builder, project, total, hook, ends[0] if hook else 2.5)
+    cta_txt = add_cta(builder, script.get("cta"), total, float(b.get("cierre_loop", {}).get("destello_logo_seg", 0)))
     if script.get("parte"):  # etiqueta de serie, p. ej. "PART 1"
         builder.add_text(script["parte"].upper(), 0.0, total, "Badge", 0.5, 0.075, layer=16)
     ass = builder.write(tmp / "subs.ass")
@@ -506,6 +595,11 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         "plantilla_subtitulos": sub_style, "voz": f"{nar.engine}:{nar.voice}", "musica": Path(music).name,
         "hook": hook, "creditos": sorted(set(credits)) + ([music_credit] if music_credit else []),
         "tomas": [Path(sc.bg).name if sc and sc.bg else "animado" for sc in scenes],
+        "cortes": [round(c, 3) for c in cortes], "cta_pantalla": cta_txt,
+        "frases": [{"texto": t, "t0": round(a, 3), "t1": round(z, 3)} for t, (a, z) in zip(clean, nar.spans)],
     }
+    if script.get("estilo") == "iso" and m3d.get("activo"):
+        meta["planos_3d"] = [{"frase": i + 1, "ver": (bt.get("camara") or {}).get("ver"), **tk}
+                             for i, bt in enumerate(beats) for tk in bt["tomas"]]
     (work / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
