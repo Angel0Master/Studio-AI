@@ -236,7 +236,7 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
         Nunca repite un archivo dentro del video ni toma prestado el fondo de otra pregunta."""
         item = lib.get_any(topic, kind, used_in=vid_id)
         if item is None or item.path in seen:
-            item = _ai_fallback(project, f"{topic}, the subject alone, natural real-world setting, no people, no faces",
+            item = _ai_fallback(project, f"{topic} as the only subject, empty deserted scene, still life, real-world setting",
                                 n, _log, variant=n)
         if item is not None and item.path not in seen:
             seen.add(item.path)
@@ -338,10 +338,11 @@ def render_quiz(project: Project, quiz: dict, plantilla: str = "classic", logger
     }
     from studio_core.verificar import verificar
 
-    # Cada pregunta y su revelación llevan la fuente del banco; "verificado": true en el banco cuando la revises
+    # Fuente del banco por pregunta; "verificado": true o "reformulado" solo tras revisarla contra la fuente
     afs = [{"frase": i + 1, "afirmacion": quiz["questions"][ln["qi"]]["pregunta"],
             "fuente": quiz["questions"][ln["qi"]].get("fuente", ""),
-            "estado": "verificado" if quiz["questions"][ln["qi"]].get("verificado") else "pendiente"}
+            "estado": (v if isinstance(v := quiz["questions"][ln["qi"]].get("verificado"), str)
+                      else "verificado" if v else "pendiente")}
            for i, ln in enumerate(quiz["lines"]) if "qi" in ln]
     meta["afirmaciones"] = afs
     meta["verificacion"] = verificar(project, meta, {"hook": quiz["hook"], "lines": quiz["lines"],

@@ -50,7 +50,7 @@ def _rel(project: Project, path) -> str:
 
 
 CARTOON_STYLE = ("flat 2D cartoon vector illustration background, thick dark outlines, flat colors, simple shapes, "
-                 "animated explainer show style, empty scene, no people, no characters, no text, vertical composition")
+                 "animated explainer show style, empty deserted scene, still life, no text, vertical composition")
 
 
 def _cartoon_bg(project: Project, fondo: str, log_fn):
