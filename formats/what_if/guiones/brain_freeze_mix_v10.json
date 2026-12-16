@@ -85,7 +85,8 @@
      "camara": {
       "plano": "seguimiento"
      },
-     "fx": "frost"
+     "fx": "frost",
+     "particulas": "frio"
     },
     {
      "tipo": "actores",
@@ -116,7 +117,8 @@
       "dutch": 4
      },
      "evento": "congela",
-     "fx": "sparks"
+     "fx": "sparks",
+     "particulas": "frio"
     }
    ]
   },
@@ -146,7 +148,8 @@
      ],
      "camara": {
       "plano": "dos"
-     }
+     },
+     "particulas": "frio"
     },
     {
      "tipo": "actores",
@@ -202,7 +205,8 @@
      "camara": {
       "plano": "ots_1"
      },
-     "evento": "escaneo"
+     "evento": "escaneo",
+     "particulas": "frio"
     },
     {
      "tipo": "anatomia",
@@ -267,7 +271,8 @@
      "camara": {
       "plano": "primer_0",
       "dutch": -5
-     }
+     },
+     "particulas": "calor"
     }
    ]
   },
@@ -298,7 +303,8 @@
      ],
      "camara": {
       "plano": "primer_1"
-     }
+     },
+     "particulas": "calor"
     },
     {
      "tipo": "anatomia",
@@ -337,7 +343,8 @@
      "camara": {
       "plano": "dos"
      },
-     "fx": "glow"
+     "fx": "glow",
+     "particulas": "frio"
     },
     {
      "tipo": "actores",
@@ -362,7 +369,8 @@
      "camara": {
       "plano": "primer_0",
       "dutch": 4
-     }
+     },
+     "particulas": "frio"
     }
    ]
   }

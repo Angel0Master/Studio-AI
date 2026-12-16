@@ -957,6 +957,40 @@ def sparkles(S, center, t0, n=10, radius=1.6, color="#FFE066"):
         S.up(u)
 
 
+def particulas(S, kind, t0=0.0, t1=None, n=70):
+    """Partículas vivas en el encuadre: "frio" = escarcha/vaho que flota y cae girando; "calor" = brasas que suben
+    parpadeando. Se reparten en una caja alrededor del objetivo de la cámara y se reciclan (flujo continuo)."""
+    if S.cam_fn is None:
+        return
+    t1 = S.D + 0.5 if t1 is None else t1
+    tgt, dist = Vector(S.cam_fn(S.D * 0.5)[0]), float(S.cam_fn(S.D * 0.5)[1])
+    R = dist * 0.3  # medio ancho visible a la distancia del objetivo (vertical 9:16, lente ~35)
+    frio = kind == "frio"
+    cols = ("#E0F7FF", "#BAE6FD", "#FFFFFF") if frio else ("#FFB347", "#FF7A1A", "#FFD27A")
+    mats = [pmat(c, 0.2, emit=5.0 if frio else 9.0) for c in cols]
+    rng = random.Random(int(t0 * 31) + n + (0 if frio else 7))
+    for k in range(n):
+        p0 = Vector((rng.uniform(-R, R), rng.uniform(-R * 0.8, R * 0.3), rng.uniform(-R * 1.7, R * 1.7)))
+        vz = (-rng.uniform(0.08, 0.22) if frio else rng.uniform(0.35, 0.7)) * R
+        r = dist * rng.uniform(0.0025, 0.006) * (1.3 if frio else 1.0)
+        ph, sw = rng.uniform(0, 6.28), rng.uniform(0.6, 1.6)
+        d = ball("particula", mats[k % 3], r, tgt + p0, sub=1 if not frio else 2)
+        S.anim(d, "location", "scale")
+
+        def u(t, d=d, p0=p0, vz=vz, r=r, ph=ph, sw=sw):
+            if not t0 <= t <= t1:
+                d.scale = (0, 0, 0)
+                return
+            z = (p0.z + vz * t + R * 1.7) % (R * 3.4) - R * 1.7  # se recicla: flujo sin fin
+            x = p0.x + R * 0.12 * math.sin(t * sw + ph) + (R * 0.05 * t if frio else 0)
+            d.location = tgt + Vector((x, p0.y, z))
+            fade = c01((t - t0) / 0.3) * c01((t1 - t) / 0.3)
+            flick = (0.75 + 0.25 * math.sin(t * 9 * sw + ph)) if frio else (0.5 + 0.5 * abs(math.sin(t * 13 * sw + ph)))
+            s_ = r * fade * flick
+            d.scale = (s_, s_, s_)
+        S.up(u)
+
+
 def flash_light(S, loc, t0, energy=6000, color="#FFC46B"):
     li = bpy.data.lights.new("flash", "POINT")
     li.color, li.shadow_soft_size = rgba(color)[:3], 1.0
@@ -2237,6 +2271,12 @@ def render_shot(spec, job, idx):
             S.cam_fn = lambda t: ((0, 0, 1), 8, 0, 10, 35)
     if S.cam_fn is None:
         S.cam_fn = lambda t: ((0, 0, 1), 8, 0, 10, 35)
+    kind = spec.get("particulas") or {"frost": "frio", "glow": "calor"}.get(str(spec.get("fx") or ""))
+    if kind in ("frio", "calor") and tipo != "anatomia":  # la anatomía las pone ella misma en su momento
+        try:
+            particulas(S, kind)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
     if modo_historia:  # tinta Freestyle + materiales toon + luz del beat
         try:
             historia.post(S, sys.modules[__name__])

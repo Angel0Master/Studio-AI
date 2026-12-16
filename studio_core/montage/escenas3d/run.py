@@ -355,11 +355,10 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
             if sp.get("variante") is None:
                 sp["variante"] = {}
             continue
+        if j and sp.get("transicion") != "corte":  # sin cortes duros: fundido con acercamiento entre tomas
+            sp["xfade"] = 14 if nueva else 10
         if nueva:
-            sp["entrada"] = "whip"
-            shots[j - 1]["salida"] = "whip"
-            shots[j - 1]["dir"] = sp["dir"]
-            sfx.append(("whoosh", max(0.0, sp["_t0"] - 0.14), -6))
+            sfx.append(("whoosh", max(0.0, sp["_t0"] - 0.2), -12))
         if sp.get("variante") is None and j:
             sp["variante"] = {} if sp.get("tipo") == "actores" else VARIANTES[(j + sp["_linea"]) % len(VARIANTES)]
     for sp in shots:
@@ -657,9 +656,19 @@ def render_escenas3d(shots, total, out: Path, work: Path, fps=30, w=1080, h=1920
     return out
 
 
+def _zoom(im, z: float):
+    """Acercamiento centrado (recorta y reescala al mismo tamaño)."""
+    if z <= 1.001:
+        return im
+    W, H = im.size
+    w, h = int(W / z), int(H / z)
+    x, y = (W - w) // 2, (H - h) // 2
+    return im.crop((x, y, x + w, y + h)).resize((W, H))
+
+
 def _fundidos(shots, seq: Path) -> None:
-    """Historias: fundido de N cuadros en cada cambio de plano marcado con "xfade" (sin cortes duros).
-    Mezcla la cola del plano A con el arranque del plano B alrededor del corte; no cambia la duración."""
+    """Fundido de N cuadros en cada cambio de plano marcado con "xfade" (sin cortes duros): el plano A se acerca
+    mientras se desvanece y el B entra desde un poco más cerca y se abre (zoom continuo). No cambia la duración."""
     if not any(sp.get("xfade") for sp in shots):
         return
     from PIL import Image
@@ -684,7 +693,9 @@ def _fundidos(shots, seq: Path) -> None:
             a = files[min(a_last, idx)]
             b = files[max(b_first, idx)]
             alpha = (k + half + 0.5) / n
-            frames[idx] = Image.blend(Image.open(a).convert("RGB"), Image.open(b).convert("RGB"), alpha)
+            ease = alpha * alpha * (3 - 2 * alpha)
+            frames[idx] = Image.blend(_zoom(Image.open(a).convert("RGB"), 1 + 0.10 * ease),
+                                      _zoom(Image.open(b).convert("RGB"), 1 + 0.10 * (1 - ease)), ease)
         for idx, im in frames.items():
             dst = files[idx]
             try:

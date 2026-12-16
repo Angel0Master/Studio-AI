@@ -335,3 +335,9 @@ def t_anatomia(S, B):
     dist = S.fit(ancho, ancho * 1.3)
     S.cam_fn = lambda t: (tgt, dist * B.lerp(1.15, 0.92, B.e_io(t / D)), B.lerp(-24, 8, B.e_io(t / D)),
                           B.lerp(10, 4, B.e_io(t / D)), 38)
+    # partículas: frío desde que el hielo toca el paladar; en "lengua" el frío da paso al calor
+    if foco == "lengua":
+        B.particulas(S, "frio", 0.0, tm + 0.2, 45)
+        B.particulas(S, "calor", tm - 0.1, None, 60)
+    elif frozen:
+        B.particulas(S, "frio", max(0.0, frio_t - 0.15), None, 70 if foco in ("frio", "todo") else 40)

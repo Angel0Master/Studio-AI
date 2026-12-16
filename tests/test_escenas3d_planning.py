@@ -62,8 +62,9 @@ class PlanificacionEscenas3D(unittest.TestCase):
         self.assertEqual([s["fondo"] for s in shots], ["cocina", "cocina", "lab", "lab"])
         self.assertEqual(shots[0]["objetos"][0]["t"], 0.3)
         self.assertEqual(shots[2]["tm"], 0.8)
-        self.assertEqual(shots[2]["entrada"], "whip")
-        self.assertEqual(shots[1]["salida"], "whip")
+        self.assertEqual(shots[2]["xfade"], 14)  # cambio de frase: fundido con zoom largo, sin barrido
+        self.assertEqual(shots[1]["xfade"], 10)  # misma frase: fundido corto
+        self.assertNotIn("salida", shots[1])
         self.assertEqual(len([event for event in sfx if event[0] == "whoosh" and 2.8 <= event[1] <= 3]), 1)
         self.assertEqual(sum(s["frames"] for s in shots), 180)
         self.assertEqual(cuts, [s["_t0"] for s in shots])
