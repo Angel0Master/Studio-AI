@@ -68,7 +68,8 @@ TIPOS = {
 }
 FONDOS = ("estudio", "cocina", "lab", "cielo", "espacio")
 VARIANTES = [{"az": 28, "dist": 0.8}, {"az": -30, "dist": 0.9, "el": 8}, {"az": 12, "dist": 0.68, "el": -4},
-             {"az": -18, "dist": 1.1, "el": 14}]
+             {"az": -18, "dist": 1.1, "el": 14}, {"az": 42, "dist": 0.75, "el": -10}, {"az": -45, "dist": 1.0, "el": 28},
+             {"az": 0, "dist": 0.64, "el": 3}, {"az": 60, "dist": 1.15, "el": 12}]
 
 # palabra dicha -> efecto (se oye lo que se dice)
 KEY_SFX = [
@@ -321,6 +322,7 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
                 spec["_t0"], spec["_t1"] = a0, a1
                 spec["_linea"], spec["_k"] = i, (k, 0 if action else ordinal)
                 shots.append(spec)
+    _diversificar(shots)
     # frames exactos (sin huecos)
     nf_total = int(round(total * fps))
     for j, sp in enumerate(shots):
@@ -355,6 +357,28 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
         sfx += _sfx_for(sp)
     sfx += _keyword_sfx(words, sfx)
     return shots, sfx, [sp["_t0"] for sp in shots]
+
+
+SIMPLES = {"presenta": 2, "proceso": 1, "crece": 2, "orbita": 2}  # máximo de veces por video
+ALTERNAS = {1: ("reaccion", "rayos_x", "crece"), 2: ("orbita", "vs", "rayos_x", "reaccion")}  # mismos objetos, sin
+# cambiar el sentido (nada de explotar ni chocar lo que no explota)
+
+
+def _diversificar(shots: list[dict]) -> None:
+    """Los guiones repiten presenta/proceso (objetos flotando y flechas): pasa el exceso a plantillas más vivas."""
+    usos: dict[str, int] = {}
+    prev = None
+    for sp in shots:
+        tipo, n = sp["tipo"], len(sp.get("objetos") or [])
+        if tipo in SIMPLES and n and (tipo == prev or usos.get(tipo, 0) >= SIMPLES[tipo]):
+            ops = [t for t in ALTERNAS[min(n, 2)] if t != prev and usos.get(t, 0) < SIMPLES.get(t, 3)]
+            if ops:
+                tipo = min(ops, key=lambda t: usos.get(t, 0))  # la menos usada hasta ahora
+                sp["tipo"] = tipo
+                if tipo == "crece" and n < 2:
+                    sp["_ref"] = "modelo:persona"
+        usos[tipo] = usos.get(tipo, 0) + 1
+        prev = tipo
 
 
 def _spec(tk, ln, i, k, p, a0, a1, anchor, words, s0, s1, emoji_fn, fondo, emph_times):
