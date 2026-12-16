@@ -201,6 +201,13 @@ def _continuacion(tk, words, a0, a1, p):
     return dict(base, tipo="texto", texto=_texto_narrado(words, a0, a1, p, tk))
 
 
+ACCION_SIGUE = {"explica": "señala", "habla": "explica", "señala": "habla", "escucha": "piensa", "idle": "escucha",
+                "piensa": "escucha", "saluda": "celebra", "celebra": "salta", "usa": "trabaja", "trabaja": "usa",
+                "sostiene": "explica", "bebe": "sostiene", "tiembla": "piensa", "dolor": "retrocede"}
+# movimientos de cámara: cada toma se mueve distinto que la anterior (nunca solo un acercamiento repetido)
+MOVS = ("orbita_izq", "grua_sube", "travelling", "empuje", "orbita_der", "espiral", "grua_baja", "vertigo", "aleja")
+
+
 def _plano_alterno_actores(tk: dict, ordinal: int, es_antes: bool) -> dict:
     """Corta a otro ángulo cinematográfico real (plano/contraplano/reacción/sobre-hombro) en la misma escena 3D."""
     cam = dict(tk.get("camara") or {})
@@ -232,7 +239,8 @@ def _plano_alterno_actores(tk: dict, ordinal: int, es_antes: bool) -> dict:
             ad.pop("de", None)
             if ad.get("expresion_en"):
                 ad["expresion"] = ad.pop("expresion_en")
-            ad.pop("accion_en", None)
+            # el plano siguiente sigue la acción, no la repite: queda la acción posterior o una distinta
+            ad["accion"] = ad.pop("accion_en", None) or ACCION_SIGUE.get(ad.get("accion", "idle"), ad.get("accion", "idle"))
         else:
             ad.pop("expresion_en", None)
             ad.pop("accion_en", None)
@@ -363,6 +371,7 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
             sfx.append(("whoosh", max(0.0, sp["_t0"] - 0.2), -12))
         if sp.get("variante") is None and j:
             sp["variante"] = {} if sp.get("tipo") == "actores" else VARIANTES[(j + sp["_linea"]) % len(VARIANTES)]
+        sp.setdefault("mov", MOVS[(j * 4 + len(shots)) % len(MOVS)])  # paso 4 (coprimo con 9): nunca seguidos iguales
     for sp in shots:
         sfx += _sfx_for(sp)
     sfx += _keyword_sfx(words, sfx)

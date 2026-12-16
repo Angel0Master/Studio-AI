@@ -28,3 +28,13 @@ class Variedad(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContinuacionActores(unittest.TestCase):
+    def test_la_continuacion_no_repite_la_accion(self):
+        from studio_core.montage.escenas3d.run import _plano_alterno_actores
+        tk = {"tipo": "actores", "camara": {"plano": "dos"},
+              "actores": [{"id": "leo", "accion": "bebe", "accion_en": "dolor"}, {"id": "maya", "accion": "explica"}]}
+        out = _plano_alterno_actores(tk, 1, es_antes=False)
+        self.assertEqual([a["accion"] for a in out["actores"]], ["dolor", "señala"])
+        self.assertNotEqual(out["camara"]["plano"], "dos")

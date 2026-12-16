@@ -248,6 +248,20 @@ def solidify(ob, t):
 # ------------------------------------------------------------------ la toma
 
 
+# (az0, az1, el0, el1, dist0, dist1[, lateral0, lateral1]) sumados al plano de la plantilla
+MOVS_CAM = {
+    "orbita_izq": (22, -22, 0, 4, 1.0, 0.95),
+    "orbita_der": (-22, 22, 4, 0, 0.95, 1.0),
+    "grua_sube": (-6, 6, -10, 22, 1.05, 0.95),
+    "grua_baja": (6, -6, 26, -2, 1.0, 0.92),
+    "travelling": (-8, 8, 2, 2, 0.95, 0.95, -0.22, 0.22),
+    "empuje": (-4, 4, 6, 2, 1.18, 0.8),
+    "aleja": (4, -4, 0, 8, 0.82, 1.12),
+    "espiral": (-30, 28, 18, 2, 1.12, 0.82),
+    "vertigo": (0, 6, 4, 4, 1.25, 0.8),
+}
+
+
 class Shot:
     def __init__(self, spec, job):
         self.spec, self.job = spec, job
@@ -338,6 +352,17 @@ class Shot:
         el += float(var.get("el", 0))
         dist *= float(var.get("dist", 1))
         lens *= float(var.get("lens", 1))
+        mv = MOVS_CAM.get(str(self.spec.get("mov") or ""))
+        if mv:  # movimiento propio de la toma sobre el de la plantilla
+            k = e_io(c01(t / max(self.D, 0.1)))
+            az += lerp(mv[0], mv[1], k)
+            el += lerp(mv[2], mv[3], k)
+            f = lerp(mv[4], mv[5], k)
+            dist *= f
+            if self.spec.get("mov") == "vertigo":  # vértigo: la lente compensa la distancia (fondo que se estira)
+                lens *= f
+            if len(mv) > 6:  # travelling lateral
+                tgt = Vector(tgt) + Vector((lerp(mv[6], mv[7], k) * dist, 0, 0))
         if self.spec.get("entrada") == "zoom" and t < 0.4:  # arranque con empujón de cámara (frame 1 en movimiento)
             dist *= 1 + 0.35 * (1 - e_out(t / 0.4))  # conservar sujeto visible desde el primer cuadro
             az += 12 * (1 - e_out(t / 0.4))
