@@ -1,0 +1,370 @@
+{
+ "id": "what_if_brain_freeze_mix_v10",
+ "reemplaza": "what_if_brain_freeze_mix_v9",
+ "tema": "Why does cold drink give you instant brain freeze (and the tongue trick)?",
+ "estilo": "escenas3d",
+ "hook": {
+  "tipo": "contradiccion",
+  "pantalla": "Your brain doesn't actually freeze"
+ },
+ "hooks": [
+  {
+   "tipo": "contradiccion",
+   "pantalla": "Your brain doesn't actually freeze"
+  },
+  {
+   "tipo": "brecha_curiosidad",
+   "pantalla": "Why cold drinks stab your forehead in seconds"
+  },
+  {
+   "tipo": "ruptura_visual",
+   "pantalla": "Press your tongue here to stop brain freeze"
+  }
+ ],
+ "fuentes": [
+  "Johns Hopkins Medicine, How to Ease Brain Freeze: cold stimulus on the roof of the mouth causes blood vessels in the head to constrict and rapidly dilate, triggering the trigeminal nerve so pain is felt in the forehead; pressing the warm tongue against the roof of the mouth warms the palate and eases it. https://www.hopkinsmedicine.org/health/conditions-and-diseases/headache/how-to-ease-brain-freeze",
+  "Cleveland Clinic, Brain Freeze (Sphenopalatine Ganglioneuralgia): brain tissue itself has no pain-sensitive nerve receptors; brain freeze pain comes from blood vessels and the trigeminal nerve reacting to sudden cold on the palate. https://my.clevelandclinic.org/health/diseases/21478-brain-freeze"
+ ],
+ "afirmaciones": [
+  {
+   "frase": 4,
+   "afirmacion": "El tejido cerebral no tiene receptores de dolor; los vasos sanguíneos se contraen y dilatan rápidamente",
+   "fuente": "https://my.clevelandclinic.org/health/diseases/21478-brain-freeze",
+   "estado": "verificado"
+  },
+  {
+   "frase": 5,
+   "afirmacion": "El nervio trigémino envía la señal que se siente como dolor en la frente",
+   "fuente": "https://www.hopkinsmedicine.org/health/conditions-and-diseases/headache/how-to-ease-brain-freeze",
+   "estado": "verificado"
+  },
+  {
+   "frase": 6,
+   "afirmacion": "Presionar la lengua tibia contra el paladar ayuda a calentarlo y aliviar el dolor rápido",
+   "fuente": "https://www.hopkinsmedicine.org/health/conditions-and-diseases/headache/how-to-ease-brain-freeze",
+   "estado": "verificado"
+  }
+ ],
+ "disparadores": [
+  "curiosidad",
+  "humor_personajes",
+  "sorpresa"
+ ],
+ "cta": "save share",
+ "fondo": "calle",
+ "lines": [
+  {
+   "text": "Gulp an icy drink too fast and your forehead instantly *screams* in pain.",
+   "tomas": [
+    {
+     "tipo": "actores",
+     "escenario": "calle_cafe",
+     "en": "Gulp",
+     "actores": [
+      {
+       "id": "leo",
+       "de": [
+        -2.1,
+        0.35
+       ],
+       "x": -0.6,
+       "y": 0.18,
+       "habla": true,
+       "accion": "bebe",
+       "expresion": "feliz",
+       "objeto_mano": "hielo"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "escucha",
+       "expresion": "duda"
+      }
+     ],
+     "camara": {
+      "plano": "seguimiento"
+     },
+     "fx": "frost"
+    },
+    {
+     "tipo": "actores",
+     "escenario": "calle_cafe",
+     "en": "screams",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "bebe",
+       "accion_en": "dolor",
+       "expresion": "feliz",
+       "expresion_en": "dolor",
+       "objeto_mano": "hielo"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "escucha",
+       "accion_en": "retrocede",
+       "expresion": "sorpresa"
+      }
+     ],
+     "camara": {
+      "plano": "primer_0",
+      "dutch": 4
+     },
+     "evento": "congela",
+     "fx": "sparks"
+    }
+   ]
+  },
+  {
+   "text": "Everyone calls it brain *freeze*, so why doesn't your brain get cold?",
+   "tomas": [
+    {
+     "tipo": "actores",
+     "escenario": "calle_cafe",
+     "en": "freeze",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "tiembla",
+       "expresion": "frio"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "habla": true,
+       "accion": "explica",
+       "expresion": "explica"
+      }
+     ],
+     "camara": {
+      "plano": "dos"
+     }
+    },
+    {
+     "tipo": "actores",
+     "escenario": "calle_cafe",
+     "en": "cold",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "piensa",
+       "expresion": "duda"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "escucha",
+       "expresion": "esceptico"
+      }
+     ],
+     "camara": {
+      "plano": "primer_1"
+     }
+    }
+   ]
+  },
+  {
+   "text": "But here's the *crazy* part: icy liquid hits the *roof* of your mouth.",
+   "tomas": [
+    {
+     "tipo": "actores",
+     "escenario": "laboratorio",
+     "en": "crazy",
+     "actores": [
+      {
+       "id": "prof",
+       "x": -0.6,
+       "y": 0.18,
+       "habla": true,
+       "accion": "explica",
+       "expresion": "sorpresa"
+      },
+      {
+       "id": "leo",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "escucha",
+       "accion_en": "salta",
+       "expresion": "shock"
+      }
+     ],
+     "camara": {
+      "plano": "ots_1"
+     },
+     "evento": "escaneo"
+    },
+    {
+     "tipo": "anatomia",
+     "en": "roof",
+     "foco": "frio",
+     "fondo": "lab",
+     "fx": "frost"
+    }
+   ]
+  },
+  {
+   "text": "Your actual *brain* can't even feel pain, but blood vessels *slam* tight then swell.",
+   "tomas": [
+    {
+     "tipo": "anatomia",
+     "en": "brain",
+     "foco": "cerebro",
+     "fondo": "lab",
+     "etiqueta": "BRAIN: NO PAIN SENSORS",
+     "fx": "xray_scan"
+    },
+    {
+     "tipo": "anatomia",
+     "en": "slam",
+     "foco": "vasos",
+     "fondo": "lab",
+     "fx": "shake"
+    }
+   ]
+  },
+  {
+   "text": "Wait for it: a facial *nerve* panics and shoots lightning straight into your *forehead*.",
+   "tomas": [
+    {
+     "tipo": "anatomia",
+     "en": "lightning",
+     "foco": "nervio",
+     "fondo": "lab",
+     "fx": "sparks"
+    },
+    {
+     "tipo": "actores",
+     "escenario": "laboratorio",
+     "en": "forehead",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "dolor",
+       "expresion": "dolor"
+      },
+      {
+       "id": "prof",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "señala",
+       "expresion": "explica",
+       "habla": true
+      }
+     ],
+     "camara": {
+      "plano": "primer_0",
+      "dutch": -5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Press your warm *tongue* firmly to the roof of your mouth to *melt* the cold fast.",
+   "tomas": [
+    {
+     "tipo": "actores",
+     "escenario": "sala",
+     "en": "tongue",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "idle",
+       "expresion": "duda",
+       "expresion_en": "lengua"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "habla": true,
+       "accion": "explica",
+       "expresion": "lengua"
+      }
+     ],
+     "camara": {
+      "plano": "primer_1"
+     }
+    },
+    {
+     "tipo": "anatomia",
+     "en": "melt",
+     "foco": "lengua",
+     "fondo": "lab",
+     "fx": "glow"
+    }
+   ]
+  },
+  {
+   "text": "Save this trick and send it to a friend before their next icy *drink* makes them *scream*.",
+   "tomas": [
+    {
+     "tipo": "actores",
+     "escenario": "sala",
+     "en": "drink",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "bebe",
+       "expresion": "feliz",
+       "objeto_mano": "hielo"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "saluda",
+       "expresion": "rie",
+       "habla": true
+      }
+     ],
+     "camara": {
+      "plano": "dos"
+     },
+     "fx": "glow"
+    },
+    {
+     "tipo": "actores",
+     "escenario": "sala",
+     "en": "scream",
+     "actores": [
+      {
+       "id": "leo",
+       "x": -0.6,
+       "y": 0.18,
+       "accion": "dolor",
+       "expresion": "panico"
+      },
+      {
+       "id": "maya",
+       "x": 0.62,
+       "y": 0.18,
+       "accion": "celebra",
+       "expresion": "rie"
+      }
+     ],
+     "camara": {
+      "plano": "primer_0",
+      "dutch": 4
+     }
+    }
+   ]
+  }
+ ]
+}

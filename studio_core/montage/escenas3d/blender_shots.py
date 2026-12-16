@@ -33,7 +33,8 @@ def _opcional(nombre):
 
 
 # modelos 3D procedurales + actores 3D con esqueleto y sets cinematográficos
-catalogo, historia, modelos3d, sets3d = (_opcional(n) for n in ("catalogo", "historia", "modelos3d", "sets3d"))
+catalogo, historia, modelos3d, sets3d, anatomia3d = (_opcional(n) for n in (
+    "catalogo", "historia", "modelos3d", "sets3d", "anatomia3d"))
 
 # ------------------------------------------------------------------ utilidades
 
@@ -2152,7 +2153,7 @@ TEMPLATES = {"presenta": t_presenta, "cae": t_cae, "corta": t_corta, "crece": t_
              "choque": t_choque, "proceso": t_proceso, "interior": t_interior, "cifra": t_cifra, "texto": t_cifra,
              "compara": t_compara, "lluvia": t_lluvia, "orbita": t_orbita, "planeta": t_planeta, "cocina": t_cocina,
              "rayos_x": t_rayos_x, "vs": t_vs, "reaccion": t_reaccion}
-DEFAULT_ENV = {"cocina": "cocina", "corta": "cocina", "planeta": "espacio", "orbita": "espacio", "rayos_x": "lab"}
+DEFAULT_ENV = {"cocina": "cocina", "corta": "cocina", "planeta": "espacio", "orbita": "espacio", "rayos_x": "lab", "anatomia": "lab"}
 
 
 # ------------------------------------------------------------------ render
@@ -2220,6 +2221,8 @@ def render_shot(spec, job, idx):
             historia.t_escena(S, sys.modules[__name__])
         elif tipo == "actores" and sets3d is not None:  # actores 3D con esqueleto, rostro expresivo y sets nuevos
             sets3d.t_actores(S, sys.modules[__name__])
+        elif tipo == "anatomia" and anatomia3d is not None:  # corte de cabeza: nervios, vasos, lengua, articulaciones
+            anatomia3d.t_anatomia(S, sys.modules[__name__])
         else:
             TEMPLATES.get(tipo, t_presenta)(S)
     except Exception:  # noqa: BLE001

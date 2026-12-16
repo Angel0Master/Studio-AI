@@ -83,6 +83,18 @@ CLIPS = {
     "desmaya": ["Death_A"],
     "sentado": ["Sit_Chair_Idle"],
     "busca": ["Rummage", "Working_C"],
+    # gestos con la mano en la cara (IK sobre el clip): ilustran lo que se dice
+    "dolor": ["Idle_B"],
+    "bebe": ["Holding_B", "Idle_A"],
+    "piensa": ["Idle_A"],
+    "tiembla": ["Idle_B"],
+    "sienta": ["Sit_Floor_Idle"],
+}
+# gesto -> (manos, objetivo en coords del rostro): la muñeca va ahí con IK de 2 huesos
+GESTOS = {
+    "dolor": (("r", "l"), {"r": (-0.07, -0.43, 0.13), "l": (0.07, -0.43, 0.13)}),  # ambas manos a la frente
+    "bebe": (("r",), {"r": (-0.02, -0.45, -0.05)}),                                 # vaso a la boca
+    "piensa": (("r",), {"r": (-0.02, -0.40, -0.17)}),                               # mano en la barbilla
 }
 
 # (eye_sx, eye_sz, lid_drop, brow_z, brow_rot_L, brow_rot_R, mouth_sx, mouth_sz, mouth_x, mouth_rot, pupil_s, sudor)
@@ -98,6 +110,9 @@ EXPRESIONES = {
     "esceptico": (1.00, 0.84,  0.22,  0.008, -0.30,  0.25, 0.88, 0.28, 0.030, 0.16, 0.95, False),
     "enojo":     (1.04, 0.82,  0.28, -0.018, -0.38,  0.38, 1.06, 0.44, 0.00, 0.00, 0.86, False),
     "orgulloso": (1.04, 0.86,  0.18,  0.020, -0.12,  0.18, 1.30, 0.64, 0.02, 0.10, 1.04, False),
+    "dolor":     (1.00, 0.62,  0.48, -0.010,  0.34, -0.34, 1.30, 0.60, 0.00, 0.00, 0.88, True),
+    "lengua":    (1.10, 1.00, -0.05,  0.030,  0.12, -0.12, 1.05, 1.25, 0.00, 0.00, 1.00, False),
+    "frio":      (1.08, 0.80,  0.25,  0.010,  0.25, -0.25, 1.20, 0.40, 0.00, 0.00, 0.90, False),
 }
 
 _ACTIONS_LOADED = False
@@ -346,12 +361,14 @@ def _build_face_rig(S, B, head_anchor, cfg, tag):
     S.anim(mouth_root, "location", "rotation_euler", "scale")
     _sphere_part(B, mouth_root, f"{tag}_mouth_cav", boca_int, (0, 0, 0), (0.072, 0.022, 0.044), sub=3)
     _box_part(B, mouth_root, f"{tag}_teeth", dientes_mat, (0, -0.012, 0.022), (0.085, 0.014, 0.016), bevel=0.004)
-    _sphere_part(B, mouth_root, f"{tag}_tongue", lengua_mat, (0, -0.008, -0.020), (0.044, 0.012, 0.018), sub=2)
+    tongue = _sphere_part(B, mouth_root, f"{tag}_tongue", lengua_mat, (0, -0.008, -0.020), (0.044, 0.012, 0.018), sub=2)
+    S.anim(tongue, "location", "scale")
 
     sweat = _sphere_part(B, head_anchor, f"{tag}_sweat", sudor_mat, (0.21, -0.21, HZ + 0.16), (0.022, 0.019, 0.036), sub=2)
     S.anim(sweat, "location", "scale")
 
-    return {"eyes": eyes, "pupils": pupils, "lids": lids, "brows": brows, "mouth": mouth_root, "sweat": sweat}
+    return {"eyes": eyes, "pupils": pupils, "lids": lids, "brows": brows, "mouth": mouth_root, "sweat": sweat,
+            "tongue": tongue}
 
 
 def _lerp_tuple(a, b, k):
@@ -412,6 +429,22 @@ def spawn_actor(S, B, spec: dict, idx: int, all_specs: list[dict], word_spans: l
     _build_outfit_details(B, chest_anchor, base_cfg, tag)
     face = _build_face_rig(S, B, head_anchor, base_cfg, tag)
 
+    acc0, acc1 = spec.get("accion", ""), spec.get("accion_en")
+    gesto = acc1 if acc1 in GESTOS else (acc0 if acc0 in GESTOS else None)
+    gesto_t0 = (S.tm - 0.15) if gesto and gesto == acc1 else 0.1
+    iks = []
+    if gesto:
+        manos, objetivos = GESTOS[gesto]
+        for lado in manos:
+            bn = f"lowerarm.{lado}"
+            if bn not in arm.pose.bones:
+                continue
+            tg = B.empty(f"{tag}_ik_{lado}", (objetivos[lado][0], objetivos[lado][1], HZ + objetivos[lado][2]))
+            tg.parent = head_anchor
+            con = arm.pose.bones[bn].constraints.new("IK")
+            con.target, con.chain_count, con.influence = tg, 2, 0.0
+            S.anim(con, "influence")
+            iks.append(con)
     mano_prop = spec.get("objeto_mano")
     if mano_prop:
         use_left = spec.get("mano") == "izquierda"
@@ -576,6 +609,11 @@ def spawn_actor(S, B, spec: dict, idx: int, all_specs: list[dict], word_spans: l
         hop_z = 0.0
         if (acc_tm in ("salta", "retrocede") or exp1_name in ("shock", "panico")) and tm <= t <= tm + 0.42:
             hop_z = 0.16 * math.sin(math.pi * (t - tm) / 0.42)
+        if "tiembla" in (acc_base, acc_tm) and t >= (tm if acc_tm == "tiembla" else 0.0):
+            px += 0.012 * math.sin(t * 61 + idx)
+            py += 0.008 * math.sin(t * 47)
+        for con in iks:
+            con.influence = B.e_io(B.c01((t - gesto_t0) / 0.35))
         root.location = (px, py, pz + hop_z)
         root.rotation_euler = (0, 0, yaw)
 
@@ -618,6 +656,11 @@ def spawn_actor(S, B, spec: dict, idx: int, all_specs: list[dict], word_spans: l
         face["mouth"].rotation_euler = (0, mrot, 0)
         face["mouth"].scale = (width_x, 1.0, max(0.18, open_z))
 
+        lengua_k = (1.0 - k_exp) * (exp0_name == "lengua") + k_exp * (exp1_name == "lengua") if exp1_name != exp0_name \
+            else float(exp0_name == "lengua")
+        lengua_k *= 0.85 + 0.15 * math.sin(t * 9)
+        face["tongue"].location = (0, -0.008 - 0.085 * lengua_k, -0.020 - 0.02 * lengua_k)
+        face["tongue"].scale = (0.044 + 0.012 * lengua_k, 0.012 + 0.085 * lengua_k, 0.018)
         if has_sweat:
             dt_s = max(0.0, t - (tm if exp1_name in ("shock", "panico") and exp0_name != exp1_name else 0.0))
             slide = (dt_s * 0.22) % 0.16

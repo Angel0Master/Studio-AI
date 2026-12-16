@@ -54,13 +54,22 @@ TIPOS = {
     "actores": "CINEMATIC 3D CHARACTERS (Pixar/Zack-D style): 1-2 articulated 3D humans (\"actores\": [{\"id\": "
                "leo|maya|chef|sam|prof|kid, \"x\": -0.85, \"y\": 0.15, optional \"de\": [-2.2, 0.4] to walk in, "
                "\"habla\": true/false, \"accion\": habla|explica|saluda|celebra|salta|usa|recoge|lanza|sostiene|"
-               "corta|mezcla|trabaja|retrocede, optional \"accion_en\": action triggered at \"en\", \"expresion\": "
-               "neutral|explica|feliz|rie|sorpresa|shock|panico|duda|esceptico|enojo|orgulloso, optional "
+               "corta|mezcla|trabaja|retrocede|bebe (glass to mouth)|dolor (both hands to forehead)|piensa (hand on "
+               "chin)|tiembla (shivers)|sienta, optional \"accion_en\": action triggered at \"en\", \"expresion\": "
+               "neutral|explica|feliz|rie|sorpresa|shock|panico|duda|esceptico|enojo|orgulloso|dolor|frio|lengua "
+               "(sticks the tongue out), optional "
                "\"expresion_en\": expression triggered at \"en\", optional \"objeto_mano\": 3D model held in hand}]) "
                "inside custom lived-in 3D sets (\"escenario\": cocina_isla|laboratorio|sala|calle_cafe|plaza_historica), "
                "with tabletop 3D props (\"mesa\": [{\"modelo\": \"...\", \"x\": 0.0}]), physical events at \"en\" "
                "(\"evento\": chispas|explota|congela|vapor|brilla|escaneo) and multi-camera film angles "
                "(\"camara\": {\"plano\": dos|primer_0|primer_1|ots_0|ots_1|seguimiento|detalle|general, optional \"dutch\"})",
+    "anatomia": "DETAILED 3D ANATOMY CUTAWAY of a human head (side view, x-ray skin, open skull): brain with real "
+                "folds, roof of mouth, moving tongue, trigeminal nerve with glowing impulses, pulsing arteries and "
+                "veins, jaw joint and neck vertebrae. \"foco\": frio (ice hits the roof of the mouth and freezes it)|"
+                "vasos (vessels squeeze then swell and throb)|nervio (impulses race along the nerve to the forehead = "
+                "pain)|cerebro (the brain itself lights up)|lengua (tongue presses the palate and warms it)|"
+                "articulacion (jaw opens on its joint); the action happens at \"en\"; optional \"etiqueta\" (short "
+                "on-screen label). No \"objetos\" needed",
     "escena": "STORY MODE (\"modo\": \"historia\"): 2D cartoon characters (assets/personajes/<id>.png) in a 3D toon set "
               "(\"lugar\": calle|oficina|cocina) with ink outlines; \"luz\": dia|dorado|noche; \"personajes\", \"props\", "
               "\"tanque\", \"evento\" (fuga|pinta|gruñe|revienta|ola|espesa) at the \"en\" word, \"camara\" "
@@ -247,7 +256,7 @@ def _plano_alterno(cam: dict, n: int) -> dict:
 
 def _escenario(tipo, fondo):
     return ("cocina" if tipo in ("cocina", "corta") else
-            "lab" if tipo == "rayos_x" and fondo == "estudio" else
+            "lab" if tipo == "anatomia" or (tipo == "rayos_x" and fondo == "estudio") else
             "espacio" if tipo in ("planeta", "orbita") and fondo != "cocina" else
             "estudio" if tipo in ("compara", "lluvia") and fondo == "espacio" else fondo)
 
@@ -395,7 +404,7 @@ def _spec(tk, ln, i, k, p, a0, a1, anchor, words, s0, s1, emoji_fn, fondo, emph_
         if t is None and j == 0 and anchor is not None and tk.get("en") and tipo in ("presenta", "cae", "cocina", "proceso", "lluvia"):
             t = anchor
         objs.append({"png": str(png), "t": None if t is None else round(t - a0, 3)})
-    if not objs and tipo not in ("cifra", "texto", "planeta", "escena", "actores"):  # sin emoji disponible: palabra clave en 3D
+    if not objs and tipo not in ("cifra", "texto", "planeta", "escena", "actores", "anatomia"):  # sin emoji disponible: palabra clave en 3D
         tipo = "texto"
         tk = {"texto": tk.get("texto") or _auto_toma(dict(ln, emoji=None))["texto"], "fondo": tk.get("fondo")}
     dur = a1 - a0
@@ -511,6 +520,13 @@ def _sfx_for(sp) -> list:
             ev.append(("sizzle", T(min(times)), -4))
     elif tipo == "rayos_x":
         ev += [("scan", T(max(0.05, tm - 0.25)), -5), ("zap", T(tm + 0.12), -6)]
+    elif tipo == "anatomia":
+        foco = str(sp.get("foco") or "todo")
+        ev += {"frio": [("splash", T(max(0.0, tm - 0.4)), -8), ("scan", T(tm), -6)],
+               "nervio": [("zap", T(max(0.0, tm - 0.5)), -6), ("zap", T(tm + 0.15), -3)],
+               "vasos": [("riser", T(max(0.0, tm - 0.6)), -9), ("boom", T(tm), -8)],
+               "lengua": [("sizzle", T(tm), -9), ("sparkle", T(tm + 0.1), -7)],
+               }.get(foco, [("scan", T(max(0.05, tm - 0.2)), -6)])
     elif tipo == "vs":
         ev += [("whoosh", T(max(0.0, tm - 0.35)), -6), ("slam", T(tm), -1), ("zap", T(tm + 0.08), -5)]
     elif tipo == "reaccion":

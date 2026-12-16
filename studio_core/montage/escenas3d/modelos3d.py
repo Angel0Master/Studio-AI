@@ -1116,16 +1116,75 @@ def _b_moneda(b):
     b.add(cube(), oro_brillo, loc=(0, -0.02, 0.88), scl=(0.42, 0.05, 0.12), bev=0.02)
 
 
-def _b_cerebro(b):
-    rosa = mat_tex("#F472B6", "#FB7185", 8.0, 0.32, bump=0.45, name="cerebro")
-    tallo = mat("#F9A8D4", 0.38, sss=0.2)
-    # dos hemisferios con pliegues orgánicos
-    for s in (-1, 1):
-        b.add(sphere(3), rosa, loc=(s * 0.36, 0, 1.05), scl=(0.44, 0.72, 0.56), disp=0.14)
-        b.add(sphere(3), rosa, loc=(s * 0.32, -0.28, 0.96), scl=(0.34, 0.42, 0.42), disp=0.12)
-        b.add(sphere(3), rosa, loc=(s * 0.3, 0.32, 0.88), scl=(0.36, 0.4, 0.38), disp=0.12)
-    b.add(cyl(0.16, 0.22, 0.5, 20), tallo, loc=(0, 0.12, 0.22), rot=(0.2, 0, 0))
+def mat_cerebro(c_gyro="#F4A6B8", c_surco="#7A1F3D", sss=0.35):
+    """Circunvoluciones de verdad: bandas de onda muy distorsionadas = surcos oscuros serpenteantes con relieve."""
+    key = ("cerebro", c_gyro, c_surco, sss)
+    if key in _M:
+        return _M[key]
+    m, nt, b = _new_mat("cerebro")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    # coordenadas retorcidas por ruido -> bordes de Voronoi = surcos serpenteantes entre circunvoluciones
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = 2.2, 2.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    sub = nt.nodes.new("ShaderNodeVectorMath")
+    sub.operation = "SUBTRACT"
+    sub.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(nz.outputs["Color"], sub.inputs[0])
+    sc = nt.nodes.new("ShaderNodeVectorMath")
+    sc.operation = "SCALE"
+    sc.inputs["Scale"].default_value = 1.1
+    nt.links.new(sub.outputs[0], sc.inputs[0])
+    add = nt.nodes.new("ShaderNodeVectorMath")
+    nt.links.new(tc.outputs["Object"], add.inputs[0])
+    nt.links.new(sc.outputs[0], add.inputs[1])
+    vo = nt.nodes.new("ShaderNodeTexVoronoi")
+    vo.feature = "DISTANCE_TO_EDGE"
+    vo.inputs["Scale"].default_value = 3.8
+    nt.links.new(add.outputs[0], vo.inputs["Vector"])
+    rp = nt.nodes.new("ShaderNodeValToRGB")  # borde de celda = surco fino y oscuro
+    rp.color_ramp.elements[0].position, rp.color_ramp.elements[1].position = 0.02, 0.11
+    rp.color_ramp.elements[0].color, rp.color_ramp.elements[1].color = rgba(c_surco), rgba(c_gyro)
+    nt.links.new(vo.outputs["Distance"], rp.inputs["Fac"])
+    nt.links.new(rp.outputs["Color"], b.inputs["Base Color"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = 0.9
+    bp.inputs["Distance"].default_value = 0.08
+    nt.links.new(rp.outputs["Color"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    _set(b, "Roughness", 0.34)
+    _set(b, "Subsurface Weight", sss)
+    _set(b, "Coat Weight", 0.25)  # brillo húmedo
+    m.diffuse_color = rgba(c_gyro)
+    _M[key] = m
+    return m
 
+
+def _surcos(ob, fuerza=0.03, escala=0.16):
+    """Relieve real (no solo pintado): mármol turbulento como desplazamiento = pliegues en la silueta."""
+    tx = bpy.data.textures.new("surcos", "MARBLE")
+    tx.marble_type, tx.noise_basis_2 = "SHARPER", "SIN"
+    tx.turbulence, tx.noise_scale, tx.noise_depth = 9.0, escala, 3
+    md = ob.modifiers.new("surcos", "DISPLACE")
+    md.texture, md.strength, md.mid_level = tx, fuerza, 0.75
+
+
+def _b_cerebro(b):
+    """Cerebro anatómico: frente en -Y. Dos hemisferios con fisura central, lóbulo temporal, cerebelo rayado y tronco."""
+    gyro = mat_cerebro()
+    cereb = mat_cerebro("#E890A6", "#6B1834", 0.3)
+    tallo = mat("#E8A0B4", 0.42, sss=0.3)
+    for s in (-1, 1):
+        h = b.add(sphere(5), gyro, loc=(s * 0.37, 0, 1.08), scl=(0.40, 0.80, 0.58))
+        _surcos(h)
+        t = b.add(sphere(4), gyro, loc=(s * 0.42, -0.18, 0.80), scl=(0.30, 0.46, 0.26))  # lóbulo temporal
+        _surcos(t, 0.05)
+        c = b.add(sphere(4), cereb, loc=(s * 0.22, 0.58, 0.66), scl=(0.26, 0.22, 0.18))  # cerebelo
+        md = c.modifiers.new("hojas", "DISPLACE")  # láminas horizontales finas del cerebelo
+        tx = bpy.data.textures.new("hojas", "WOOD")
+        tx.wood_type, tx.noise_basis_2, tx.noise_scale = "BANDS", "SIN", 0.04
+        md.texture, md.strength, md.direction = tx, 0.025, "NORMAL"
+    b.add(cyl(0.13, 0.17, 0.62, 24), tallo, loc=(0, 0.34, 0.08), rot=(-0.35, 0, 0))
 
 BUILDERS = {
     "platano": _b_platano, "huevo": _b_huevo, "pancakes": _b_pancakes, "pancake": _b_pancake, "aceite": _b_aceite,
