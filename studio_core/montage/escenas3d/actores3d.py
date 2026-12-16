@@ -450,7 +450,7 @@ def spawn_actor(S, B, spec: dict, idx: int, all_specs: list[dict], word_spans: l
         use_left = spec.get("mano") == "izquierda"
         h_anc = hand_l_anchor if use_left else hand_r_anchor
         sx = 0.86 if use_left else -0.86
-        prop_tam = float(spec.get("tam_objeto", 0.36))
+        prop_tam = float(spec.get("tam_objeto", 0.22 if gesto == "bebe" else 0.36))  # junto a la boca no tapa la cara
         prop_ob = S.modelo(mano_prop, prop_tam, (sx, -0.08, 1.06))
         prop_ob.parent = h_anc
 

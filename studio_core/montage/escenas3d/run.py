@@ -181,6 +181,8 @@ def _continuacion(tk, words, a0, a1, p):
     objs = tk.get("objetos", [])
     tipo = tk.get("tipo", "presenta")
     base = {key: tk[key] for key in ("fondo",) if key in tk}
+    if tipo == "anatomia":  # mismo corte anatómico desde otro ángulo (la acción ya pasó: sigue su estado)
+        return {k_: v for k_, v in tk.items() if k_ != "en"}
     if objs:
         # Un objeto, en otra disposición/acción; nunca se vuelve a representar
         # el golpe, caída o corte del plano original. Su "en" ya no se reutiliza.
