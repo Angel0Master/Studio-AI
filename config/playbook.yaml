@@ -82,6 +82,26 @@ limites:                             # no negociables
     - "hurry"
   datos_con_fuente: true
 
+shorts_3d:
+  formato: "9:16 vertical; 1080x1920; 20-60 segundos"
+  primer_frame: "sujeto identificable y contraste/movimiento; nunca fondo vacío"
+  objetos: "solo modelos 3D reales de Blender (catalogo.py); nunca emojis planos"
+  fondos: "fondos vivos con capas (muebles, utilería, luces, partículas); variar fondo entre frases"
+  viral: "3 variantes de gancho, re-ganchos cada 5-8 s y 2 CTA al final (guardar + compartir/comentar)"
+  tomas: "0.7-2.6 s; acción y SFX alineados con la palabra narrada"
+  ciencia: "cada dato numérico con URL directa y afirmación verificada por frase"
+  recetas: "contar mantequilla/aceite/toppings como ingredientes salvo si son opcionales; tiempo total realista"
+  consistencia: "guion, voz renderizada, hook y fuentes deben coincidir; si cambia el guion, regenerar"
+  entrega: "verificar MP4 y revisar primer frame antes de enviar a aprobación; nunca publicar sin aprobar"
+  # Investigación 2026-12-08 (canales tipo Zack D Films + guías de retención) y datos propios:
+  # objetos cotidianos en 3D (nevera 1.3k, pancakes 1.2k, microondas 1.1k vistas en YT) > espacio/teoría (<200).
+  temas: "priorizar objetos cotidianos de cocina/casa/cuerpo con algo que 'pasa' (romper, explotar, calentar, cortar)"
+  apertura: "empezar en plena acción: la primera toma ya muestra el momento más llamativo (explota/cae/corta), nunca un objeto quieto"
+  loop: "la última frase enlaza con la primera (misma palabra/objeto) para que el replay se sienta continuo"
+  textos: "YouTube título = gancho en pregunta clara y buscable; TikTok = gancho + pregunta para comentar; Reels = guardar/compartir"
+  # Mejoras dinámicas v5 (2026-12-15):
+  variedad_v5: "alternar nuevas tomas dinámicas (rayos_x holográfico, vs enfrentamiento, reaccion en cadena) con subtítulos viral_pop, barra de progreso de retención, motas bokeh y acabado cinematográfico"
+
 pesos:                               # cuánto vale cada criterio (suman 10)
   gancho: 2.5
   retencion: 2.5
@@ -89,3 +109,29 @@ pesos:                               # cuánto vale cada criterio (suman 10)
   interaccion: 1.5
   ritmo_visual: 1.0
   limites_y_fuentes: 1.0
+
+# Historias animadas (formato `historia`, escenas3d en modo historia; ver docs/escenas3d.md).
+# Fórmula medida en 20 shorts virales de "personajes 2D en mundo 3D toon" (referencia: mromidev/claude-animated-shorts,
+# STYLE_BIBLE). Historias REALES y verificadas: cada dato con URL directa en `afirmaciones`.
+historias:
+  duracion: "45-60 s (la verificación general corta en 60 s); narrador rápido 3.5-4.1 palabras/s sin pausas (tempo ~1.4)"
+  guion:
+    gancho: "frase 1 = paradoja dicha como hecho, 10-16 palabras, sin intro"
+    escenario: "1-2 frases en presente con un personaje común con nombre y detalles concretos (año, lugar, cifras)"
+    escalada: "3-6 beats: otros dudan/se burlan, los riesgos suben; 1-2 chistes de exageración; la utilería lleva el chiste"
+    misterio: "1 beat 'Wait...?' o pregunta"
+    pivote: "'You see,' -> mecanismo real con una analogía cotidiana ('Ever...?')"
+    remate: "irónico y corto; el video termina en la última palabra (sin CTA ni outro); idealmente repite la palabra del gancho"
+    frases: "~13 palabras, inglés hablado, contracciones; no describir lo que ya se ve"
+  imagen:
+    personajes: "2D planos con contorno fino (PNG transparente en assets/personajes/<id>.png), billboards iluminados y con sombra, sin tinta del mundo; mismos PNG en todas las tomas"
+    mundo: "3D toon saturado: rampa de 2-3 tonos (luz cálida, sombra azul/morada) + tinta Freestyle en siluetas/bordes/pliegues"
+    luz: "cambia con la historia: dia -> dorado (tensión) -> noche azul (explicación)"
+    profundidad: "desenfoque de fondo en planos medios/primeros; generales nítidos"
+    efectos: "chispas, polvo, gotas, destellos 2D/3D simples en el momento de la palabra"
+  camara:
+    cortes: "casi sin cortes duros: fundidos de 6-8 cuadros entre planos; whip solo si la toma pide transicion: whip"
+    movimiento: "~80% quieta con empujón lento; entrada en ráfaga con ease-out (velocidad máxima en el primer cuadro)"
+    drama: "ángulo bajo y dutch tilt (4-6°) en caídas, roturas y sustos"
+  audio: "voz desde el cuadro 1; música y SFX 5-10 dB bajo la voz; -14 LUFS"
+  apertura: "la primera toma ya muestra el momento más llamativo de la historia (en plena acción)"

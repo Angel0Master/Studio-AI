@@ -143,11 +143,15 @@ class AssBuilder:
                     is_emph = chunk[j].gi in emph and emc
                     if j == i:
                         col = emc if is_emph else act
-                        big = scale + 22 if is_emph else scale
-                        mid = big + 12
+                        big = scale + 24 if is_emph else scale
+                        mid = big + 16
                         mid, big = int(mid * fit), int(big * fit)
-                        parts.append(f"{{\\c{col}&\\fscx{F}\\fscy{F}\\t(0,70,\\fscx{mid}\\fscy{mid})"
-                                     f"\\t(70,150,\\fscx{big}\\fscy{big})}}{t}{reset}")
+                        tilt = ""
+                        if cfg.get("inclinacion") or is_emph:
+                            ang = -2.2 if (ci + j) % 2 == 0 else 2.2
+                            tilt = f"\\frz{ang}"
+                        parts.append(f"{{\\c{col}&{tilt}\\fscx{F}\\fscy{F}\\t(0,65,\\fscx{mid}\\fscy{mid})"
+                                     f"\\t(65,145,\\fscx{big}\\fscy{big})}}{t}{reset}")
                     elif is_emph:
                         parts.append(f"{{\\c{emc}&}}{t}{reset}")
                     elif cfg.get("atenuar"):  # estilo "foco": las demás palabras tenues

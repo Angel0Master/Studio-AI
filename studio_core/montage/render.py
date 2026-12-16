@@ -86,6 +86,7 @@ class AudioMix:
     music_below_voice: float = 20.0  # LU que la música queda por debajo de la voz (antes de agacharse)
     voice_db: float = 0.0
     sfx: list[Sfx] = field(default_factory=list)
+    music_duck_ratio: float = 6.0
 
 
 def _lufs(path: str | Path, seconds: float = 90.0) -> float:
@@ -127,17 +128,19 @@ def mix_audio(mix: AudioMix, out: str | Path) -> Path:
         f.append("[vo]asplit=2[vmain][vkey]")
         f.append(f"[{idx}:a]aresample=48000,atrim=0:{d},highpass=f=45,equalizer=f=2800:t=q:w=1.3:g=-5,"
                  f"lowpass=f=15000,volume={gain:.1f}dB,afade=t=in:d=0.4,afade=t=out:st={max(d - 1.0, 0)}:d=1[mraw]")
-        # hueco en 2-4 kHz para la voz + se agacha ~6 dB cuando hay narración
-        f.append("[mraw][vkey]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[mus]")
+        f.append(f"[mraw][vkey]sidechaincompress=threshold=0.02:ratio={mix.music_duck_ratio}:"
+                 "attack=15:release=350[mus]")
         parts += ["[vmain]", "[mus]"]
         idx += 1
     else:
         parts.append("[vo]")
-    # Mismo efecto muy seguido cansa: dejar al menos 5 s entre dos efectos iguales.
+    # Mismo efecto muy seguido cansa: dejar 2.0 s para golpes cinéticos cortos y 4.5 s para impactos largos.
     kept, last = [], {}
     for sx in sorted(mix.sfx, key=lambda x: x.at):
         key = Path(sx.path).name
-        if any(k in key for k in ("tick", "crunch", "raton", "viento", "lluvia")) or sx.at - last.get(key, -99) >= 5.0:
+        short_kin = any(k in key for k in ("whoosh", "pop", "plop", "zap", "chop", "slam", "rewind", "bubble"))
+        min_gap = 2.0 if short_kin else 4.5
+        if any(k in key for k in ("tick", "crunch", "raton", "viento", "lluvia")) or sx.at - last.get(key, -99) >= min_gap:
             kept.append(sx)
             last[key] = sx.at
     for s in kept:
@@ -170,7 +173,10 @@ def compose(video: str | Path, audio: str | Path, ass: str | Path, fonts_dir: st
     ass = Path(ass).resolve()
     # Rutas relativas dentro del filtro: evita problemas con 'C:\' en Windows.
     fonts_rel = os.path.relpath(Path(fonts_dir).resolve(), ass.parent).replace("\\", "/")
-    vf = f"ass={ass.name}:fontsdir={fonts_rel},format=yuv420p"
+    # Acabado cinematográfico sutil (contraste/saturación, nitidez en bordes 3D y viñeta ligera)
+    # aplicado ANTES de quemar los subtítulos para mantener la tipografía 100% nítida.
+    grade = "eq=contrast=1.05:saturation=1.12,unsharp=5:5:0.4:5:5:0.0,vignette=PI/7"
+    vf = f"{grade},ass={ass.name}:fontsdir={fonts_rel},format=yuv420p"
     out = Path(out).resolve()
     run_ffmpeg(["-i", str(Path(video).resolve()), "-i", str(Path(audio).resolve()), "-vf", vf,
                 "-map", "0:v", "-map", "1:a", "-t", f"{duration:.3f}", "-r", str(fps),

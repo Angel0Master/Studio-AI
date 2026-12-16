@@ -10,9 +10,24 @@ bold_pop:
   contorno: 7
   sombra: 3
   mayusculas: true
+  inclinacion: true
   palabras_por_bloque: 2
-  escala_activa: 118      # % de tamaño de la palabra activa
+  escala_activa: 120      # % de tamaño de la palabra activa
   posicion_y: 0.60        # fracción de la altura
+
+viral_pop:                # v5: estilo ultra-dinámico (Hormozi / Zack D Films) con rebote e inclinación
+  fuente: subtitulos
+  tamano: 118
+  color: texto
+  color_activo: acento
+  color_contorno: "#0B0E1E"
+  contorno: 10
+  sombra: 6
+  mayusculas: true
+  inclinacion: true
+  palabras_por_bloque: 2
+  escala_activa: 124
+  posicion_y: 0.58
 
 clean_line:
   fuente: enfasis

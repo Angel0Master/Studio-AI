@@ -7,17 +7,23 @@ por_dia:
   facts: 1
   story: 0.5            # 0.5 = un día sí, un día no (episodios de la serie)
   kids_friendly: 0.5
+  what_if: 0.5          # 3D en Blender (estilo escenas3d): muchas tomas, pasa lo que dice la voz
+  how_it_works: 0.5
+  recetas: 0.5
 
 dias: [lunes, martes, miercoles, jueves, viernes, sabado, domingo]
 
 plantillas:
   quiz: [classic, neon, bold]
-  subtitulos: [bold_pop, clean_line, neon_single]
+  subtitulos: [viral_pop, bold_pop, clean_line, neon_single]
 
 temas:                   # el escritor elige y rota; no repite temas del historial
   explainer: ["what happens if...", "how X actually works", money, personal finance, economy, science, history]
   facts: ["what happens if...", "why does...", human body, space, animals, oceans, survival, size and scale comparisons]
   kids_friendly: [sharing, honesty, patience, kindness, courage, friendship, trying again]
+  what_if: ["what if Earth stopped spinning", "what if you fell into...", space, human body limits, animals, "what if everyone...", physics at extreme scales]
+  how_it_works: [everyday machines, the human body, kitchen appliances, cars and planes, the internet, energy, nature]
+  recetas: [3-ingredient recipes, 5-minute breakfasts, easy desserts, snacks, one-pan dinners, drinks, viral food hacks]
 
 estilo_visual: auto      # auto = Claude elige el estilo según el tema (neón, pizarra, gráficas o stock)
 pesos_estilo:            # se ajustan con los resultados (el reporte semanal propone cambios; tú apruebas)

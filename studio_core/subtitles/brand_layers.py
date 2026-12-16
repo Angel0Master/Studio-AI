@@ -61,6 +61,34 @@ def fit_rows(builder: AssBuilder, n: int, box_h: float, step: float) -> tuple[fl
     return top + box_h * k / 2, step * k, int(k * 100)
 
 
+HOOK_PX_CHAR = 36.0  # ancho medio real (libass) de una letra de Anton en el estilo Hook de 132 px
+
+
+def hook_layout(builder: AssBuilder, text: str, ancho: float = 0.8, max_filas: int = 3):
+    """Filas del gancho que aprovechan ~80% del ancho con la mayor letra posible.
+    Prueba 1..max_filas filas y se queda con la que deja la letra más grande dentro de la banda de arriba
+    (antes: 13 letras fijas por fila -> un gancho largo daba 5 filas encogidas en una columna estrecha)."""
+    best = None
+    for max_chars in range(8, max(9, len(text) + 1)):
+        rows = _rows(text, max_chars)
+        if len(rows) > max_filas:
+            continue
+        widest = max(len(r) for r in rows) * HOOK_PX_CHAR
+        k_w = min(1.15, builder.w * ancho / max(1.0, widest))
+        y0, step, k_h = fit_rows(builder, len(rows), 176, 144)
+        k_h = min(1.15, (builder.h * BAND_END - TOP_SAFE - 12) / (176 + (len(rows) - 1) * 144)) * 100
+        sc = int(min(k_w * 100, k_h))
+        if best is None or sc > best[3]:
+            # el paso entre filas sigue a la letra real (filas más bajas si la letra se encoge por el ancho)
+            y0, step, _ = fit_rows(builder, len(rows), 176 * sc / 100, 144 * sc / 100)
+            best = (rows, y0, step, sc)
+    if best is None:  # texto larguísimo: comportamiento anterior
+        rows = _rows(text, 13)
+        y0, step, sc = fit_rows(builder, len(rows), 176, 144)
+        best = (rows, y0, step, sc)
+    return best
+
+
 def add_headline(builder: AssBuilder, text: str, start: float, end: float, index: int = 0) -> list[float]:
     """Titular cinético: filas apiladas que entran una tras otra con rebote.
     La última fila va en caja de color acento. Devuelve los tiempos de entrada (para efectos)."""
@@ -83,12 +111,29 @@ def add_brand_layers(builder: AssBuilder, project: Project, duration: float, hoo
                      hook_end: float = 2.5) -> None:
     b = project.brand
     if hook_text:
-        # Visible desde 0.00 s (frame 1), sin animación de entrada; sale con un fundido corto.
-        rows = _rows(hook_text, 13)  # 13 letras de Anton 132 px caben entre los márgenes de 120 px
-        y0, step, sc = fit_rows(builder, len(rows), 176, 144)
+        # Visible desde 0.00 s (frame 1), con micro-rebote sutil de entrada; sale con un fundido corto.
+        rows, y0, step, sc = hook_layout(builder, hook_text)  # ~80% del ancho, 1-3 filas legibles
+        sc_pop = int(sc * 1.07)
         for k, row in enumerate(rows):
+            tilt = (-1.6 if k % 2 == 0 else 1.4) if len(rows) > 1 else -1.2
             builder.add_text(row, 0.0, hook_end, "Hook", 0.5, (y0 + k * step) / builder.h,
-                             fx=f"\\fscx{sc}\\fscy{sc}\\fad(0,150)", layer=20)
+                             fx=f"\\frz{tilt}\\fscx{sc_pop}\\fscy{sc_pop}\\t(0,160,\\fscx{sc}\\fscy{sc})\\fad(0,150)",
+                             layer=20)
+    # Barra de progreso de retención (dentro de zona segura: encima de los 250 px inferiores)
+    if duration > 1.0:
+        bar_h = 8
+        bar_x0, bar_w = 120, builder.w - 240
+        bar_y = builder.h - 262
+        acc_c = hex_to_ass(project.color("acento"))
+        bg_c = hex_to_ass("#FFFFFF", 190)
+        builder.events.append((12, 0.0, duration, "Mark",
+                               f"{{\\an7\\pos({bar_x0},{bar_y})\\p1\\bord0\\shad0\\1c{bg_c}}}"
+                               f"m 0 0 l {bar_w} 0 {bar_w} {bar_h} 0 {bar_h}{{\\p0}}"))
+        dur_ms = int(round(duration * 1000))
+        builder.events.append((13, 0.0, duration, "Mark",
+                               f"{{\\an7\\pos({bar_x0},{bar_y})\\p1\\bord0\\shad0\\1c{acc_c}"
+                               f"\\fscx1\\t(0,{dur_ms},\\fscx100)}}"
+                               f"m 0 0 l {bar_w} 0 {bar_w} {bar_h} 0 {bar_h}{{\\p0}}"))
     wm = b.get("marca_de_agua", {})
     if wm:
         alpha = int(255 * (1 - float(wm.get("opacidad", 0.5))))

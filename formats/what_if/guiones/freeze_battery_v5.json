@@ -1,0 +1,167 @@
+{
+ "id": "what_if_freeze_battery_v5",
+ "tema": "What happens if you freeze a battery?",
+ "estilo": "escenas3d",
+ "fondo": "cocina",
+ "hook": {
+  "tipo": "contradiccion",
+  "pantalla": "What happens if you freeze a battery?"
+ },
+ "hooks": [
+  {
+   "tipo": "contradiccion",
+   "pantalla": "What happens if you freeze a battery?"
+  },
+  {
+   "tipo": "riesgo_perdida",
+   "pantalla": "Stop putting your batteries in the fridge"
+  },
+  {
+   "tipo": "ruptura_visual",
+   "pantalla": "Watch what ice does inside a battery"
+  }
+ ],
+ "lines": [
+  {
+   "text": "People *freeze* batteries thinking it saves their *power*.",
+   "tomas": [
+    {
+     "tipo": "reaccion",
+     "objetos": [
+      {"modelo": "bateria", "en": "batteries"},
+      {"modelo": "hielo", "en": "freeze"}
+     ],
+     "color_onda": "#38BDF8",
+     "en": "freeze",
+     "fondo": "cocina"
+    },
+    {
+     "tipo": "presenta",
+     "objetos": [
+      {"modelo": "nevera", "en": "saves"},
+      {"modelo": "rayo", "en": "power"}
+     ],
+     "en": "power",
+     "fondo": "cocina"
+    }
+   ]
+  },
+  {
+   "text": "Scan *inside* the battery, and cold air slows its *chemical* flow.",
+   "tomas": [
+    {
+     "tipo": "rayos_x",
+     "objetos": [
+      {"modelo": "bateria", "en": "battery"},
+      {"modelo": "rayo", "en": "chemical"}
+     ],
+     "en": "inside",
+     "fondo": "lab"
+    }
+   ]
+  },
+  {
+   "text": "Wait: here's the *crazy* part most people miss.",
+   "tomas": [
+    {
+     "tipo": "vs",
+     "objetos": [
+      {"modelo": "hielo", "en": "Wait"},
+      {"modelo": "bateria", "en": "crazy"}
+     ],
+     "texto": "VS",
+     "en": "crazy",
+     "fondo": "estudio"
+    }
+   ]
+  },
+  {
+   "text": "Cold doesn't recharge it. It actually drops its *voltage* while it's chilly.",
+   "tomas": [
+    {
+     "tipo": "compara",
+     "valores": [100, 55],
+     "etiquetas": ["WARM", "COLD"],
+     "objetos": [
+      {"modelo": "bateria", "en": "recharge"},
+      {"modelo": "copo_nieve", "en": "chilly"}
+     ],
+     "en": "voltage",
+     "fondo": "lab"
+    }
+   ]
+  },
+  {
+   "text": "Even worse, pulling it out creates *condensation* that can *rust* the metal.",
+   "tomas": [
+    {
+     "tipo": "lluvia",
+     "objetos": [
+      {"modelo": "gota", "en": "condensation"}
+     ],
+     "cantidad": 16,
+     "en": "condensation",
+     "fondo": "estudio"
+    },
+    {
+     "tipo": "reaccion",
+     "objetos": [
+      {"modelo": "bateria", "en": "rust"},
+      {"modelo": "gota"}
+     ],
+     "color_onda": "#FF5A5F",
+     "en": "rust",
+     "fondo": "cocina"
+    }
+   ]
+  },
+  {
+   "text": "Battery makers say dry *room* temperature keeps them healthy much longer.",
+   "tomas": [
+    {
+     "tipo": "presenta",
+     "objetos": [
+      {"modelo": "termometro", "en": "temperature"},
+      {"modelo": "bateria", "en": "healthy"}
+     ],
+     "en": "room",
+     "fondo": "cocina"
+    },
+    {
+     "tipo": "cifra",
+     "texto": "ROOM TEMP",
+     "objetos": [{"modelo": "reloj"}],
+     "en": "longer",
+     "fondo": "estudio"
+    }
+   ]
+  },
+  {
+   "text": "Save this and send it to a friend before they *freeze* another *battery*.",
+   "tomas": [
+    {
+     "tipo": "vs",
+     "objetos": [
+      {"modelo": "nevera", "en": "Save"},
+      {"modelo": "bateria", "en": "battery"}
+     ],
+     "texto": "NO ICE",
+     "en": "freeze",
+     "fondo": "cocina"
+    }
+   ]
+  }
+ ],
+ "fuentes": [
+  "Energizer Battery Care & Storage FAQ: refrigerating or freezing batteries is not recommended; cold slows chemical reactions reducing performance temporarily, and condensation can cause corrosion or seal damage. https://www.energizer.com/about-batteries/battery-care",
+  "Duracell Battery Storage Guidance: store batteries in a dry place at normal room temperature; refrigeration is not necessary and moisture can damage contacts. https://www.duracell.com/en-us/technology/battery-care-use-and-disposal/"
+ ],
+ "afirmaciones": [
+  {"frase": 2, "afirmacion": "El frío ralentiza las reacciones químicas dentro de una batería alcalina", "fuente": "https://www.energizer.com/about-batteries/battery-care", "estado": "verificado"},
+  {"frase": 4, "afirmacion": "El frío reduce temporalmente el rendimiento/voltaje disponible en lugar de recargarla", "fuente": "https://www.energizer.com/about-batteries/battery-care", "estado": "verificado"},
+  {"frase": 5, "afirmacion": "Sacar baterías frías genera condensación que puede oxidar los contactos o dañar los sellos", "fuente": "https://www.energizer.com/about-batteries/battery-care", "estado": "verificado"},
+  {"frase": 6, "afirmacion": "Los fabricantes recomiendan guardarlas en un lugar seco a temperatura ambiente", "fuente": "https://www.duracell.com/en-us/technology/battery-care-use-and-disposal/", "estado": "verificado"}
+ ],
+ "disparadores": ["curiosidad", "sorpresa", "debate_sano"],
+ "cta": "save share"
+}

@@ -1,0 +1,88 @@
+"""Regresiones del planificador; no se invoca Blender ni se renderiza."""
+import unittest
+from types import SimpleNamespace
+
+from studio_core.montage.escenas3d.run import MAX_TOMA, MIN_TOMA, plan_shots
+
+
+class PlanificacionEscenas3D(unittest.TestCase):
+    @staticmethod
+    def plan(tomas, texto="Cut apple then notice the fresh result", total=6, fondo="estudio"):
+        tokens = texto.split()
+        words = [SimpleNamespace(text=w, start=j * total / len(tokens)) for j, w in enumerate(tokens)]
+        return plan_shots([{"text": texto, "tomas": tomas}], words, [(0, total)], [0], [total],
+                          total, 30, lambda _: None, fondo=fondo)
+
+    def test_corte_largo_no_repite_accion_y_respeta_cuadros(self):
+        shots, sfx, cuts = self.plan([{"tipo": "corta", "objetos": [{"modelo": "platano", "en": "apple"}],
+                                      "en": "Cut"}], total=7)
+        self.assertEqual(len(shots), 3)
+        self.assertEqual(shots[0]["tipo"], "corta")
+        self.assertEqual([s["tipo"] for s in shots[1:]], ["presenta", "crece"])
+        self.assertEqual(sum(s["frames"] for s in shots), 210)
+        self.assertEqual(cuts, [s["_t0"] for s in shots])
+        self.assertTrue(all(MIN_TOMA <= s["frames"] / 30 <= MAX_TOMA for s in shots))
+        self.assertEqual(len([ev for ev in sfx if ev[0] == "chop" and ev[1] < 1]), 1)
+        self.assertEqual(shots[0]["tm"], 0.25)
+        self.assertTrue(all(s["objetos"][0]["t"] is None for s in shots[1:]))
+
+    def test_anclaje_tardio_mantiene_accion_en_palabra_correcta(self):
+        words = [SimpleNamespace(text="intro", start=0), SimpleNamespace(text="cut", start=4.2)]
+        shots, sfx, _ = plan_shots([{"tomas": [{"tipo": "corta", "objetos": ["platano"],
+                                                  "en": "cut"}]}], words, [(0, 6)], [0], [6], 6, 30,
+                                   lambda _: None)
+        self.assertEqual([s["tipo"] for s in shots], ["presenta", "crece", "corta"])
+        self.assertEqual(shots[2]["tm"], 0.25)  # límite original: anticipación visible antes del corte
+        self.assertEqual(sum(s["frames"] for s in shots), 180)
+        self.assertTrue(all(MIN_TOMA <= s["frames"] / 30 <= MAX_TOMA for s in shots))
+        self.assertEqual(len([ev for ev in sfx if ev[0] == "chop"]), 1)
+
+    def test_escenario_automatico_no_cambia_en_continuacion(self):
+        shots, _, _ = self.plan([{"tipo": "corta", "objetos": ["platano"]}], total=6)
+        self.assertEqual([s["fondo"] for s in shots], ["cocina"] * 3)
+
+    def test_cifra_larga_no_repite_texto_ni_numero(self):
+        shots, _, _ = self.plan([{"tipo": "cifra", "texto": "100"}],
+                                texto="One hundred ways to show a different outcome now", total=8)
+        self.assertEqual(len(shots), 4)
+        self.assertEqual(shots[0]["texto"], "100")
+        self.assertTrue(all(s["tipo"] == "texto" for s in shots[1:]))
+        self.assertEqual(len({s["texto"] for s in shots}), len(shots))
+        self.assertEqual(sum(s["frames"] for s in shots), 240)
+        self.assertTrue(all(MIN_TOMA <= s["frames"] / 30 <= MAX_TOMA for s in shots))
+
+    def test_cambio_de_escenario_y_anclaje_en_dos_lineas(self):
+        words = [SimpleNamespace(text="Apple", start=0.8), SimpleNamespace(text="Banana", start=3.8)]
+        lines = [{"tomas": [{"tipo": "presenta", "objetos": [{"modelo": "platano", "en": "Apple"}],
+                             "fondo": "cocina"}]},
+                 {"tomas": [{"tipo": "corta", "objetos": [{"modelo": "huevo", "en": "Banana"}],
+                             "fondo": "lab"}]}]
+        shots, sfx, cuts = plan_shots(lines, words, [(0, 3), (3, 6)], [0, 3], [3, 6], 6, 30,
+                                       lambda _: None)
+        self.assertEqual([s["fondo"] for s in shots], ["cocina", "cocina", "lab", "lab"])
+        self.assertEqual(shots[0]["objetos"][0]["t"], 0.3)
+        self.assertEqual(shots[2]["tm"], 0.8)
+        self.assertEqual(shots[2]["entrada"], "whip")
+        self.assertEqual(shots[1]["salida"], "whip")
+        self.assertEqual(len([event for event in sfx if event[0] == "whoosh" and 2.8 <= event[1] <= 3]), 1)
+        self.assertEqual(sum(s["frames"] for s in shots), 180)
+        self.assertEqual(cuts, [s["_t0"] for s in shots])
+
+    def test_nuevas_plantillas_v5_y_sfx(self):
+        words = [SimpleNamespace(text="Scan", start=0.3), SimpleNamespace(text="inside", start=0.8),
+                 SimpleNamespace(text="versus", start=2.3), SimpleNamespace(text="react", start=4.2)]
+        lines = [
+            {"text": "Scan inside the battery", "tomas": [{"tipo": "rayos_x", "objetos": [{"modelo": "bateria"}, {"modelo": "rayo"}], "en": "Scan"}]},
+            {"text": "Cold versus warm power", "tomas": [{"tipo": "vs", "objetos": [{"modelo": "hielo"}, {"modelo": "bateria"}], "en": "versus"}]},
+            {"text": "Watch the chain react", "tomas": [{"tipo": "reaccion", "objetos": [{"modelo": "bateria"}, {"modelo": "nevera"}], "en": "react"}]},
+        ]
+        shots, sfx, _ = plan_shots(lines, words, [(0, 1.8), (1.8, 3.6), (3.6, 5.4)], [0, 1.8, 3.6], [1.8, 3.6, 5.4],
+                                   5.4, 30, lambda _: None)
+        self.assertEqual([s["tipo"] for s in shots], ["rayos_x", "vs", "reaccion"])
+        self.assertEqual(shots[0]["fondo"], "lab")
+        names = {name for name, _, _ in sfx}
+        self.assertTrue({"scan", "zap", "slam", "riser"}.issubset(names))
+
+
+if __name__ == "__main__":
+    unittest.main()
