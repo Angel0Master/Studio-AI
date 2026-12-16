@@ -127,3 +127,33 @@ class PlanificacionEscenas3D(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMezclaV8(unittest.TestCase):
+    def test_fx_sobre_3d(self):
+        import json
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace as W
+
+        from studio_core.montage.cine_ia import fx_sobre_video
+
+        d = json.loads(Path("formats/what_if/guiones/brain_freeze_mix_v8.json").read_text(encoding="utf-8"))
+        lines, words, spans, starts, ends, t = d["lines"], [], [], [], [], 0.0
+        for ln in lines:
+            s = t
+            for tok in ln["text"].replace("*", "").split():
+                words.append(W(text=tok.strip(".,:?"), start=t, end=t + 0.3))
+                t += 0.3
+            spans.append((s, t)), starts.append(s), ends.append(t)
+        shots, _, _ = plan_shots(lines, words, spans, starts, ends, t, 30, lambda em: None)
+        con_fx = [sp for sp in shots if sp.get("fx") and sp["_k"][1] == 0]
+        self.assertGreaterEqual(len(con_fx), 8)
+        self.assertIn("rayos_x", [sp["tipo"] for sp in con_fx])
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out = Path(tmp, "a.mp4"), Path(tmp, "b.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=108x192:r=10:d=1",
+                            "-pix_fmt", "yuv420p", str(src)], check=True)
+            fx_sobre_video(src, out, [(0.0, 1.0, "frost", 0.1, 1), (0.2, 0.8, "xray_scan", 0.1, 2)], 108, 192, 10)
+            self.assertGreater(out.stat().st_size, 0)

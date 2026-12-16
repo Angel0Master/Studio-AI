@@ -533,6 +533,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         m3d = dict(m3d, activo=False)
         video = render_escenas3d(shots3d, total, tmp / "video.mp4", tmp, v["fps"], v["ancho"], v["alto"],
                                  dict(b.get("motor_3d", {}), **m3d), project.font("gancho")[0], logger)
+        # mezcla con cine IA: efectos vivos ("fx" en la toma) pintados sobre el 3D en su palabra
+        fx3d = [(sp["_t0"], sp["_t0"] + sp["frames"] / v["fps"], str(sp["fx"]).lower(), sp["tm"], sp["seed"])
+                for sp in shots3d if sp.get("fx") and sp["_k"][1] == 0]
+        if fx3d:
+            from .montage.cine_ia import fx_sobre_video
+
+            video = fx_sobre_video(video, tmp / "video_fx.mp4", fx3d, v["ancho"], v["alto"], v["fps"])
         scenes = [None] * len(shots3d)
         say(f"  {len(shots3d)} tomas 3D: " + ", ".join(sp["tipo"] for sp in shots3d))
     elif script.get("estilo") == "cine_ia":  # cine vertical IA (estilo RicksClips + rayos X + recetas hiperrealistas)

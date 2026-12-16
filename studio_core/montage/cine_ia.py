@@ -361,3 +361,32 @@ def render_cine_ia(shots: list[CineShot], total: float, out: Path, w: int = 1080
     if proc.wait() != 0:
         raise RuntimeError("ffmpeg falló al renderizar cine_ia")
     return out
+
+
+def fx_sobre_video(src: Path, out: Path, ventanas: list[tuple[float, float, str, float, int]],
+                   w: int = 1080, h: int = 1920, fps: int = 30) -> Path:
+    """Mezcla 3D + cine IA: pinta los efectos vivos (escarcha, chispas, escaneo, brillo, vapor…)
+    sobre un video ya animado. ventanas = [(t0, t1, fx, fx_at relativo a t0, semilla)]."""
+    if not ventanas:
+        return src
+    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(src), "-f", "rawvideo", "-pix_fmt", "rgb24",
+                           "-s", f"{w}x{h}", "-"], stdout=subprocess.PIPE)
+    wr = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
+                           "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+                           "-pix_fmt", "yuv420p", str(out)], stdin=subprocess.PIPE)
+    n, f = w * h * 3, 0
+    while True:
+        buf = rd.stdout.read(n)
+        if len(buf) < n:
+            break
+        t = f / fps
+        arr = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+        for t0, t1, fx, fx_at, seed in ventanas:
+            if t0 <= t < t1:
+                arr = _apply_fx(arr, fx, t - t0, fx_at, t1 - t0, seed)
+        wr.stdin.write(np.ascontiguousarray(arr).tobytes())
+        f += 1
+    wr.stdin.close()
+    if rd.wait() != 0 or wr.wait() != 0 or f == 0:
+        raise RuntimeError("ffmpeg falló al pintar los efectos sobre el 3D")
+    return out
