@@ -355,14 +355,15 @@ class Shot:
         mv = MOVS_CAM.get(str(self.spec.get("mov") or ""))
         if mv:  # movimiento propio de la toma sobre el de la plantilla
             k = e_io(c01(t / max(self.D, 0.1)))
-            az += lerp(mv[0], mv[1], k)
-            el += lerp(mv[2], mv[3], k)
+            g = 0.5 if self.spec.get("tipo") == "actores" else 1.0  # con actores, giro suave: nadie sale del cuadro
+            az += lerp(mv[0], mv[1], k) * g
+            el += lerp(mv[2], mv[3], k) * g
             f = lerp(mv[4], mv[5], k)
             dist *= f
             if self.spec.get("mov") == "vertigo":  # vértigo: la lente compensa la distancia (fondo que se estira)
                 lens *= f
             if len(mv) > 6:  # travelling lateral
-                tgt = Vector(tgt) + Vector((lerp(mv[6], mv[7], k) * dist, 0, 0))
+                tgt = Vector(tgt) + Vector((lerp(mv[6], mv[7], k) * dist * g, 0, 0))
         if self.spec.get("entrada") == "zoom" and t < 0.4:  # arranque con empujón de cámara (frame 1 en movimiento)
             dist *= 1 + 0.35 * (1 - e_out(t / 0.4))  # conservar sujeto visible desde el primer cuadro
             az += 12 * (1 - e_out(t / 0.4))
