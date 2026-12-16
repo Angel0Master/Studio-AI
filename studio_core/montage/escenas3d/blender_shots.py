@@ -20,14 +20,15 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-try:  # modelos 3D procedurales (sustituyen a los emojis planos)
+try:  # modelos 3D procedurales + actores 3D con esqueleto y sets cinematográficos
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import catalogo
     import historia
     import modelos3d
+    import sets3d
 except Exception:  # noqa: BLE001
     traceback.print_exc()
-    catalogo = modelos3d = historia = None
+    catalogo = modelos3d = historia = sets3d = None
 
 # ------------------------------------------------------------------ utilidades
 
@@ -2205,13 +2206,15 @@ def render_shot(spec, job, idx):
     env = spec.get("fondo") or DEFAULT_ENV.get(tipo, "estudio")
     modo_historia = spec.get("modo") == "historia" and historia is not None
     try:
-        if tipo != "escena":
+        if tipo not in ("escena", "actores"):
             ENVS.get(env, env_estudio)(S)
     except Exception:  # noqa: BLE001
         traceback.print_exc()
     try:
         if tipo == "escena" and historia is not None:  # personajes 2D en un mundo 3D toon (historias)
             historia.t_escena(S, sys.modules[__name__])
+        elif tipo == "actores" and sets3d is not None:  # actores 3D con esqueleto, rostro expresivo y sets nuevos
+            sets3d.t_actores(S, sys.modules[__name__])
         else:
             TEMPLATES.get(tipo, t_presenta)(S)
     except Exception:  # noqa: BLE001

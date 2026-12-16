@@ -51,6 +51,16 @@ TIPOS = {
           "badge in the center at \"en\"",
     "reaccion": "chain reaction / energy or thermal cascade across 1-4 objects: glowing shockwave ring + rising "
                 "sparks/embers pulse through the objects at \"en\"",
+    "actores": "CINEMATIC 3D CHARACTERS (Pixar/Zack-D style): 1-2 articulated 3D humans (\"actores\": [{\"id\": "
+               "leo|maya|chef|sam|prof|kid, \"x\": -0.85, \"y\": 0.15, optional \"de\": [-2.2, 0.4] to walk in, "
+               "\"habla\": true/false, \"accion\": habla|explica|saluda|celebra|salta|usa|recoge|lanza|sostiene|"
+               "corta|mezcla|trabaja|retrocede, optional \"accion_en\": action triggered at \"en\", \"expresion\": "
+               "neutral|explica|feliz|rie|sorpresa|shock|panico|duda|esceptico|enojo|orgulloso, optional "
+               "\"expresion_en\": expression triggered at \"en\", optional \"objeto_mano\": 3D model held in hand}]) "
+               "inside custom lived-in 3D sets (\"escenario\": cocina_isla|laboratorio|sala|calle_cafe|plaza_historica), "
+               "with tabletop 3D props (\"mesa\": [{\"modelo\": \"...\", \"x\": 0.0}]), physical events at \"en\" "
+               "(\"evento\": chispas|explota|congela|vapor|brilla|escaneo) and multi-camera film angles "
+               "(\"camara\": {\"plano\": dos|primer_0|primer_1|ots_0|ots_1|seguimiento|detalle|general, optional \"dutch\"})",
     "escena": "STORY MODE (\"modo\": \"historia\"): 2D cartoon characters (assets/personajes/<id>.png) in a 3D toon set "
               "(\"lugar\": calle|oficina|cocina) with ink outlines; \"luz\": dia|dorado|noche; \"personajes\", \"props\", "
               "\"tanque\", \"evento\" (fuga|pinta|gruñe|revienta|ola|espesa) at the \"en\" word, \"camara\" "
@@ -179,6 +189,49 @@ def _continuacion(tk, words, a0, a1, p):
     return dict(base, tipo="texto", texto=_texto_narrado(words, a0, a1, p, tk))
 
 
+def _plano_alterno_actores(tk: dict, ordinal: int, es_antes: bool) -> dict:
+    """Corta a otro ángulo cinematográfico real (plano/contraplano/reacción/sobre-hombro) en la misma escena 3D."""
+    cam = dict(tk.get("camara") or {})
+    actual = str(cam.get("plano", "dos")).lower()
+    n_act = len(tk.get("actores") or tk.get("personajes") or [1])
+    if n_act >= 2:
+        ciclo = {
+            "dos": ("primer_0", "ots_1", "primer_1"),
+            "seguimiento": ("dos", "primer_1", "ots_0"),
+            "primer_0": ("ots_1", "dos", "primer_1"),
+            "primer_1": ("ots_0", "dos", "primer_0"),
+            "ots_0": ("primer_1", "dos", "ots_1"),
+            "ots_1": ("primer_0", "dos", "ots_0"),
+            "detalle": ("primer_1", "dos", "ots_0"),
+            "mesa": ("primer_1", "dos", "ots_0"),
+            "general": ("dos", "primer_0", "ots_1"),
+        }.get(actual, ("dos", "primer_0", "ots_1"))
+    else:
+        ciclo = ("primer_0", "dos", "detalle") if actual != "primer_0" else ("dos", "detalle", "primer_0")
+    cam["plano"] = ciclo[(ordinal - 1) % len(ciclo)]
+    cam["dutch"] = 0
+    out = dict(tk, camara=cam)
+    out.pop("evento", None)
+    # En sub-tomas posteriores a una caminata o acción puntual, los actores ya están en su sitio
+    nuevos_act = []
+    for a in (tk.get("actores") or tk.get("personajes") or []):
+        ad = dict(a) if isinstance(a, dict) else {"id": str(a)}
+        if not es_antes:
+            ad.pop("de", None)
+            if ad.get("expresion_en"):
+                ad["expresion"] = ad.pop("expresion_en")
+            ad.pop("accion_en", None)
+        else:
+            ad.pop("expresion_en", None)
+            ad.pop("accion_en", None)
+        nuevos_act.append(ad)
+    if "actores" in out:
+        out["actores"] = nuevos_act
+    elif "personajes" in out:
+        out["personajes"] = nuevos_act
+    return out
+
+
 def _plano_alterno(cam: dict, n: int) -> dict:
     """Continuación de una escena de historia: otro tamaño de plano y lado, con el mismo empujón lento."""
     # Alterna medio <-> primer (un general como continuación deja a los personajes diminutos)
@@ -244,7 +297,9 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
                 ordinal = p + 1 if p < action_piece else p
                 base_esc = tk if tk.get("tipo") == "escena" else (
                     ultima_escena if tk.get("modo") == "historia" and tk.get("tipo") in ("cifra", "texto") else None)
-                if not action and base_esc:  # historia: mismo lugar, otro plano (sin repetir el evento ni rellenar
+                if not action and tk.get("tipo") == "actores":
+                    visual = _plano_alterno_actores(tk, ordinal, p < action_piece)
+                elif not action and base_esc:  # historia: mismo lugar, otro plano (sin repetir el evento ni rellenar
                     # con texto 3D: una cifra larga continúa en la última escena con personajes)
                     visual = dict(base_esc, fase="antes" if p < action_piece else "despues",
                                   camara=_plano_alterno(base_esc.get("camara") or {}, ordinal))
@@ -259,7 +314,7 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
                              words, s0, s1, emoji_fn, fondo, emph_times)
                 if not action:
                     spec["seed"] += p + 1
-                    var = {} if tk.get("tipo") == "escena" else VARIANTES[(i + k + p + 1) % len(VARIANTES)]
+                    var = {} if tk.get("tipo") in ("escena", "actores") else VARIANTES[(i + k + p + 1) % len(VARIANTES)]
                     if spec["tipo"] in ("cifra", "texto"):  # el texto 3D entero dentro del cuadro: sin acercar
                         var = dict(var, dist=max(1.05, float(var.get("dist", 1))))
                     spec["variante"] = var
@@ -295,7 +350,7 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
             shots[j - 1]["dir"] = sp["dir"]
             sfx.append(("whoosh", max(0.0, sp["_t0"] - 0.14), -6))
         if sp.get("variante") is None and j:
-            sp["variante"] = VARIANTES[(j + sp["_linea"]) % len(VARIANTES)]
+            sp["variante"] = {} if sp.get("tipo") == "actores" else VARIANTES[(j + sp["_linea"]) % len(VARIANTES)]
     for sp in shots:
         sfx += _sfx_for(sp)
     sfx += _keyword_sfx(words, sfx)
@@ -316,7 +371,7 @@ def _spec(tk, ln, i, k, p, a0, a1, anchor, words, s0, s1, emoji_fn, fondo, emph_
         if t is None and j == 0 and anchor is not None and tk.get("en") and tipo in ("presenta", "cae", "cocina", "proceso", "lluvia"):
             t = anchor
         objs.append({"png": str(png), "t": None if t is None else round(t - a0, 3)})
-    if not objs and tipo not in ("cifra", "texto", "planeta", "escena"):  # sin emoji disponible: palabra clave en 3D
+    if not objs and tipo not in ("cifra", "texto", "planeta", "escena", "actores"):  # sin emoji disponible: palabra clave en 3D
         tipo = "texto"
         tk = {"texto": tk.get("texto") or _auto_toma(dict(ln, emoji=None))["texto"], "fondo": tk.get("fondo")}
     dur = a1 - a0
@@ -343,6 +398,12 @@ def _spec(tk, ln, i, k, p, a0, a1, anchor, words, s0, s1, emoji_fn, fondo, emph_
     if p > 0 and tipo in ("cifra", "texto"):  # continuación de una cifra: vuelve a golpear, no se queda quieta
         spec.update(tm=0.18, contar=False)
     spec["punch"] = [round(t - a0, 3) for t in emph_times if a0 + 0.1 <= t <= a1 - 0.1]
+    if tipo == "actores":
+        spec["_word_spans"] = [
+            [round(max(0.0, float(w.start) - a0), 3),
+             round(min(dur, float(getattr(w, "end", w.start + 0.22)) - a0), 3)]
+            for w in words if a0 - 0.05 <= w.start < a1
+        ]
     return spec
 
 
@@ -430,6 +491,34 @@ def _sfx_for(sp) -> list:
         ev += [("whoosh", T(max(0.0, tm - 0.35)), -6), ("slam", T(tm), -1), ("zap", T(tm + 0.08), -5)]
     elif tipo == "reaccion":
         ev += [("riser", T(max(0.0, tm - 0.55)), -7), ("zap", T(tm), -2), ("sparkle", T(tm + 0.18), -6)]
+    elif tipo == "actores":
+        evento = str(sp.get("evento") or "").lower()
+        if evento == "chispas":
+            ev += [("zap", T(tm), -2), ("sparkle", T(tm + 0.12), -6)]
+        elif evento in ("explota", "humo"):
+            ev += [("riser", T(max(0.0, tm - 0.65)), -8), ("boom", T(tm), -1)]
+        elif evento == "congela":
+            ev += [("scan", T(max(0.0, tm - 0.2)), -6), ("sparkle", T(tm + 0.1), -5)]
+        elif evento in ("vapor", "cocina"):
+            ev.append(("sizzle", T(max(0.05, tm - 0.1)), -6))
+        elif evento == "escaneo":
+            ev.append(("scan", T(max(0.05, tm - 0.15)), -5))
+        elif evento in ("brilla", "idea"):
+            ev += [("ding", T(tm), -5), ("sparkle", T(tm + 0.08), -6)]
+        for ac in (sp.get("actores") or sp.get("personajes") or []):
+            if not isinstance(ac, dict):
+                continue
+            if ac.get("de"):
+                for step_t in (0.12, 0.42, 0.72, 1.02):
+                    if step_t < D - 0.15:
+                        ev.append(("plop", T(step_t), -15))
+            a_en = ac.get("accion_en") or ac.get("accion")
+            if a_en == "corta":
+                ev.append(("chop", T(tm), -3))
+            elif a_en in ("mezcla", "cocina"):
+                ev.append(("bubble", T(tm), -6))
+            elif a_en in ("salta", "retrocede", "lanza"):
+                ev.append(("whoosh", T(tm), -8))
     return [(n, max(0.0, t), db) for n, t, db in ev]
 
 
@@ -456,7 +545,11 @@ def render_escenas3d(shots, total, out: Path, work: Path, fps=30, w=1080, h=1920
     if frames_dir.exists():
         shutil.rmtree(frames_dir)
     frames_dir.mkdir(parents=True)
-    clean = [{k: v for k, v in sp.items() if not k.startswith("_") or k in ("_cuchillo", "_ref")} for sp in shots]
+    if any(sp.get("tipo") == "actores" for sp in shots):
+        from .rig_assets import ensure_human_rigs
+
+        ensure_human_rigs(Path(__file__).resolve().parents[3])
+    clean = [{k: v for k, v in sp.items() if not k.startswith("_") or k in ("_cuchillo", "_ref", "_word_spans")} for sp in shots]
     job = {"fps": fps, "w": w, "h": h, "percent": int(cfg.get("resolucion", 100)), "samples": int(cfg.get("muestras", 16)),
            "out_dir": str(frames_dir), "shots": clean, "fuente": str(fuente) if fuente else None}
     job_f = work / "escenas3d_job.json"

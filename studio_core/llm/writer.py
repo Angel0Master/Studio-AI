@@ -23,8 +23,9 @@ Rules (also read the playbook file):
 - Open loop early (a question), re-hooks every 5-8 seconds ("but here's the crazy part", "wait for it"...),
   escalation (best at the end), zero filler, and a last line that connects back to the first line (loop).
 - Mark 3-6 key words per script with *asterisks* for on-screen emphasis.
-- NEVER invent data. Every number/fact must be real and verifiable; put sources in "fuentes". If unsure, phrase it
-  as a question or opinion. Money topics: education only, no promises.
+- NEVER invent data. Every number/fact must be real and verifiable; put direct source URLs in "fuentes" and
+  "afirmaciones" entries with 1-based "frase", "fuente", "estado": "verificado" for each number/claim.
+  If unsure, omit the claim rather than marking it verified. Money topics: education only, no promises.
 - Stock search terms ("broll") must be short, concrete and filmable (e.g. "coins money", "octopus underwater").
 - Viral pacing: ~3 words per second, one NEW visual per sentence (each line gets its own concrete "broll"),
   value within the first 7 seconds, never say the same phrase twice in a row (e.g. "number five" twice).
@@ -47,7 +48,30 @@ EXTRA = {
     "explainer": "Use 'anim' blocks (counter, bars, growth, compare, stat) for numbers. Include 1-2 verifiable facts "
                  "with sources. Leave 'afiliado' empty.",
     "facts": "Top 5 / did you know / size comparisons. Best fact last. Each fact with a source.",
+    "what_if": "WHAT IF hypotheticals ('What if the Moon disappeared?', 'What if you fell into Jupiter?'). Answer with "
+               "REAL physics/biology step by step, escalate to the most extreme consequence at the end. Every number "
+               "sourced; speculative parts phrased with 'could'/'scientists think'.",
+    "how_it_works": "HOW IT WORKS: explain how one everyday thing works inside (microwave, fridge, heart, airplane "
+                    "wing, Wi-Fi...). One step per line, cause -> effect, a surprising detail as re-hook, sources.",
+    "recetas": "RECIPES: one fast, real, tested recipe (2-6 ingredients, under 15 min). Hook with the result or the "
+               "ingredient count; one step per line with exact quantities and times; last line = save/share. "
+               "No health claims. Cite a real recipe and its timing; count butter/oil and toppings as ingredients "
+               "unless clearly optional. Never promise a fixed total time if cooking multiple batches.",
 }
+
+ESCENAS3D_EXTRA = (" VISUAL STYLE = CINEMATIC 3D CHARACTERS & SHOTS (set \"estilo\": \"escenas3d\" and a script-level "
+                   "\"fondo\"). Do NOT just float isolated 3D objects on generic backgrounds: stage ~75% of shots as "
+                   "\"tipo\": \"actores\" with 2 expressive rigged 3D humans (e.g. leo + maya, chef + sam, prof + leo) "
+                   "who WALK in (\"de\": [-2.2, 0.3]), TALK with lip-sync (\"habla\": true), REACT with facial expressions "
+                   "(shock, panico, duda, esceptico, feliz, rie), HOLD real 3D props (\"objeto_mano\"), and interact "
+                   "across custom sets (cocina_isla, laboratorio, sala, calle_cafe, plaza_historica) with real cinema "
+                   "camera cuts (dos, ots_0, ots_1, primer_0, primer_1, seguimiento, detalle), mixing in macro cutaways "
+                   "like rayos_x, interior, corta or cocina ONLY to zoom inside the physical mechanism! Give EVERY line "
+                   "\"tomas\": 1-3 shots (one shot per ~1.5-2.5 s of speech, never the same camera angle twice in a row). "
+                   "Each shot uses \"tipo\" in {tipos} and 3D models from {modelos} (NEVER emojis). \"en\" = exact word "
+                   "of THIS line when the main action/reaction/event happens. Shot types: {desc}. Add \"hooks\": 3 "
+                   "variants of different types and end with 2 CTAs (save + share or comment). Frame 1 must open in full "
+                   "action with characters/subject clearly visible. Do NOT use broll, card, anim, doodle or web.")
 
 
 DOODLE_EXTRA = (" VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and give EVERY line a \"doodle\" "
@@ -65,7 +89,9 @@ AUTO_EXTRA = (" CHOOSE THE VISUAL STYLE PER SCRIPT based on its topic and set \"
               "shown in one room (see ISO rules); \"dashboard\" for money, salaries, investing, statistics; "
               "\"espacio\" for planets, stars, the universe; \"mapa\" for history, countries, geography, trade routes; "
               "\"noche\" for cars, roads, travel, speed, retro/80s topics; \"lapiz\" for psychology, body quirks and "
-              "simple 'why do we...' questions (see WEB rules). "
+              "simple 'why do we...' questions (see WEB rules); \"escenas3d\" for anything that can be ACTED OUT with "
+              "objects (what-ifs, how things work, cause and effect, size, food) — prefer it over \"stock\" (see 3D "
+              "SHOTS rules). "
               "Mix styles across the batch. Performance weights from real results (higher = performed better, "
               "use it more often when the topic allows): {pesos}.")
 CARTOON_EXTRA = (" CARTOON rules (estilo \"cartoon\"): every line has \"escena\": one of kitchen, bathroom, bedroom, "
@@ -148,6 +174,10 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
     if episodes and Path(episodes).exists():
         files.append(episodes)
     extra = EXTRA.get(fmt, "")
+    if fmt in ("what_if", "how_it_works", "recetas") or estilo == "escenas3d":
+        from ..montage.escenas3d.run import MODELOS, TIPOS
+
+        extra += ESCENAS3D_EXTRA.format(tipos="|".join(TIPOS), modelos=", ".join(MODELOS), desc="; ".join(f"{k} = {v}" for k, v in TIPOS.items()))
     if estilo == "doodle":
         from ..montage.doodle import POSES, icon_names
 
@@ -167,6 +197,10 @@ def write_scripts(root: Path, fmt: str, n: int, example: Path, topics: list[str]
         extra += DOODLE_EXTRA.format(poses=", ".join(list(POSES) + ["sleep"])).replace(
             "VISUAL STYLE = DOODLE / WHITEBOARD: set \"estilo\": \"doodle\" and", "For doodle or neon scripts,")
         extra += NEON_EXTRA.format() + CARTOON_EXTRA.format() + ISO_EXTRA.format() + CINE3D_EXTRA.format() + WEB_EXTRA.format()
+        from ..montage.escenas3d.run import MODELOS, TIPOS
+
+        extra += ESCENAS3D_EXTRA.format(tipos="|".join(TIPOS), modelos=", ".join(MODELOS), desc="; ".join(f"{k} = {v}" for k, v in TIPOS.items())
+                                        ).replace("VISUAL STYLE = 3D SHOTS (set", "3D SHOTS rules (for")
     if estilo in ("dashboard", "espacio", "mapa", "noche", "lapiz"):
         if estilo == "lapiz":
             from ..montage.doodle import icon_names

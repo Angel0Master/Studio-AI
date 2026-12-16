@@ -118,6 +118,23 @@ def verificar(project: Project, meta: dict, script: dict, formato: str = "") -> 
     pantalla = hook.get("pantalla") if isinstance(hook, dict) else hook
     check("Gancho en pantalla = guion (frame 1)", pantalla and meta.get("hook") == pantalla,
           f"pantalla: {meta.get('hook')!r} / guion: {pantalla!r}")
+    if meta.get("estilo") == "escenas3d" or script.get("estilo") == "escenas3d":
+        dims = (vs[0].get("width"), vs[0].get("height")) if vs else (None, None)
+        check("Short vertical 9:16 (1080x1920)", dims == (1080, 1920), f"{dims[0]}x{dims[1]}")
+        sin_ancla = [(i, k) for i, ln in enumerate(script.get("lines", []), 1)
+                     for k, shot in enumerate(ln.get("tomas", []), 1)
+                     if shot.get("en") and not re.search(r"(?<!\w)" + re.escape(str(shot["en"])) + r"(?!\w)",
+                                                       ln.get("text", "").replace("*", ""), re.I)]
+        check("Anclas 3D presentes en su frase", not sin_ancla, f"anclas inválidas: {sin_ancla}" if sin_ancla else "OK")
+        from .montage.escenas3d.run import _obj
+
+        planos = [(i, o) for i, ln in enumerate(script.get("lines", []), 1) for shot in ln.get("tomas", [])
+                  for o in (list(shot.get("objetos", []))
+                            + [p.get("modelo") for p in (shot.get("mesa") or shot.get("props") or []) if isinstance(p, dict) and p.get("modelo")]
+                            + [a.get("objeto_mano") for a in (shot.get("actores") or []) if isinstance(a, dict) and a.get("objeto_mano")])
+                  if not _obj(o)[2]]
+        check("Objetos 3D reales (sin emojis planos)", not planos,
+              f"sin modelo 3D: {[(i, o) for i, o in planos][:6]}" if planos else "todos son modelos de Blender")
     f0, f1 = _first_frames(mp4)
     if f0 is not None:
         mov, con = float(abs(f1 - f0).mean()), float(f0.std())
@@ -131,12 +148,23 @@ def verificar(project: Project, meta: dict, script: dict, formato: str = "") -> 
     if script.get("cta"):
         check("Llamada a la acción en los últimos 3 s", bool(meta.get("cta_pantalla")),
               f"{meta.get('cta_pantalla')!r} (cta: {script['cta']})")
-    # Datos con fuente
+    # La fuente se refiere a la narración realmente renderizada, no a un guion editado después.
+    rendered = [f.get("texto", "") for f in meta.get("frases", [])]
+    if not rendered and (script.get("estilo") == "escenas3d" or meta.get("estilo") == "escenas3d"):
+        check("Narración renderizada registrada", False, "faltan frases en meta.json")
+    if rendered:
+        distinto = [i + 1 for i in range(max(len(lines), len(rendered)))
+                    if i >= len(lines) or i >= len(rendered)
+                    or lines[i].replace("*", "").strip() != rendered[i].replace("*", "").strip()]
+        check("Narración renderizada coincide con guion", not distinto,
+              "coincide" if not distinto else f"frases diferentes: {distinto}; requiere regenerar video")
     afs = script.get("afirmaciones", [])
-    cubiertas = {a.get("frase") for a in afs if a.get("estado") in ("verificado", "reformulado")}
-    sin = [i + 1 for i, t in enumerate(lines) if tiene_cifra(t) and i + 1 not in cubiertas]
-    check("Cada cifra tiene fuente (campo afirmaciones)", not sin,
-          f"{len(afs)} afirmaciones" + (f"; frases con cifras sin fuente: {sin}" if sin else ""))
+    cubiertas = {a.get("frase") for a in afs if a.get("estado") in ("verificado", "reformulado") and a.get("fuente")}
+    sin = [i + 1 for i, t in enumerate(rendered or lines) if tiene_cifra(t) and i + 1 not in cubiertas]
+    pendientes = [a.get("frase") for a in afs if a.get("estado") not in ("verificado", "reformulado") or not a.get("fuente")]
+    check("Cada cifra tiene fuente (campo afirmaciones)", not sin and not pendientes,
+          f"{len(afs)} afirmaciones" + (f"; frases con cifras sin fuente: {sin}" if sin else "")
+          + (f"; afirmaciones pendientes: {pendientes}" if pendientes else ""))
     # Audio
     if au:
         lufs, peak = _loudness(mp4)

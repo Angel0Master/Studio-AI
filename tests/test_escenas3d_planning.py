@@ -83,6 +83,30 @@ class PlanificacionEscenas3D(unittest.TestCase):
         names = {name for name, _, _ in sfx}
         self.assertTrue({"scan", "zap", "slam", "riser"}.issubset(names))
 
+    def test_actores_3d_multicamara_lipsync_y_eventos(self):
+        words = [SimpleNamespace(text=w, start=j * 0.65, end=j * 0.65 + 0.45)
+                 for j, w in enumerate("Leo walks in and sparks shock Maya right now".split())]
+        toma = {
+            "tipo": "actores",
+            "escenario": "laboratorio",
+            "en": "sparks",
+            "evento": "chispas",
+            "actores": [
+                {"id": "leo", "de": [-2.2, 0.3], "x": -0.8, "y": 0.15, "habla": True, "expresion": "explica", "expresion_en": "shock"},
+                {"id": "maya", "x": 0.8, "y": 0.15, "habla": False, "accion": "escucha", "accion_en": "retrocede", "expresion": "duda", "expresion_en": "panico"},
+            ],
+            "mesa": [{"modelo": "microondas", "x": 0.0}],
+            "camara": {"plano": "dos"},
+        }
+        shots, sfx, _ = plan_shots([{"text": "Leo walks in and sparks shock Maya right now", "tomas": [toma]}],
+                                   words, [(0, 6.0)], [0], [6.0], 6.0, 30, lambda _: None)
+        self.assertEqual(len(shots), 3)
+        self.assertTrue(all(s["tipo"] == "actores" for s in shots))
+        planos = [s["camara"]["plano"] for s in shots]
+        self.assertEqual(len(set(planos)), 3)  # cambia de plano de cine en cada sub-toma, nunca texto flotante
+        self.assertTrue(all(len(s.get("_word_spans", [])) >= 1 for s in shots))
+        self.assertIn("zap", {n for n, _, _ in sfx})
+
 
 if __name__ == "__main__":
     unittest.main()
