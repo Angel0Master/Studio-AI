@@ -20,15 +20,20 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-try:  # modelos 3D procedurales + actores 3D con esqueleto y sets cinematográficos
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import catalogo
-    import historia
-    import modelos3d
-    import sets3d
-except Exception:  # noqa: BLE001
-    traceback.print_exc()
-    catalogo = modelos3d = historia = sets3d = None
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
+def _opcional(nombre):
+    """Cada módulo por separado: si falta uno (p. ej. 'historia'), los demás siguen activos."""
+    try:
+        return __import__(nombre)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return None
+
+
+# modelos 3D procedurales + actores 3D con esqueleto y sets cinematográficos
+catalogo, historia, modelos3d, sets3d = (_opcional(n) for n in ("catalogo", "historia", "modelos3d", "sets3d"))
 
 # ------------------------------------------------------------------ utilidades
 

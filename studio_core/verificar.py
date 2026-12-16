@@ -79,6 +79,19 @@ def _first_frames(path: Path, w: int = 108, h: int = 192):
         if n >= 2 else (None, None)
 
 
+def frac_negros(path: Path, w: int = 54, h: int = 96) -> float:
+    """Fracción de cuadros (1 por segundo) casi negros: solo subtítulos sobre fondo vacío (render 3D fallido)."""
+    import numpy as np
+
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"fps=1,scale={w}:{h},format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    a = np.frombuffer(r.stdout, np.uint8)
+    n = len(a) // (w * h)
+    if not n:
+        return 0.0
+    return float(((a[:n * w * h].reshape(n, -1) < 12).mean(axis=1) > 0.9).mean())
+
+
 def verificar(project: Project, meta: dict, script: dict, formato: str = "") -> dict:
     pb = load_yaml(project.root / "config" / "playbook.yaml")
     ret = pb["retencion"]
@@ -140,6 +153,8 @@ def verificar(project: Project, meta: dict, script: dict, formato: str = "") -> 
         mov, con = float(abs(f1 - f0).mean()), float(f0.std())
         check("Movimiento o contraste fuerte en el frame 1", mov > 4 or con > 45,
               f"cambio medio en 0.2 s: {mov:.1f} · contraste: {con:.0f}")
+    negros = frac_negros(mp4)
+    check("Imagen visible (sin cuadros en negro)", negros <= 0.2, f"{negros:.0%} de los segundos casi negros")
     # Loop + CTA
     lines = [ln["text"] for ln in script.get("lines", [])]
     if pb["retencion"].get("final_en_loop") and len(lines) >= 2:
