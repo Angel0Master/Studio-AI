@@ -618,6 +618,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     elif script.get("estilo") in WEB_STYLES:
         sub_style = WEB_SUBS.get(script["estilo"], "clean_bajo")  # abajo: no tapa la animación
     builder, cfg = brand_builder(project, sub_style)
+    if script.get("estilo") == "escenas3d":  # en 3D las caras de los actores quedan en el tercio medio: subtítulos más abajo
+        cfg["posicion_y"] = max(float(cfg.get("posicion_y", 0.6)), 0.74)
     _, _hf = project.font("gancho")
     builder.add_style("Palabra", _hf, 210, "#FFFFFF", outline_color="#1E1B2E", outline=14, shadow=6)
     if script.get("estilo") == "doodle":  # marca de agua en tinta sobre el papel

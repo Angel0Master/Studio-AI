@@ -309,7 +309,7 @@ def _setup_cinema_camera(S, B, spec: dict, actors: list[dict], table_z: float):
             act = a1 if (plano == "primer_1" and a1) else a0
             tgt = act["head_at"](t) - Vector((0, 0, 0.10)) if act else Vector((0, 0, 1.32))
             side = -10.0 if plano == "primer_0" else 10.0
-            dist = B.lerp(2.55, 2.55 * (1.0 - push), k)
+            dist = B.lerp(2.9, 2.9 * (1.0 - push), k)  # 2.55 cortaba brazos y objetos en la mano
             return (tgt, dist, side + az_extra, 4.0 + el_extra, 44)
 
         if plano in ("ots_0", "ots_1"):

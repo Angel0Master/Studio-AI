@@ -359,7 +359,7 @@ def plan_shots(lines, words, spans, starts, ends, total, fps, emoji_fn, fondo="e
     return shots, sfx, [sp["_t0"] for sp in shots]
 
 
-SIMPLES = {"presenta": 2, "proceso": 1, "crece": 2, "orbita": 2}  # máximo de veces por video
+SIMPLES = {"presenta": 2, "proceso": 1, "crece": 2, "orbita": 2, "vs": 1}  # máximo de veces por video
 ALTERNAS = {1: ("reaccion", "rayos_x", "crece"), 2: ("orbita", "vs", "rayos_x", "reaccion")}  # mismos objetos, sin
 # cambiar el sentido (nada de explotar ni chocar lo que no explota)
 
