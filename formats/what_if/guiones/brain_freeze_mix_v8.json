@@ -220,10 +220,6 @@
      "tipo": "rayos_x",
      "objetos": [
       {
-       "modelo": "hielo",
-       "en": "icy"
-      },
-      {
        "modelo": "cerebro",
        "en": "roof"
       }
