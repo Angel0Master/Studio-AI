@@ -246,6 +246,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                     sub_style: str = "bold_pop", music: Path | None = None, logger=None) -> dict:
     b = project.brand
     v, voz, aud = b["video"], b["voz"], b["audio"]
+    voz = dict(voz, **(script.get("voz_ajustes") or {}))  # p.ej. historias: narrador más rápido (tempo)
+    aud = dict(aud, **(script.get("audio_ajustes") or {}))
     vid_id = script["id"]
     work = Path(out_dir or project.output_dir / vid_id)
     tmp = work / "_tmp"
@@ -260,6 +262,13 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                   url=item.url, autor=item.author, usado_en=used_in)
 
     sfx = ensure_sfx_pack(project.sfx_dir, project.music_dir, log=_log)
+    m3d0 = dict(b.get("motor_3d", {}))
+    if script.get("estilo") == "escenas3d":  # tomas 3D en Blender; sin Blender -> stock con búsquedas de cada línea
+        from .montage.blender3d.run import available as _blender_ok
+
+        if not _blender_ok(m3d0):
+            say("No encontré Blender: el estilo escenas3d pasa a stock.")
+            script = dict(script, estilo="stock")
     if music is None:
         from .assets.music_lib import pick_music
 
@@ -311,8 +320,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
     last_good = None
     uses: dict[str, int] = {}  # cuántas veces se usó cada archivo en este video
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
-        if script.get("estilo") == "iso" or script.get("estilo") in WEB_STYLES:
-            continue  # el diorama / la animación web se hacen aparte (una sola escena)
+        if script.get("estilo") in ("iso", "escenas3d", "cine_ia") or script.get("estilo") in WEB_STYLES:
+            continue  # el diorama / la animación web / las tomas 3D / cine IA se hacen aparte
         parts = max(1, math.ceil((e - s) / MAX_SCENE))
         sticker = emoji_png(ln["emoji"], emoji_dir, _log) if ln.get("emoji") else None
         query = ln.get("broll")
@@ -466,7 +475,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
         from .montage.blender3d.run import render_blender_video
 
         beats = _iso_beats(lines, starts, ends)
-        plan_tomas_3d(beats, rango)
+        m3d["cortes_dinamicos"] = bool(script.get("cortes_dinamicos"))
+        plan_tomas_3d(beats, (1.2, 2.2) if m3d["cortes_dinamicos"] else rango)
         if any(o.get("tipo") == "escenario" for o in script.get("mundo", [])):  # ilustrar lo que dice la voz
             from .assets.synth import ambience
             from .montage.ilustrar import ilustrar
@@ -511,6 +521,48 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                      m3d, logger, punches=punches)
         scenes = [None] * len(lines)
         cortes = [tk["t0"] for bt in beats for tk in bt["tomas"]]
+    elif script.get("estilo") == "escenas3d":  # muchas tomas 3D cortas: pasa lo que dice la voz, cuando lo dice
+        from .montage.escenas3d.run import plan_shots, render_escenas3d
+
+        shots3d, ev3d, cortes = plan_shots(lines, nar.words, nar.spans, starts, ends, total, v["fps"],
+                                           lambda em: emoji_png(em, emoji_dir, _log),
+                                           fondo=script.get("fondo", "estudio"), emph_times=punches)
+        for name, t_, db in ev3d:
+            if name in sfx:
+                sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] + db))
+        m3d = dict(m3d, activo=False)
+        video = render_escenas3d(shots3d, total, tmp / "video.mp4", tmp, v["fps"], v["ancho"], v["alto"],
+                                 dict(b.get("motor_3d", {}), **m3d), project.font("gancho")[0], logger)
+        scenes = [None] * len(shots3d)
+        say(f"  {len(shots3d)} tomas 3D: " + ", ".join(sp["tipo"] for sp in shots3d))
+    elif script.get("estilo") == "cine_ia":  # cine vertical IA (estilo RicksClips + rayos X + recetas hiperrealistas)
+        from .assets.ai_images import ai_image
+        from .montage.cine_ia import STYLE_BIBLES, plan_cine_shots, render_cine_ia
+
+        bible_key = str(script.get("biblia_estilo", "ricks_toon"))
+        bible_txt = STYLE_BIBLES.get(bible_key, bible_key)
+
+        def _resolve_ia(tk: dict, li: int, ki: int):
+            if tk.get("imagen"):
+                p = Path(tk["imagen"])
+                if not p.is_absolute():
+                    p = project.root / p
+                if p.exists():
+                    return p
+            prompt = tk.get("prompt") or ""
+            if prompt:
+                return ai_image(f"{prompt}. {bible_txt}", project.root / "assets" / "ia",
+                                seed=int(script.get("semilla", 77)) + li * 10 + ki, log_fn=_log)
+            return None
+
+        shots_ia, ev_ia, cortes = plan_cine_shots(lines, nar.words, nar.spans, starts, ends, total, _resolve_ia)
+        for name, t_, db in ev_ia:
+            if name in sfx:
+                sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] + db))
+        video = render_cine_ia(shots_ia, total, tmp / "video.mp4", v["ancho"], v["alto"], v["fps"],
+                               punches=punches, logger=logger)
+        scenes = [None] * len(shots_ia)
+        say(f"  {len(shots_ia)} tomas cine_ia listas")
     elif script.get("estilo") in WEB_STYLES:  # animación HTML/canvas grabada con Playwright (dashboard, etc.)
         from .montage.web.engine import render_web_video
 
@@ -576,7 +628,7 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             builder.add_text(ln["palabra"].upper(), s + 0.05, e, "Palabra", 0.5, 0.20,
                              fx="\\fscx40\\fscy40\\t(0,120,\\fscx110\\fscy110)\\t(120,200,\\fscx100\\fscy100)",
                              layer=15)
-        if ln.get("card") and not ln.get("anim") and not ln.get("doodle"):
+        if ln.get("card") and not ln.get("anim") and not ln.get("doodle") and script.get("estilo") != "escenas3d":
             add_headline(builder, ln["card"], s + 0.05, e, i)
         if ln.get("sfx") in sfx:
             sfx_events.append(Sfx(sfx[ln["sfx"]], nar.spans[i][0], aud["sfx_db"]))

@@ -107,6 +107,23 @@ class PlanificacionEscenas3D(unittest.TestCase):
         self.assertTrue(all(len(s.get("_word_spans", [])) >= 1 for s in shots))
         self.assertIn("zap", {n for n, _, _ in sfx})
 
+    def test_cine_ia_planificacion_y_sfx(self):
+        from pathlib import Path
+        from studio_core.montage.cine_ia import plan_cine_shots
+
+        words = [SimpleNamespace(text=w, start=j * 0.5, end=j * 0.5 + 0.35)
+                 for j, w in enumerate("Chop fresh tomatoes then let cheddar sizzle".split())]
+        lines = [
+            {"text": "Chop fresh tomatoes", "escenas_ia": [{"imagen": "a.png", "fx": "chop", "en": "Chop"}]},
+            {"text": "then let cheddar sizzle", "escenas_ia": [{"imagen": "b.png", "fx": "sizzle", "en": "sizzle"}]},
+        ]
+        shots, sfx, cuts = plan_cine_shots(lines, words, [(0, 1.8), (1.8, 3.6)], [0, 1.8], [1.8, 3.6], 3.6,
+                                           lambda tk, i, k: Path(tk["imagen"]))
+        self.assertEqual(len(shots), 2)
+        self.assertEqual(cuts, [0, 1.8])
+        names = {n for n, _, _ in sfx}
+        self.assertTrue({"chop", "sizzle"}.issubset(names))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from copy import deepcopy
 from pathlib import Path
 from typing import Callable
 
@@ -39,9 +40,12 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
     text = " ".join(re.sub(r"\*", "", ln["text"]) for ln in script["lines"])
     if check_repeat:
         rep_, sim, pid = similar_to_history(text, hist_f)
-        if rep_ and pid != script["id"]:
+        if rep_ and pid not in (script["id"], script.get("reemplaza")):
             raise ValueError(f"El guion se parece {sim:.0f}% a {pid}. Escribe otro tema.")
     hook0 = script.get("hook")
+    original_lines = deepcopy(script["lines"])
+    original_afirmaciones = deepcopy(script.get("afirmaciones", []))
+    original_fuentes = deepcopy(script.get("fuentes", []))
     script, rep, hist = improve(engine_view(script), project.root, logger=logger)
     if logger:
         logger.info("Viral engine: %s", rep.resumen())
@@ -49,6 +53,10 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
     if hook0 and script.get("hook") != hook0:  # el frame 1 lleva EXACTAMENTE el gancho del guion: se usa el original
         gancho_cambio = {"original": hook0, "reescrito": script.get("hook"), "usado": "original"}
         script = dict(script, hook=hook0)
+    if formato in ("what_if", "how_it_works", "recetas") and script.get("estilo") == "escenas3d":
+        # El motor viral no debe alterar una narración con acciones y fuentes ya sincronizadas por frase.
+        script = dict(script, lines=[dict(ln) for ln in original_lines],
+                      afirmaciones=original_afirmaciones, fuentes=original_fuentes)
     styles = styles or SUB_STYLES
     n_prev = len(list(project.output_dir.glob(f"{formato}_*")))
     style = sub_style or styles[n_prev % len(styles)]
@@ -75,3 +83,23 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
                                                             encoding="utf-8")
     add_to_history(script["id"], text, hist_f, {"formato": formato})
     return meta
+
+
+def metadata_3d(script: dict, credits: list[str], tags: list[str], ig_cta: str, pregunta: str) -> dict:
+    """Textos por plataforma para Shorts 3D (lo que hacen los canales grandes en 2026):
+    YouTube = título claro y buscable (el gancho en forma de pregunta); TikTok = gancho + pregunta
+    para comentarios; Reels = guardar/compartir. Sin logos ni relleno; la pregunta fija abre debate."""
+    tema = script.get("tema", script["id"])
+    gancho = (script.get("hook") or {}).get("pantalla") or tema
+    fuentes = "\n".join(f"• {f}" for f in script.get("fuentes", []))
+    desc = (f"{gancho}\n{tema}.\n\n" + (f"Sources:\n{fuentes}\n\n" if fuentes else "") +
+            ("Footage/photos:\n" + "\n".join(credits) + "\n" if credits else "") +
+            "3D animation made in Blender. Made with AI-assisted narration.\n" + " ".join(tags))
+    titulo = gancho if len(gancho) >= 12 else tema
+    return {
+        "youtube": {"titulo": f"{titulo} 🤯"[:100], "descripcion": desc, "contenido_sintetico": True},
+        "tiktok": {"caption": f"{gancho} {pregunta} {' '.join(tags[:4])}"[:150]},
+        "instagram": {"caption": f"{gancho}\n\n{ig_cta}\n{pregunta}\n\n{' '.join(tags)}"},
+        "comentario_fijado": pregunta,
+        "hashtags": tags,
+    }

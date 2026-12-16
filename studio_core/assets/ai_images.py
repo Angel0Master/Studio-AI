@@ -1,9 +1,10 @@
-"""Imágenes IA gratis con Pollinations.ai (sin clave). Con caché, reintentos y registro.
-Se usa para story y kids_friendly. La semilla fija + descripción visual fija mantienen
-a los personajes consistentes entre episodios."""
+"""Imágenes IA con soporte para Gemini Image API (si GEMINI_API_KEY está configurada)
+y respaldo gratis en Pollinations.ai (sin clave), con caché, reintentos y registro."""
 from __future__ import annotations
 
+import base64
 import hashlib
+import os
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -11,6 +12,31 @@ from urllib.parse import quote
 import requests
 
 URL = "https://image.pollinations.ai/prompt/{p}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
+GEMINI_IMG_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent"
+
+
+def _gemini_image(prompt: str, dest: Path, api_key: str) -> bool:
+    """Genera una imagen vertical 9:16 vía Gemini Image API (Nano Banana) si hay clave configurada."""
+    try:
+        r = requests.post(
+            f"{GEMINI_IMG_URL}?key={api_key}",
+            json={
+                "contents": [{"parts": [{"text": f"Generate a vertical 9:16 image, no text: {prompt}"}]}],
+                "generationConfig": {"responseModalities": ["IMAGE"]},
+            },
+            timeout=90,
+        )
+        if r.status_code != 200:
+            return False
+        for cand in r.json().get("candidates", []):
+            for part in cand.get("content", {}).get("parts", []):
+                inline = part.get("inlineData") or part.get("inline_data")
+                if inline and inline.get("data"):
+                    dest.write_bytes(base64.b64decode(inline["data"]))
+                    return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
 
 
 def _save_without_mark(data: bytes, dest: Path) -> None:
@@ -31,6 +57,12 @@ def ai_image(prompt: str, cache_dir: str | Path, seed: int = 42, w: int = 768, h
     key = hashlib.md5(f"{prompt}|{seed}|{w}x{h}|{model}".encode()).hexdigest()[:16]
     dest = cache_dir / f"ai_{key}.jpg"
     if dest.exists():
+        return dest
+    gkey = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gkey and _gemini_image(prompt, dest, gkey):
+        if log_fn:
+            log_fn(dest, "imagen_ia", "Gemini Image API (Nano Banana)",
+                   "Generada por IA — uso libre; etiquetar como contenido IA")
         return dest
     url = URL.format(p=quote(prompt[:900]), w=w, h=h, seed=seed, model=model)
     for attempt in range(retries):

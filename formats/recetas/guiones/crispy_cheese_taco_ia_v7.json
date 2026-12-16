@@ -1,0 +1,71 @@
+{
+ "id": "recetas_crispy_cheese_taco_ia_v7",
+ "tema": "Crispy cheese taco shell with avocado and tomato (3 core ingredients)",
+ "estilo": "cine_ia",
+ "biblia_estilo": "food_cinema",
+ "hook": {
+  "tipo": "numero_especifico",
+  "pantalla": "3-ingredient crispy cheese taco shell"
+ },
+ "hooks": [
+  {
+   "tipo": "numero_especifico",
+   "pantalla": "3-ingredient crispy cheese taco shell"
+  },
+  {
+   "tipo": "ruptura_visual",
+   "pantalla": "No tortilla needed for this crispy taco"
+  },
+  {
+   "tipo": "brecha_curiosidad",
+   "pantalla": "Why melted cheddar makes the crunchiest shell"
+  }
+ ],
+ "lines": [
+  {
+   "text": "Want the crunchiest *taco* shell with zero tortilla?",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r1_hero_crunch.png", "camara": "push_fast", "fx": "steam", "en": "taco"}
+   ]
+  },
+  {
+   "text": "First, *chop* fresh cherry tomatoes and ripe *avocado* into tiny cubes.",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r2_chop_tomato.png", "camara": "dramatic_in", "transicion": "whip", "fx": "chop", "en": "chop"}
+   ]
+  },
+  {
+   "text": "Next, drop a flat circle of shredded *cheddar* straight onto a medium-hot non-stick pan.",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r3_cheese_drop.png", "camara": "zoom_in", "transicion": "whip", "fx": "sizzle", "en": "cheddar"}
+   ]
+  },
+  {
+   "text": "But here's the *secret*: let it *sizzle* until the edges turn lacy and golden brown.",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r4_sizzle_lace.png", "camara": "dramatic_in", "transicion": "flash", "fx": "sizzle", "en": "sizzle"}
+   ]
+  },
+  {
+   "text": "Wait for it: lift it warm, *fold* it into a shell, and load in your fresh *avocado* and tomato.",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r5_fold_fill.png", "camara": "pan_right", "transicion": "whip", "fx": "steam", "en": "fold"}
+   ]
+  },
+  {
+   "text": "In seconds it cools into a crunchy *taco* shell. Save this and send it to a cheese lover.",
+   "escenas_ia": [
+    {"imagen": "assets/ia/escenas/crispy_cheese_taco_v7/r6_final_bite.png", "camara": "zoom_out", "transicion": "flash", "fx": "glow", "en": "crunchy"}
+   ]
+  }
+ ],
+ "fuentes": [
+  "Serious Eats / Food Network, Crispy Cheese Taco Shells (Frico): cooking a thin layer of shredded cheddar in a medium-hot non-stick skillet until bubbly and golden-lacy at the edges, then shaping while warm so it crisps as it cools. https://www.foodnetwork.com/recipes/food-network-kitchen/crispy-cheese-tacos-5451029"
+ ],
+ "afirmaciones": [
+  {"frase": 1, "afirmacion": "Se puede hacer una tortilla crujiente de queso fundido sin masa (técnica frico)", "fuente": "https://www.foodnetwork.com/recipes/food-network-kitchen/crispy-cheese-tacos-5451029", "estado": "verificado"},
+  {"frase": 4, "afirmacion": "Cocinar queso cheddar rallado a fuego medio en sartén antiadherente hasta dorar los bordes lo vuelve crujiente al enfriarse", "fuente": "https://www.foodnetwork.com/recipes/food-network-kitchen/crispy-cheese-tacos-5451029", "estado": "verificado"}
+ ],
+ "disparadores": ["curiosidad", "sorpresa", "participacion"],
+ "cta": "save share"
+}
