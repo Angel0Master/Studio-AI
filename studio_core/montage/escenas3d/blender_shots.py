@@ -32,9 +32,9 @@ def _opcional(nombre):
         return None
 
 
-# modelos 3D procedurales + actores 3D con esqueleto y sets cinematográficos
-catalogo, historia, modelos3d, sets3d, anatomia3d = (_opcional(n) for n in (
-    "catalogo", "historia", "modelos3d", "sets3d", "anatomia3d"))
+# modelos 3D procedurales + actores 3D con esqueleto, sets cinematográficos y shader NPR toon
+catalogo, historia, modelos3d, sets3d, anatomia3d, toon_fx = (_opcional(n) for n in (
+    "catalogo", "historia", "modelos3d", "sets3d", "anatomia3d", "toon_fx"))
 
 # ------------------------------------------------------------------ utilidades
 
@@ -2226,15 +2226,17 @@ def setup_render(job, nf):
     sc.render.resolution_x, sc.render.resolution_y = int(job.get("w", 1080)), int(job.get("h", 1920))
     sc.render.resolution_percentage = int(job.get("percent", 100))
     sc.render.engine = "BLENDER_EEVEE"
+    is_toon = (job.get("estilo_render") == "cartoon_toon")
     try:
-        sc.eevee.taa_render_samples = int(job.get("samples", 16))
+        sc.eevee.taa_render_samples = int(job.get("samples", 10))
         sc.eevee.use_shadows = True
         sc.eevee.use_raytracing = False
     except Exception:  # noqa: BLE001
         pass
-    sc.render.use_motion_blur = True
-    sc.render.motion_blur_shutter = 0.55
-    look = job.get("look", "standard")
+    # En modo cartoon_toon desactivamos motion blur para contornos nítidos y ~40% más velocidad
+    sc.render.use_motion_blur = (not is_toon) and bool(job.get("motion_blur", True))
+    sc.render.motion_blur_shutter = 0.45
+    look = job.get("look", "agx" if is_toon else "standard")
     LUZ[:] = [0.38, 0.42] if look == "standard" else [1.0, 1.0]
     try:
         if look == "standard":
@@ -2252,6 +2254,7 @@ def setup_render(job, nf):
         sc.view_settings.view_transform = "Standard"
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGB"
+    sc.render.image_settings.compression = 0  # sin compresión zlib en disco: ahorra minutos por video
     try:
         bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     except Exception:  # noqa: BLE001
@@ -2306,6 +2309,12 @@ def render_shot(spec, job, idx):
     if modo_historia:  # tinta Freestyle + materiales toon + luz del beat
         try:
             historia.post(S, sys.modules[__name__])
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    elif (spec.get("estilo_render") or job.get("estilo_render")) == "cartoon_toon" and toon_fx is not None:
+        try:
+            toon_fx.apply_cartoon_toon(S, sys.modules[__name__],
+                                       outline_thickness=float(spec.get("grosor_tinta") or job.get("grosor_tinta") or 0.0085))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
     S.bake()

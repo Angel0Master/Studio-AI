@@ -181,8 +181,12 @@ def _continuacion(tk, words, a0, a1, p):
     objs = tk.get("objetos", [])
     tipo = tk.get("tipo", "presenta")
     base = {key: tk[key] for key in ("fondo",) if key in tk}
-    if tipo == "anatomia":  # mismo corte anatómico desde otro ángulo (la acción ya pasó: sigue su estado)
-        return {k_: v for k_, v in tk.items() if k_ != "en"}
+    if tipo == "anatomia":  # mismo corte anatómico desde otro ángulo/zoom real (nunca repetir encuadre idéntico)
+        cont = {k_: v for k_, v in tk.items() if k_ != "en"}
+        ang = 24 if p % 2 else -22
+        cont["az"] = float(tk.get("az", 0)) + ang
+        cont["dist"] = 0.78 if p % 2 else 1.12
+        return cont
     if objs:
         # Un objeto, en otra disposición/acción; nunca se vuelve a representar
         # el golpe, caída o corte del plano original. Su "en" ya no se reutiliza.
@@ -600,8 +604,10 @@ def render_escenas3d(shots, total, out: Path, work: Path, fps=30, w=1080, h=1920
 
         ensure_human_rigs(Path(__file__).resolve().parents[3])
     clean = [{k: v for k, v in sp.items() if not k.startswith("_") or k in ("_cuchillo", "_ref", "_word_spans")} for sp in shots]
-    job = {"fps": fps, "w": w, "h": h, "percent": int(cfg.get("resolucion", 100)), "samples": int(cfg.get("muestras", 16)),
-           "out_dir": str(frames_dir), "shots": clean, "fuente": str(fuente) if fuente else None}
+    estilo_render = cfg.get("estilo_render") or next((s.get("estilo_render") for s in clean if s.get("estilo_render")), None)
+    job = {"fps": fps, "w": w, "h": h, "percent": int(cfg.get("resolucion", 100)), "samples": int(cfg.get("muestras", 10)),
+           "estilo_render": estilo_render, "out_dir": str(frames_dir), "shots": clean,
+           "fuente": str(fuente) if fuente else None}
     job_f = work / "escenas3d_job.json"
     cmd = find_blender(cfg.get("blender"))
     if not cmd:
@@ -612,7 +618,8 @@ def render_escenas3d(shots, total, out: Path, work: Path, fps=30, w=1080, h=1920
     def _run(solo=None):
         job_f.write_text(json.dumps(dict(job, solo=solo or []), ensure_ascii=False), encoding="utf-8")
         tail = deque(maxlen=60)
-        blender_cmd = cmd[:2] + ["-t", str(int(cfg.get("hilos_blender", 2)))] + cmd[2:] if "-b" in cmd else cmd
+        hilos = int(cfg.get("hilos_blender", 0))  # 0 = todos los núcleos (antes limitado a 2)
+        blender_cmd = (cmd[:2] + ["-t", str(hilos)] + cmd[2:]) if ("-b" in cmd and hilos > 0) else cmd
         p = subprocess.Popen(blender_cmd + [str(SHOTS_PY), "--", str(job_f)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, encoding="utf-8", errors="replace")
         th = threading.Thread(target=lambda: [tail.append(x) for x in p.stdout], daemon=True)

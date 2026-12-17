@@ -158,3 +158,14 @@ class TestMezclaV8(unittest.TestCase):
                             "-pix_fmt", "yuv420p", str(src)], check=True)
             fx_sobre_video(src, out, [(0.0, 1.0, "frost", 0.1, 1), (0.2, 0.8, "xray_scan", 0.1, 2)], 108, 192, 10)
             self.assertGreater(out.stat().st_size, 0)
+
+    def test_anatomia_continuacion_cambia_angulo(self):
+        from studio_core.montage.escenas3d.run import _continuacion
+
+        tk = {"tipo": "anatomia", "foco": "vasos", "en": "vessels", "az": 0}
+        c1 = _continuacion(tk, [], 2.0, 4.0, 1)
+        c2 = _continuacion(tk, [], 4.0, 6.0, 2)
+        self.assertNotIn("en", c1)
+        self.assertNotEqual(c1["az"], tk["az"])
+        self.assertNotEqual(c1["az"], c2["az"])
+        self.assertNotEqual(c1["dist"], c2["dist"])

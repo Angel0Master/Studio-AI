@@ -401,7 +401,10 @@ def render_cine_ia(shots: list[CineShot], total: float, out: Path, w: int = 1080
                 crop = im.resize((w, h), Image.BILINEAR, box=(cx - cw * 0.5, cy - ch * 0.5, cx + cw * 0.5, cy + ch * 0.5))
                 arr = np.asarray(crop)
 
-            arr = _apply_fx(arr, sc.fx, lt, sc.fx_at, dur, sc.seed)
+            # En video real omitimos overlays PIL dibujados (puntitos/rayas) que lucen artificiales;
+            # los SFX reales y los golpes de cámara se mantienen íntegros.
+            if not (sc.video is not None and sc.fx in ("sizzle", "steam", "chop", "frost")):
+                arr = _apply_fx(arr, sc.fx, lt, sc.fx_at, dur, sc.seed)
 
             if sc.transition == "flash" and lt < 0.12:
                 k_fl = (1.0 - lt / 0.12) ** 2 * 0.65

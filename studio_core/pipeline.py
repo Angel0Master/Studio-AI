@@ -531,6 +531,8 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             if name in sfx:
                 sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] + db))
         m3d = dict(m3d, activo=False)
+        if script.get("estilo_render"):
+            m3d["estilo_render"] = script["estilo_render"]
         video = render_escenas3d(shots3d, total, tmp / "video.mp4", tmp, v["fps"], v["ancho"], v["alto"],
                                  dict(b.get("motor_3d", {}), **m3d), project.font("gancho")[0], logger)
         # mezcla con cine IA: efectos vivos ("fx" en la toma) pintados sobre el 3D en su palabra
