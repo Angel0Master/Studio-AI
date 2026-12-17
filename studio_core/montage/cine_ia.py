@@ -61,7 +61,8 @@ KEY_SFX_IA = [
 class CineShot:
     start: float
     end: float
-    image: Path
+    image: Path | None = None
+    video: Path | None = None       # clip MP4 animado real (Gemini Omni 1.2 Flash) — modo híbrido v8
     motion: str = "zoom_in"         # zoom_in | zoom_out | pan_left | pan_right | push_fast | dramatic_in
     transition: str = "whip"        # cut | whip | flash | zoom_cut
     fx: str = ""                    # xray_scan | sparks | frost | steam | sizzle | chop | glow | shake
@@ -88,8 +89,8 @@ def _match_word(words, phrase: str | None, t0: float, t1: float) -> float | None
 
 
 def plan_cine_shots(lines: list[dict], words, spans, starts, ends, total: float,
-                    resolve_image_fn) -> tuple[list[CineShot], list[tuple[str, float, float]], list[float]]:
-    """Convierte las líneas del guion `cine_ia` en tomas con cámara, FX y SFX sincronizados."""
+                    resolve_image_fn, resolve_video_fn=None) -> tuple[list[CineShot], list[tuple[str, float, float]], list[float]]:
+    """Convierte las líneas del guion `cine_ia` en tomas híbridas (video IA real + fotogramas 2.5D)."""
     shots: list[CineShot] = []
     sfx: list[tuple[str, float, float]] = []
     motions = ["push_fast", "zoom_in", "pan_right", "dramatic_in", "zoom_out", "pan_left"]
@@ -97,22 +98,25 @@ def plan_cine_shots(lines: list[dict], words, spans, starts, ends, total: float,
     idx = 0
 
     for i, (ln, s, e) in enumerate(zip(lines, starts, ends)):
-        tomas = ln.get("escenas_ia") or [{"imagen": ln.get("imagen"), "prompt": ln.get("imagen_ia"),
-                                          "fx": ln.get("fx", ""), "en": ln.get("en"), "camara": ln.get("camara")}]
+        tomas = ln.get("escenas_ia") or [{"imagen": ln.get("imagen"), "video": ln.get("video"),
+                                          "prompt": ln.get("imagen_ia"), "fx": ln.get("fx", ""),
+                                          "en": ln.get("en"), "camara": ln.get("camara")}]
         s0, s1 = spans[i]
         n = len(tomas)
         for k, tk in enumerate(tomas):
             t0 = s + (e - s) * k / n
             t1 = s + (e - s) * (k + 1) / n
-            img_path = resolve_image_fn(tk, i, k)
-            if img_path is None:
+            vid_path = resolve_video_fn(tk, i, k, t1 - t0) if resolve_video_fn else None
+            img_path = resolve_image_fn(tk, i, k) if vid_path is None else None
+            if vid_path is None and img_path is None:
                 continue
             anchor = _match_word(words, tk.get("en"), t0, t1)
             fx_at = max(0.05, min((t1 - t0) - 0.1, (anchor - t0) if anchor is not None else (t1 - t0) * 0.28))
             fx = str(tk.get("fx") or "").lower()
             mot = str(tk.get("camara") or motions[idx % len(motions)])
             tr = "cut" if idx == 0 else str(tk.get("transicion") or transitions[idx % len(transitions)])
-            shots.append(CineShot(t0, t1, Path(img_path), mot, tr, fx, fx_at, seed=100 + idx * 13))
+            shots.append(CineShot(t0, t1, Path(img_path) if img_path else None,
+                                  Path(vid_path) if vid_path else None, mot, tr, fx, fx_at, seed=100 + idx * 13))
 
             # SFX sincronizado con transición y efecto visual
             if tr == "whip":
@@ -270,13 +274,41 @@ def _apply_fx(frame: np.ndarray, fx: str, lt: float, fx_at: float, dur: float, s
     return out
 
 
+class _ClipReader:
+    """Lee cuadros RGB 1080x1920 @ fps de un clip MP4 animado real (Omni 1.2 Flash)."""
+
+    def __init__(self, path: Path, w: int, h: int, fps: int):
+        self.w, self.h = w, h
+        vf = f"fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=rgb24"
+        self.p = subprocess.Popen(
+            ["ffmpeg", "-v", "error", "-stream_loop", "-1", "-i", str(path), "-vf", vf,
+             "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        self.last = np.zeros((h, w, 3), np.uint8)
+
+    def next_frame(self) -> np.ndarray:
+        raw = self.p.stdout.read(self.w * self.h * 3)
+        if len(raw) == self.w * self.h * 3:
+            self.last = np.frombuffer(raw, np.uint8).reshape(self.h, self.w, 3)
+        return self.last
+
+    def close(self):
+        try:
+            self.p.kill()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def render_cine_ia(shots: list[CineShot], total: float, out: Path, w: int = 1080, h: int = 1920,
                    fps: int = 30, punches: list[float] | None = None, logger=None) -> Path:
-    """Renderiza el video base 1080x1920 @ 30fps con cámara 2.5D, whip-pans y efectos vivos."""
+    """Renderiza video híbrido 1080x1920 @ 30fps mezclando clips de video IA reales y tomas 2.5D."""
     say = logger.info if logger else print
     punches = list(punches or [])
-    say(f"Cine IA: renderizando {len(shots)} tomas en {w}x{h} @ {fps}fps…")
-    canvases = [_prepare_canvas(sc.image, w, h, pad=1.24) for sc in shots]
+    n_vid = sum(1 for sc in shots if sc.video is not None)
+    say(f"Cine IA híbrido: {len(shots)} tomas ({n_vid} video animado real + {len(shots) - n_vid} 2.5D) en {w}x{h} @ {fps}fps…")
+    canvases = [(_prepare_canvas(sc.image, w, h, pad=1.24) if sc.image and not sc.video else None) for sc in shots]
+    readers: dict[int, _ClipReader] = {}
 
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
@@ -287,75 +319,89 @@ def render_cine_ia(shots: list[CineShot], total: float, out: Path, w: int = 1080
     nf = int(round(total * fps))
     si = 0
 
-    for f in range(nf):
-        t = f / fps
-        while si + 1 < len(shots) and t >= shots[si].end:
-            si += 1
-        sc = shots[si]
-        im = canvases[si]
-        W, H = im.size
-        dur = max(0.15, sc.end - sc.start)
-        lt = max(0.0, t - sc.start)
-        p = min(1.0, lt / dur)
+    try:
+        for f in range(nf):
+            t = f / fps
+            while si + 1 < len(shots) and t >= shots[si].end:
+                if si in readers:
+                    readers.pop(si).close()
+                si += 1
+            sc = shots[si]
+            dur = max(0.15, sc.end - sc.start)
+            lt = max(0.0, t - sc.start)
+            p = min(1.0, lt / dur)
 
-        # Coreografía de cámara por toma
-        z0, z1, px0, px1, py0, py1 = 1.02, 1.15, 0.0, 0.0, 0.0, 0.0
-        if sc.motion == "zoom_in":
-            z0, z1 = 1.02, 1.16
-        elif sc.motion == "zoom_out":
-            z0, z1 = 1.18, 1.03
-        elif sc.motion == "push_fast":
-            z0, z1 = 1.02, 1.19
-            p = _e_out(p)
-        elif sc.motion == "dramatic_in":
-            z0, z1 = 1.03, 1.22
-        elif sc.motion == "pan_right":
-            z0, z1, px0, px1 = 1.12, 1.15, -0.45, 0.45
-        elif sc.motion == "pan_left":
-            z0, z1, px0, px1 = 1.12, 1.15, 0.45, -0.45
+            if sc.video is not None:
+                if si not in readers:
+                    readers[si] = _ClipReader(sc.video, w, h, fps)
+                arr = readers[si].next_frame()
+                # Golpe de zoom sutil en palabras clave o sacudida en impacto
+                z_punch = 1.0
+                for tp in punches:
+                    if tp - 0.04 <= t <= tp + 0.32:
+                        z_punch = max(z_punch, 1.0 + 0.045 * math.sin(math.pi * max(0.0, min(1.0, (t - tp + 0.04) / 0.36))))
+                if z_punch > 1.005:
+                    im_v = Image.fromarray(arr)
+                    cw, ch = w / z_punch, h / z_punch
+                    arr = np.asarray(im_v.resize((w, h), Image.BILINEAR,
+                                                 box=((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2)))
+            else:
+                im = canvases[si]
+                W, H = im.size
+                z0, z1, px0, px1, py0, py1 = 1.02, 1.15, 0.0, 0.0, 0.0, 0.0
+                if sc.motion == "zoom_in":
+                    z0, z1 = 1.02, 1.16
+                elif sc.motion == "zoom_out":
+                    z0, z1 = 1.18, 1.03
+                elif sc.motion == "push_fast":
+                    z0, z1 = 1.02, 1.19
+                    p = _e_out(p)
+                elif sc.motion == "dramatic_in":
+                    z0, z1 = 1.03, 1.22
+                elif sc.motion == "pan_right":
+                    z0, z1, px0, px1 = 1.12, 1.15, -0.45, 0.45
+                elif sc.motion == "pan_left":
+                    z0, z1, px0, px1 = 1.12, 1.15, 0.45, -0.45
 
-        z = z0 + (z1 - z0) * p
-        # Golpe de zoom en palabras clave (*asteriscos*)
-        for tp in punches:
-            if tp - 0.04 <= t <= tp + 0.34:
-                z *= 1.0 + 0.055 * math.sin(math.pi * max(0.0, min(1.0, (t - tp + 0.04) / 0.38)))
+                z = z0 + (z1 - z0) * p
+                for tp in punches:
+                    if tp - 0.04 <= t <= tp + 0.34:
+                        z *= 1.0 + 0.055 * math.sin(math.pi * max(0.0, min(1.0, (t - tp + 0.04) / 0.38)))
 
-        # Sacudida de cámara en impactos (chop / sparks / shake)
-        shx = shy = 0.0
-        if sc.fx in ("chop", "sparks", "shake") and sc.fx_at <= lt <= sc.fx_at + 0.32:
-            amp = 22.0 * math.exp(-(lt - sc.fx_at) * 9.0)
-            shx = amp * math.sin(lt * 75.0)
-            shy = amp * math.cos(lt * 63.0)
+                shx = shy = 0.0
+                if sc.fx in ("chop", "sparks", "shake") and sc.fx_at <= lt <= sc.fx_at + 0.32:
+                    amp = 22.0 * math.exp(-(lt - sc.fx_at) * 9.0)
+                    shx = amp * math.sin(lt * 75.0)
+                    shy = amp * math.cos(lt * 63.0)
 
-        # Micro-movimiento orgánico en mano
-        hhx = 5.5 * math.sin(t * 1.9 + sc.seed)
-        hhy = 4.5 * math.cos(t * 2.3 + sc.seed)
+                hhx = 5.5 * math.sin(t * 1.9 + sc.seed)
+                hhy = 4.5 * math.cos(t * 2.3 + sc.seed)
 
-        # Barrido whip-pan de entrada (primeros 0.14 s)
-        whip_off = 0.0
-        if sc.transition == "whip" and lt < 0.14:
-            sgn = 1.0 if si % 2 == 0 else -1.0
-            whip_off = sgn * (1.0 - _e_out(lt / 0.14)) * (W - w) * 0.42
+                whip_off = 0.0
+                if sc.transition == "whip" and lt < 0.14:
+                    sgn = 1.0 if si % 2 == 0 else -1.0
+                    whip_off = sgn * (1.0 - _e_out(lt / 0.14)) * (W - w) * 0.42
 
-        cw = min(W - 2, max(w * 0.5, W / z))
-        ch = min(H - 2, max(h * 0.5, H / z))
-        cx = W * 0.5 + (px0 + (px1 - px0) * p) * (W - cw) * 0.45 + shx + hhx + whip_off
-        cy = H * 0.5 + (py0 + (py1 - py0) * p) * (H - ch) * 0.45 + shy + hhy
-        cx = max(cw * 0.5, min(W - cw * 0.5, cx))
-        cy = max(ch * 0.5, min(H - ch * 0.5, cy))
+                cw = min(W - 2, max(w * 0.5, W / z))
+                ch = min(H - 2, max(h * 0.5, H / z))
+                cx = W * 0.5 + (px0 + (px1 - px0) * p) * (W - cw) * 0.45 + shx + hhx + whip_off
+                cy = H * 0.5 + (py0 + (py1 - py0) * p) * (H - ch) * 0.45 + shy + hhy
+                cx = max(cw * 0.5, min(W - cw * 0.5, cx))
+                cy = max(ch * 0.5, min(H - ch * 0.5, cy))
 
-        crop = im.resize((w, h), Image.BILINEAR, box=(cx - cw * 0.5, cy - ch * 0.5, cx + cw * 0.5, cy + ch * 0.5))
-        arr = np.asarray(crop)
+                crop = im.resize((w, h), Image.BILINEAR, box=(cx - cw * 0.5, cy - ch * 0.5, cx + cw * 0.5, cy + ch * 0.5))
+                arr = np.asarray(crop)
 
-        # Efecto visual vivo sincronizado
-        arr = _apply_fx(arr, sc.fx, lt, sc.fx_at, dur, sc.seed)
+            arr = _apply_fx(arr, sc.fx, lt, sc.fx_at, dur, sc.seed)
 
-        # Destello blanco rápido en transición `flash`
-        if sc.transition == "flash" and lt < 0.12:
-            k_fl = (1.0 - lt / 0.12) ** 2 * 0.65
-            arr = np.clip(arr.astype(np.float32) * (1.0 - k_fl) + 255.0 * k_fl, 0, 255).astype(np.uint8)
+            if sc.transition == "flash" and lt < 0.12:
+                k_fl = (1.0 - lt / 0.12) ** 2 * 0.65
+                arr = np.clip(arr.astype(np.float32) * (1.0 - k_fl) + 255.0 * k_fl, 0, 255).astype(np.uint8)
 
-        proc.stdin.write(arr.tobytes())
+            proc.stdin.write(arr.tobytes())
+    finally:
+        for r in readers.values():
+            r.close()
 
     proc.stdin.close()
     if proc.wait() != 0:

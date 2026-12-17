@@ -12,7 +12,7 @@ from urllib.parse import quote
 import requests
 
 URL = "https://image.pollinations.ai/prompt/{p}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
-GEMINI_IMG_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent"
+GEMINI_IMG_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent"
 
 
 def _gemini_image(prompt: str, dest: Path, api_key: str) -> bool:

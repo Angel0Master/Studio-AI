@@ -542,8 +542,9 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
             video = fx_sobre_video(video, tmp / "video_fx.mp4", fx3d, v["ancho"], v["alto"], v["fps"])
         scenes = [None] * len(shots3d)
         say(f"  {len(shots3d)} tomas 3D: " + ", ".join(sp["tipo"] for sp in shots3d))
-    elif script.get("estilo") == "cine_ia":  # cine vertical IA (estilo RicksClips + rayos X + recetas hiperrealistas)
+    elif script.get("estilo") == "cine_ia":  # cine vertical híbrido IA (video animado Omni Flash + fotogramas 2.5D)
         from .assets.ai_images import ai_image
+        from .assets.ai_video import ai_video_clip
         from .montage.cine_ia import STYLE_BIBLES, plan_cine_shots, render_cine_ia
 
         bible_key = str(script.get("biblia_estilo", "ricks_toon"))
@@ -562,7 +563,35 @@ def render_narrated(project: Project, script: dict, out_dir: str | Path | None =
                                 seed=int(script.get("semilla", 77)) + li * 10 + ki, log_fn=_log)
             return None
 
-        shots_ia, ev_ia, cortes = plan_cine_shots(lines, nar.words, nar.spans, starts, ends, total, _resolve_ia)
+        def _resolve_vid(tk: dict, li: int, ki: int, seg_dur: float):
+            if tk.get("video"):
+                p = Path(tk["video"])
+                if not p.is_absolute():
+                    p = project.root / p
+                if p.exists():
+                    return p
+            if tk.get("animar_ia"):
+                ff = _resolve_ia(tk, li, ki)
+                lf = None
+                if tk.get("imagen_fin"):
+                    p2 = Path(tk["imagen_fin"])
+                    lf = p2 if p2.is_absolute() else project.root / p2
+                    if not lf.exists():
+                        lf = None
+                dur_clip = max(3, min(10, int(math.ceil(seg_dur + 0.5))))
+                return ai_video_clip(
+                    str(tk["animar_ia"]),
+                    project.root / "assets" / "ia" / "videos",
+                    first_frame=ff,
+                    last_frame=lf,
+                    duration=dur_clip,
+                    resolution=str(tk.get("resolucion_ia", "720p")),
+                    log_fn=_log,
+                )
+            return None
+
+        shots_ia, ev_ia, cortes = plan_cine_shots(lines, nar.words, nar.spans, starts, ends, total,
+                                                  _resolve_ia, _resolve_vid)
         for name, t_, db in ev_ia:
             if name in sfx:
                 sfx_events.append(Sfx(sfx[name], t_, aud["sfx_db"] + db))
