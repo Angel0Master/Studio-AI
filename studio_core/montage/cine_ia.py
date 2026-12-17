@@ -62,12 +62,14 @@ class CineShot:
     start: float
     end: float
     image: Path | None = None
-    video: Path | None = None       # clip MP4 animado real (Gemini Omni 1.2 Flash) — modo híbrido v8
+    video: Path | None = None       # clip MP4 animado real (Omni 1.2 Flash / Blender / Stock real)
     motion: str = "zoom_in"         # zoom_in | zoom_out | pan_left | pan_right | push_fast | dramatic_in
     transition: str = "whip"        # cut | whip | flash | zoom_cut
     fx: str = ""                    # xray_scan | sparks | frost | steam | sizzle | chop | glow | shake
     fx_at: float = 0.25             # segundos relativos desde el inicio de la toma
     seed: int = 7
+    speed: float = 1.0              # velocidad de reproducción del clip real (ej. 1.35 en recetas)
+    offset: float = 0.0             # segundo inicial del clip real para entrar directo en la acción
 
 
 def _norm(t: str) -> str:
@@ -115,8 +117,13 @@ def plan_cine_shots(lines: list[dict], words, spans, starts, ends, total: float,
             fx = str(tk.get("fx") or "").lower()
             mot = str(tk.get("camara") or motions[idx % len(motions)])
             tr = "cut" if idx == 0 else str(tk.get("transicion") or transitions[idx % len(transitions)])
-            shots.append(CineShot(t0, t1, Path(img_path) if img_path else None,
-                                  Path(vid_path) if vid_path else None, mot, tr, fx, fx_at, seed=100 + idx * 13))
+            shots.append(CineShot(
+                t0, t1, Path(img_path) if img_path else None,
+                Path(vid_path) if vid_path else None, mot, tr, fx, fx_at,
+                seed=100 + idx * 13,
+                speed=float(tk.get("velocidad") or 1.0),
+                offset=float(tk.get("desde") or 0.0),
+            ))
 
             # SFX sincronizado con transición y efecto visual
             if tr == "whip":
@@ -275,16 +282,18 @@ def _apply_fx(frame: np.ndarray, fx: str, lt: float, fx_at: float, dur: float, s
 
 
 class _ClipReader:
-    """Lee cuadros RGB 1080x1920 @ fps de un clip MP4 animado real (Omni 1.2 Flash)."""
+    """Lee cuadros RGB 1080x1920 @ fps de un clip MP4 animado real con velocidad y offset opcionales."""
 
-    def __init__(self, path: Path, w: int, h: int, fps: int):
+    def __init__(self, path: Path, w: int, h: int, fps: int, speed: float = 1.0, offset: float = 0.0):
         self.w, self.h = w, h
-        vf = f"fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=rgb24"
-        self.p = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-stream_loop", "-1", "-i", str(path), "-vf", vf,
-             "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        )
+        spd = max(0.5, min(3.0, float(speed or 1.0)))
+        pts = f"setpts=PTS/{spd:.3f}," if abs(spd - 1.0) > 0.02 else ""
+        vf = f"{pts}fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=rgb24"
+        cmd = ["ffmpeg", "-v", "error", "-stream_loop", "-1"]
+        if offset and offset > 0.05:
+            cmd += ["-ss", f"{float(offset):.2f}"]
+        cmd += ["-i", str(path), "-vf", vf, "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.last = np.zeros((h, w, 3), np.uint8)
 
     def next_frame(self) -> np.ndarray:
@@ -333,7 +342,7 @@ def render_cine_ia(shots: list[CineShot], total: float, out: Path, w: int = 1080
 
             if sc.video is not None:
                 if si not in readers:
-                    readers[si] = _ClipReader(sc.video, w, h, fps)
+                    readers[si] = _ClipReader(sc.video, w, h, fps, speed=sc.speed, offset=sc.offset)
                 arr = readers[si].next_frame()
                 # Golpe de zoom sutil en palabras clave o sacudida en impacto
                 z_punch = 1.0

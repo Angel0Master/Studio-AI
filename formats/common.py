@@ -53,7 +53,7 @@ def produce(project: Project, script: dict, formato: str, meta_fn: Callable[[dic
     if hook0 and script.get("hook") != hook0:  # el frame 1 lleva EXACTAMENTE el gancho del guion: se usa el original
         gancho_cambio = {"original": hook0, "reescrito": script.get("hook"), "usado": "original"}
         script = dict(script, hook=hook0)
-    if formato in ("what_if", "how_it_works", "recetas") and script.get("estilo") == "escenas3d":
+    if formato in ("what_if", "how_it_works", "recetas") and script.get("estilo") in ("escenas3d", "cine_ia"):
         # El motor viral no debe alterar una narración con acciones y fuentes ya sincronizadas por frase.
         script = dict(script, lines=[dict(ln) for ln in original_lines],
                       afirmaciones=original_afirmaciones, fuentes=original_fuentes)
