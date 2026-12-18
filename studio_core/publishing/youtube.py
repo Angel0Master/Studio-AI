@@ -91,6 +91,12 @@ def upload(db, secrets_dir: Path, video_path: str, meta: dict, publish_at: str |
         _, resp = req.next_chunk()
     _quota_add(db, UPLOAD_COST)
     vid = resp["id"]
+    portada = meta.get("portada")
+    if portada and Path(portada).exists():
+        try:
+            yt_s.thumbnails().set(videoId=vid, media_body=MediaFileUpload(portada, mimetype="image/jpeg")).execute()
+        except Exception:  # noqa: BLE001
+            pass
     pinned = meta.get("plataformas", {}).get("comentario_fijado")
     if pinned:  # el comentario fijado se publica tú mismo desde el celular (la API no permite fijarlo)
         meta["_comentario_pendiente"] = pinned

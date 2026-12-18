@@ -57,6 +57,18 @@ def send_video(path: str | Path, caption: str = "", markup: dict | None = None) 
         return _call("sendVideo", data, files={"video": (path.name, f, "video/mp4")})
 
 
+def send_photo(path: str | Path, caption: str = "") -> dict | None:
+    tok, chat = _cfg()
+    if not tok:
+        return None
+    path = Path(path)
+    if not path.exists():
+        return None
+    data = {"chat_id": chat, "caption": caption[:1024], "parse_mode": "HTML"}
+    with open(path, "rb") as f:
+        return _call("sendPhoto", data, files={"photo": (path.name, f, "image/jpeg")})
+
+
 def _preview(path: Path) -> Path:
     import subprocess
 
@@ -94,13 +106,22 @@ def review_caption(v: dict) -> str:
 
 
 def send_for_review(db, vid: str) -> int | None:
-    """Manda un video pendiente a Telegram con los 4 botones. Devuelve el id del mensaje."""
+    """Manda un video pendiente a Telegram con los 4 botones y su portada automática. Devuelve el id del mensaje."""
     v = db.get(vid)
     if not v or not configured():
         return None
     res = send_video(v["archivo"], review_caption(v), review_markup(vid))
     if res:
         db.set_msg(vid, res["message_id"])
+        portada = (v.get("meta") or {}).get("portada")
+        if portada:
+            try:
+                pf = (v.get("meta") or {}).get("plataformas", {})
+                ab = "\n".join(f"• {x['titulo']} ({x['puntaje']}/10)" for x in pf.get("titulos_ab", [])[:3])
+                cap = f"🖼️ <b>Portada automática</b> · <code>{_esc(vid)}</code>" + (f"\n\n<b>Títulos A/B:</b>\n{_esc(ab)}" if ab else "")
+                send_photo(portada, cap)
+            except Exception:  # noqa: BLE001
+                pass
         return res["message_id"]
     return None
 

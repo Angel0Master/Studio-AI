@@ -23,6 +23,9 @@ def send_manual(platform: str, video_path: str, meta: dict) -> str:
         desc = pdata.get("descripcion", "")
         caption = f"{titulo}\n\n{desc}".strip()
     api.send_video(video_path, f"⏰ Hora de publicar en <b>{platform.upper()}</b> — {meta.get('id')}")
+    portada = meta.get("portada")
+    if portada:
+        api.send_photo(portada, f"🖼️ Portada lista para <b>{platform.upper()}</b> ({meta.get('id')})")
     if caption.strip():
         api.send_text(caption)  # mensaje aparte: mantener pulsado → copiar
     pinned = pf.get("comentario_fijado")
