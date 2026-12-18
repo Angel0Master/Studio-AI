@@ -38,7 +38,7 @@ retencion:
   cambio_visual_cada_seg: [1.5, 3]
   bucle_abierto: true               # pregunta al inicio, respuesta al final
   final_en_loop: true               # la última frase conecta con la primera
-  duracion_seg: {min: 20, max: 60, story_max: 90}
+  duracion_seg: {min: 15, max: 34, story_max: 60}  # Estudio 3,098 Shorts: <20s (1.03x) y 20-34s (1.00x) superan a 35-60s (0.94x)
 
 aprendido_de_virales:               # patrones de los Shorts con millones de vistas (se aplican en guion y montaje)
   - "Una imagen nueva por cada frase; corte cada 1.2-1.8 s, nunca una imagen 'de fondo' quieta"
@@ -49,6 +49,14 @@ aprendido_de_virales:               # patrones de los Shorts con millones de vis
   - "Temas con imagen mental fuerte: 'what happens if...', 'why does...', escalas imposibles, cuerpo humano, espacio, supervivencia"
   - "Nunca decir lo mismo dos veces (ej. 'number five' dos veces seguidas)"
   - "Formato reconocible: mismo ritmo, colores y estilo para que la audiencia aprenda el patrón"
+  # Estudio empírico de 3,098 AI Cartoon Shorts (47 canales, dic 2026, ref. mq-lTGn-ykM):
+  - "Prueba del Frame 1 en silencio (romper muro de 1K): el primer segundo SIN AUDIO debe mostrar el momento más loco/extraño; explicar después"
+  - "Regla del 77% (Formato + Idea > Estilo): repetir 1-2 formatos entendibles en 1 segundo ('secreto/ciencia oculta en algo cotidiano') con idea nueva; prohibido temas aleatorios o historias famosas ya contadas 100 veces"
+  - "Duración sin relleno: solo lo que necesita la historia (15-34 s ideal); cada segundo extra sobre 35 s reduce vistas (0.94x)"
+  - "Regla de Rachas (Hits x3): si un Short supera 3x la mediana del canal, hacer los próximos 5 con esa misma receta y giro nuevo (38% prob. de otro hit vs 19%)"
+  - "Regla de los 30 Shorts: si tras 20-30 Shorts no hay ningún hit 3x, pivotar la idea/formato (no publicar más veces por día)"
+  - "Hashtags en título (+5% gratis): incluir #shorts + 1-2 tags en título; NO perder tiempo optimizando hora/día/frecuencia (mitos ~1.00x)"
+  - "Regla YPP 2027 (anti-plantilla): cada Short debe tener personajes, giro y visuales propios (no plantillas idénticas tipo spam)"
 
 disparadores:                       # rotarlos, no todos a la vez
   - curiosidad
@@ -101,6 +109,9 @@ shorts_3d:
   textos: "YouTube título = gancho en pregunta clara y buscable; TikTok = gancho + pregunta para comentar; Reels = guardar/compartir"
   # Mejoras dinámicas v5 (2026-12-15):
   variedad_v5: "alternar nuevas tomas dinámicas (rayos_x holográfico, vs enfrentamiento, reaccion en cadena) con subtítulos viral_pop, barra de progreso de retención, motas bokeh y acabado cinematográfico"
+  # Reglas empíricas v12 (estudio 3,098 AI Cartoon Shorts, mq-lTGn-ykM):
+  frame_1_mudo: "el cuadro 1 sin sonido debe intrigar al instante: abrir en el momento más loco (chispas/avalancha/rayos X), nunca en un personaje parado"
+  racha_ganadora: "si un Short hace >=3x la mediana del canal, repetir la misma receta los siguientes 5 videos con un objeto/giro distinto"
 
 pesos:                               # cuánto vale cada criterio (suman 10)
   gancho: 2.5

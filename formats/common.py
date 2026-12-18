@@ -89,17 +89,20 @@ def metadata_3d(script: dict, credits: list[str], tags: list[str], ig_cta: str, 
     """Textos por plataforma para Shorts 3D (lo que hacen los canales grandes en 2026):
     YouTube = título claro y buscable (el gancho en forma de pregunta); TikTok = gancho + pregunta
     para comentarios; Reels = guardar/compartir. Sin logos ni relleno; la pregunta fija abre debate."""
+    htags = [t if t.startswith("#") else f"#{t}" for t in tags]
     tema = script.get("tema", script["id"])
     gancho = (script.get("hook") or {}).get("pantalla") or tema
     fuentes = "\n".join(f"• {f}" for f in script.get("fuentes", []))
     desc = (f"{gancho}\n{tema}.\n\n" + (f"Sources:\n{fuentes}\n\n" if fuentes else "") +
             ("Footage/photos:\n" + "\n".join(credits) + "\n" if credits else "") +
-            "3D animation made in Blender. Made with AI-assisted narration.\n" + " ".join(tags))
+            "3D animation made in Blender. Made with AI-assisted narration.\n" + " ".join(htags))
     titulo = gancho if len(gancho) >= 12 else tema
+    # Estudio 3,098 Shorts (mq-lTGn-ykM): hashtags en título dan +5% de alcance (1.01x vs 0.95x)
+    title_tags = " ".join(htags[:2] if "#shorts" in [h.lower() for h in htags[:2]] else (["#shorts"] + htags[:1]))
     return {
-        "youtube": {"titulo": f"{titulo} 🤯"[:100], "descripcion": desc, "contenido_sintetico": True},
-        "tiktok": {"caption": f"{gancho} {pregunta} {' '.join(tags[:4])}"[:150]},
-        "instagram": {"caption": f"{gancho}\n\n{ig_cta}\n{pregunta}\n\n{' '.join(tags)}"},
+        "youtube": {"titulo": f"{titulo} 🤯 {title_tags}"[:100], "descripcion": desc, "contenido_sintetico": True},
+        "tiktok": {"caption": f"{gancho} {pregunta} {' '.join(htags[:4])}"[:150]},
+        "instagram": {"caption": f"{gancho}\n\n{ig_cta}\n{pregunta}\n\n{' '.join(htags)}"},
         "comentario_fijado": pregunta,
-        "hashtags": tags,
+        "hashtags": htags,
     }
