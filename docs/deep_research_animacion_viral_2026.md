@@ -78,3 +78,22 @@
 ### Recetas 100% animadas (Chef 3D en `cocina_isla` con look `cartoon_toon`)
 9. **The 2-Minute Lazy Mug Cake That Actually Works** — Chef 3D mezclando y horneando en microondas 3D
 10. **Why Chefs NEVER Put Oil in Pasta Water** — duelo cómico entre Leo y Chef en `cocina_isla`
+
+
+---
+
+## 5. Estudio Empírico de 3,098 AI Cartoon Shorts (dic 2026 · ref. `mq-lTGn-ykM`) — Aplicado en v12
+
+Análisis de **3,098 Shorts públicos de 47 canales de animación IA** (normalizado contra la mediana de cada canal):
+
+| Factor probado | Resultado real | Veredicto aplicado en Studio-AI |
+| :--- | :--- | :--- |
+| **Formato + Idea del canal** | Explica el **77%** de la varianza en vistas | **Crítico:** repetir 1–2 formatos cotidianos reconocibles en 1 s; prohibido temas random o historias cliché ya contadas 100 veces. |
+| **Frame 1 sin audio (Muro de 1K)** | 9.3% mueren en ~1K por swipe inmediato | **Crítico:** abrir en el momento más loco/extraño (chispas, rayos X, avalancha) en el segundo 0–1; explicar después. |
+| **Duración del Short** | `<20 s` = **1.03x**, `20–34 s` = **1.00x**, `35–60 s` = **0.94x** | **Aplicado (`playbook.yaml`):** rango óptimo fijado en **15–34 s** (cero relleno). |
+| **Rachas tras un Hit (3x–5x mediana)** | Probabilidad de hit en los próximos 5 sube de **19% → 38%** | **Aplicado:** tras un hit ≥3x, hacer los **próximos 5 Shorts** con la misma receta y un giro nuevo. |
+| **Regla de los 30 Shorts** | 14/24 canales ganadores pegan su primer 100K en los primeros 7 Shorts | Si tras **20–30 Shorts** no hay hit 3x, pivotar idea/formato (no publicar más veces). |
+| **Hashtags en título** | `1.01x` vs `0.95x` (**+5%**) | **Aplicado (`formats/common.py`):** `#shorts` + 1 tag automático en títulos YT. |
+| **Hora / Día / Frecuencia / Pausas** | `0.93x–1.07x` (pausas 7+ días = `1.06x`) | **Mitos descartados:** cero esfuerzo en horario; 100% foco en Frame 1 + Idea. |
+
+> **Alerta YPP (1 de febrero de 2027):** El umbral para nuevos canales en YouTube Partner Program sube a **20M de vistas en Shorts** (o 8,000 h) en 90 días, y exige **10M vistas cada 90 días** para mantener ingresos de Shorts, rechazando plantillas idénticas tipo spam. Priorizar originalidad y monetización cuanto antes.
