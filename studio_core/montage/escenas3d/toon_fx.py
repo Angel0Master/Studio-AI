@@ -102,9 +102,9 @@ def _toonify_material(mat: bpy.types.Material) -> None:
     toon_em = nt.nodes.new("ShaderNodeEmission")
     toon_em.inputs["Strength"].default_value = 1.05
 
-    # Mezcla 82% Toon cel-shaded + 18% Principled (conserva destello sutil en metales/gafas)
+    # Mezcla 62% Toon cel-shaded + 38% Principled (conserva profundidad, sombras suaves y brillo 3D)
     mix_sh = nt.nodes.new("ShaderNodeMixShader")
-    mix_sh.inputs["Fac"].default_value = 0.82
+    mix_sh.inputs["Fac"].default_value = 0.62
 
     nt.links.new(diff.outputs["BSDF"], s2rgb.inputs["Shader"])
     nt.links.new(s2rgb.outputs["Color"], ramp.inputs["Fac"])

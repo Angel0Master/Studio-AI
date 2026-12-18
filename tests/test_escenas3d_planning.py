@@ -169,3 +169,21 @@ class TestMezclaV8(unittest.TestCase):
         self.assertNotEqual(c1["az"], tk["az"])
         self.assertNotEqual(c1["az"], c2["az"])
         self.assertNotEqual(c1["dist"], c2["dist"])
+
+    def test_prop_aparece_en_tm_no_sale_antes_de_su_palabra(self):
+        from studio_core.montage.escenas3d.run import _plano_alterno_actores
+
+        tk = {
+            "tipo": "actores",
+            "actores": [{"id": "leo"}, {"id": "maya"}],
+            "mesa": [
+                {"modelo": "platano", "x": -0.3},
+                {"modelo": "avion", "x": 0.3, "aparece_en_tm": True},
+            ],
+            "camara": {"plano": "dos"},
+        }
+        antes = _plano_alterno_actores(tk, 1, es_antes=True)
+        despues = _plano_alterno_actores(tk, 1, es_antes=False)
+        self.assertEqual([p["modelo"] for p in antes["mesa"]], ["platano"])
+        self.assertEqual([p["modelo"] for p in despues["mesa"]], ["platano", "avion"])
+        self.assertNotIn("aparece_en_tm", despues["mesa"][1])

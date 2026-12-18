@@ -253,6 +253,21 @@ def _plano_alterno_actores(tk: dict, ordinal: int, es_antes: bool) -> dict:
         out["actores"] = nuevos_act
     elif "personajes" in out:
         out["personajes"] = nuevos_act
+    # Sincronización estricta de props en mesa: NUNCA mostrar un objeto con aparece_en_tm antes de decir su palabra,
+    # ni volver a dejarlo caer una segunda vez en tomas posteriores.
+    for key_p in ("mesa", "props"):
+        if key_p in out and isinstance(out[key_p], list):
+            filtrados = []
+            for pr in out[key_p]:
+                if isinstance(pr, dict) and pr.get("aparece_en_tm"):
+                    if es_antes:
+                        continue  # todavía no se ha dicho la palabra: no existe en escena
+                    pr_clean = dict(pr)
+                    pr_clean.pop("aparece_en_tm", None)
+                    filtrados.append(pr_clean)
+                else:
+                    filtrados.append(pr)
+            out[key_p] = filtrados
     return out
 
 

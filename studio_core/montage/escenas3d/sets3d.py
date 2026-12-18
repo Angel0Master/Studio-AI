@@ -406,10 +406,18 @@ def t_actores(S, B):
         ptam = float(pr.get("tam", 0.55))
         ob = S.modelo(mod_name, ptam, (px, py, pz))
         if pr.get("aparece_en_tm"):
-            def u_pr(t, ob=ob, px=px, py=py, pz=pz):
+            base_s = Vector(ob.scale)
+            S.anim(ob, "location", "scale")
+            ob.scale = (0.0, 0.0, 0.0)
+
+            def u_pr(t, ob=ob, px=px, py=py, pz=pz, bs=base_s):
+                if t < S.tm - 0.02:
+                    ob.location = (px, py, pz + 0.6)
+                    ob.scale = (0.0, 0.0, 0.0)
+                    return
                 dz, sx, sz = B.appear(t, S.tm, "drop")
                 ob.location = (px, py, pz + dz)
-                ob.scale = (sx, sx, sz)
+                ob.scale = (bs.x * sx, bs.y * sx, bs.z * sz)
             S.up(u_pr)
         prop_roots.append(ob)
 
