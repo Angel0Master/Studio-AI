@@ -5,6 +5,8 @@ from __future__ import annotations
 from ..telegram_bot import api
 
 TIPS = {
+    "youtube": "💡 En YouTube Shorts pega el título y la descripción, y marca \"Contenido alterado o sintético\" "
+               "si te lo pide.",
     "tiktok": "💡 En TikTok puedes agregar un <b>sonido en tendencia</b> a volumen muy bajo (≈5 %) "
               "debajo de la voz. Marca \"Contenido generado por IA\" en los ajustes de la publicación.",
     "instagram": "💡 En Instagram elige una portada atractiva (se ve en tu perfil) y activa la etiqueta de IA "
@@ -14,11 +16,19 @@ TIPS = {
 
 def send_manual(platform: str, video_path: str, meta: dict) -> str:
     pf = meta.get("plataformas", {})
-    caption = pf.get(platform, {}).get("caption", "")
+    pdata = pf.get(platform, {}) or {}
+    caption = pdata.get("caption") or ""
+    if not caption and platform == "youtube":
+        titulo = pdata.get("titulo", "")
+        desc = pdata.get("descripcion", "")
+        caption = f"{titulo}\n\n{desc}".strip()
     api.send_video(video_path, f"⏰ Hora de publicar en <b>{platform.upper()}</b> — {meta.get('id')}")
-    api.send_text(caption)  # mensaje aparte: mantener pulsado → copiar
+    if caption.strip():
+        api.send_text(caption)  # mensaje aparte: mantener pulsado → copiar
     pinned = pf.get("comentario_fijado")
     if pinned:
         api.send_text(f"📌 Comentario para fijar:\n{pinned}")
-    api.send_text(TIPS.get(platform, ""))
+    tip = TIPS.get(platform, "")
+    if tip:
+        api.send_text(tip)
     return "manual"
